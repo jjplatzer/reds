@@ -1,11 +1,15 @@
 #include "fusion.h"
 
+#include <QLoggingCategory>
 #include <QTimeZone>
 #include <QtConcurrentRun>
 #include <algorithm>
 
 #include "net/archive.h"
 
+namespace {
+Q_LOGGING_CATEGORY(fusionLog, "stars.fusion")
+}
 namespace stars {
 void Fusion::clearInterests() {
   if (service_)
@@ -19,6 +23,7 @@ void Fusion::setAssistance(bool enabled, net::adsb::Service* service,
   clearInterests();
   service_ = service;
   owner_ = owner;
+  if (assisted_ != enabled) qCInfo(fusionLog) << "ADS-B assistance" << enabled;
   assisted_ = enabled;
   dirty_ = true;
 }
@@ -108,6 +113,10 @@ void Fusion::setMode(ReconstructionMode mode) {
   if (mode_ == mode) return;
   if (mode == ReconstructionMode::Original) reset();
   mode_ = mode;
+  qCInfo(fusionLog) << "Reconstruction mode"
+                    << (mode == ReconstructionMode::Original ? "original"
+                        : mode == ReconstructionMode::Hz1    ? "1 Hz"
+                                                             : "2 Hz");
   dirty_ = true;
 }
 QString Fusion::readoutIdentity(const net::RadarTrack& track,
@@ -411,9 +420,10 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
   }
   if (assisted_ && epoch % 10000 == 0 &&
       qEnvironmentVariableIsSet("STARS_FUSION_STATS"))
-    qInfo() << "Fusion subscriptions/current/history/segment accepts/rejects"
-            << counts_.subscriptions << counts_.current << counts_.history
-            << counts_.accepted << counts_.rejected << counts_.rejectedByReason;
+    qCInfo(fusionLog)
+        << "Fusion subscriptions/current/history/segment accepts/rejects"
+        << counts_.subscriptions << counts_.current << counts_.history
+        << counts_.accepted << counts_.rejected << counts_.rejectedByReason;
   return true;
 }
 }  // namespace stars

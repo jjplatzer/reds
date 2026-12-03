@@ -1,7 +1,11 @@
 #include "playback.h"
 
+#include <QLoggingCategory>
 #include <algorithm>
 
+namespace {
+Q_LOGGING_CATEGORY(playbackLog, "stars.playback")
+}
 namespace stars::ui {
 qint64 Playback::earliest(qint64 now) {
   return now - qint64(STARS_RETENTION_DAYS) * 86400;
@@ -20,6 +24,7 @@ qint64 Playback::position(qint64 now) const { return currentMs(now) / 1000; }
 void Playback::select(qint64 time, qint64 now) {
   elapsed_.invalidate();
   positionMs_ = std::clamp(time, earliest(now), latest(now)) * 1000;
+  qCInfo(playbackLog) << "Selected UTC epoch (ms)" << *positionMs_;
   loadDeadline_.setRemainingTime(60000, Qt::PreciseTimer);
 }
 void Playback::toggle(qint64 now) {
@@ -30,6 +35,7 @@ void Playback::toggle(qint64 now) {
     elapsed_.invalidate();
   else
     elapsed_.start();
+  qCInfo(playbackLog) << (playing() ? "Resumed" : "Paused") << *positionMs_;
 }
 bool Playback::canSeek(int seconds, qint64 now) const {
   const auto destination = position(now) + seconds;
@@ -42,6 +48,7 @@ void Playback::seek(int seconds, qint64 now) {
       destination / 1000 > latest(now))
     return;
   positionMs_ = destination;
+  qCInfo(playbackLog) << "Seek" << seconds << "seconds to" << destination;
   if (playing()) elapsed_.start();
 }
 }  // namespace stars::ui

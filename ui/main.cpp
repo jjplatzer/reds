@@ -5,6 +5,7 @@
 #include <QTimer>
 #include <stdexcept>
 
+#include "../log/log.h"
 #include "theme.h"
 #include "window.h"
 
@@ -22,6 +23,9 @@ int main(int argc, char* argv[]) {
   parser.addOption(screenshot);
   parser.process(app);
 
+  stars::log::install();
+  QObject::connect(&app, &QCoreApplication::aboutToQuit,
+                   [] { qInfo("STARS exiting"); });
   try {
     stars::ui::applyTheme(app);
 

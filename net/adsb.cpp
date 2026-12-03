@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFutureWatcher>
+#include <QLoggingCategory>
 #include <QPointer>
 #include <QStandardPaths>
 #include <QThreadPool>
@@ -13,6 +14,9 @@
 #include <algorithm>
 #include <map>
 
+namespace {
+Q_LOGGING_CATEGORY(adsbLog, "stars.adsb")
+}
 namespace stars::net::adsb {
 namespace {
 QDate dayAt(qint64 ms) {
@@ -159,6 +163,12 @@ struct Service::Impl {
     f.until = QDateTime::currentMSecsSinceEpoch() + interval;
     if (!retry.isActive() || interval < retry.remainingTime())
       retry.start(interval);
+    if (j->address.isEmpty())
+      qCWarning(adsbLog) << "Daily index unavailable" << j->day
+                         << "retry seconds" << seconds;
+    else
+      qCDebug(adsbLog) << "Trace unavailable" << j->day << j->address
+                       << "retry seconds" << seconds;
     ++stats.failures;
     finish(j);
   }
@@ -312,6 +322,8 @@ struct Service::Impl {
           stats.downloadMs += j->clock.elapsed();
           stats.downloadBytes += r.body.size();
           if (!r.error.isEmpty()) {
+            qCDebug(adsbLog)
+                << "HTTP failure" << url.host() << r.status << j->day;
             if (r.status == 404 && j->address.isEmpty() && !j->legacyIndex) {
               j->legacyIndex = true;
               return fetch(j);

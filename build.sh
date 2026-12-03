@@ -33,6 +33,8 @@ Environment:
   AWS_REGION                  Playback AWS region (default: eu-central-1)
   TAIS_BUCKET                 Playback archive (defaults to the REDS archive)
   STARS_TAIS_DIR              Local TAIS archive; skips AWS setup
+  STARS_LOG_DIR               Directory for stars.slog (default: application data/logs)
+  STARS_LOG_LEVEL             File log threshold: debug, info (default), warn, error
   STARS_BUILD_DIR             Build directory (default: build; relative to repo)
   STARS_BUILD_TYPE            CMake configuration (default: Release)
   CMAKE_BUILD_PARALLEL_LEVEL  Maximum parallel build jobs (default: 4)

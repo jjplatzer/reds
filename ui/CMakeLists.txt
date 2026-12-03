@@ -47,7 +47,7 @@ if(APPLE)
     target_link_libraries(stars_ui PUBLIC "-framework Cocoa")
 endif()
 
-qt_add_executable(stars MACOSX_BUNDLE main.cpp)
+qt_add_executable(stars MACOSX_BUNDLE main.cpp ../log/log.cpp ../log/log.h)
 set_target_properties(stars PROPERTIES
     CXX_EXTENSIONS OFF
     MACOSX_BUNDLE_BUNDLE_NAME "STARS"

@@ -9,6 +9,7 @@
 #include <QFontMetrics>
 #include <QFormLayout>
 #include <QKeySequence>
+#include <QLoggingCategory>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
@@ -34,6 +35,9 @@
 #include "theme.h"
 #include "weather.h"
 
+namespace {
+Q_LOGGING_CATEGORY(rendererLog, "stars.renderer")
+}
 namespace stars::ui {
 namespace {
 constexpr int barHeight = 24, menuWidth = 28, buttonWidth = 36,
@@ -997,6 +1001,8 @@ Pane::Pane(const QString& title, QObject* parent, const QString& position,
                                     });
   p.device = SDL_CreateGPUDevice(renderer::Gpu::shaderFormats, false, nullptr);
   require(p.device);
+  qCInfo(rendererLog) << "Radar GPU backend"
+                      << SDL_GetGPUDeviceDriver(p.device);
   p.output = std::make_unique<renderer::Window>(p.device, p.window);
   p.output->useTimerPacing();
   p.fontB.upload(p.output->gpu());
@@ -1010,6 +1016,7 @@ Pane::Pane(const QString& title, QObject* parent, const QString& position,
     try {
       impl_->tick();
     } catch (const std::exception& e) {
+      qCCritical(rendererLog) << "Render loop stopped:" << e.what();
       impl_->timer.stop();
       impl_->closing = true;
       QMessageBox::critical(nullptr, tr("Could Not Render STARS"),

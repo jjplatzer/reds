@@ -1,4 +1,5 @@
 #include <QDebug>
+#include <QLoggingCategory>
 #include <QtConcurrentRun>
 #include <algorithm>
 #include <limits>
@@ -7,6 +8,9 @@
 #include "archive.h"
 #include "track.h"
 
+namespace {
+Q_LOGGING_CATEGORY(archiveLog, "stars.archive")
+}
 namespace stars::net {
 ArchiveSource ArchiveSource::configured() {
   return {qEnvironmentVariable("STARS_TAIS_DIR"),
@@ -23,11 +27,15 @@ TaisCache::TaisCache(QString facility, ArchiveSource source)
       const auto result = worker_.result();
       if (result.data) {
         if (entry.data && entry.data != result.data) ++revision_;
+        if (!entry.data || entry.data != result.data)
+          qCInfo(archiveLog) << (source_.itws ? "ITWS" : "TAIS") << facility_
+                             << start << "parts" << result.data->parts.size()
+                             << "events" << result.data->events.size();
         entry.data = result.data;
       }
       if (!result.error.isEmpty() && result.error != entry.error)
-        qWarning().noquote() << (source_.itws ? "ITWS" : "TAIS") << facility_
-                             << start << result.error;
+        qCWarning(archiveLog).noquote() << (source_.itws ? "ITWS" : "TAIS")
+                                        << facility_ << start << result.error;
       entry.error = result.error;
       // S3 parts are immutable, but another part can arrive after an empty
       // or partial listing. A refresh retains the last complete snapshot.
