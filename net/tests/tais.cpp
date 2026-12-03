@@ -1,0 +1,266 @@
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include "net/archive.h"
+#include "net/track.h"
+#include "window.h"
+
+using stars::net::test::part;
+
+using namespace stars::net;
+namespace {
+const auto midnight = QDateTime::fromString("2026-11-21T00:00:00Z", Qt::ISODate)
+                          .toSecsSinceEpoch();
+constexpr qint64 billion = 1000000000;
+QByteArray row(QString stamp, int sequence, QString writer = "a",
+               bool binary = false) {
+  return QJsonDocument(
+             QJsonObject{{"version", 1},
+                         {"facility", "N90"},
+                         {"receivedAt", stamp},
+                         {"sequence", sequence},
+                         {"writer", writer},
+                         {"queue", "Q"},
+                         {"root", "Track"},
+                         {"messageId", "ID:test"},
+                         {"redelivered", sequence == 2},
+                         {"jmsTimestamp", 1700000123456LL},
+                         {"encoding", binary ? "base64" : "text"},
+                         {"body", binary ? "AP8K" : "<Track>\n</Track>"}})
+             .toJson(QJsonDocument::Compact) +
+         '\n';
+}
+
+}  // namespace
+class TaisTest : public QObject {
+  Q_OBJECT
+ private slots:
+  void independentPlans() {
+    const auto stamp = [](int seconds) {
+      return QDateTime::fromSecsSinceEpoch(midnight + seconds, QTimeZone::utc())
+          .toString("yyyy-MM-ddTHH:mm:ss'Z'");
+    };
+    QByteArray records;
+    const auto packet = [&](int receipt, int source, QString acid,
+                            QString track, QString flags = {}) {
+      const auto plan = QString(
+                            "<flightPlan><sfpn>50</sfpn><acid>%1</"
+                            "acid><cps>2A</cps>%2</flightPlan>")
+                            .arg(acid, flags);
+      const auto radar =
+          track.isEmpty()
+              ? QString{}
+              : QString(
+                    "<track><trackNum>%1</trackNum><lat>40</lat><lon>-74</lon>"
+                    "<status>active</status><mrtTime>%2</mrtTime></track>")
+                    .arg(track, stamp(receipt));
+      const auto body =
+          "<TATrackAndFlightPlan><src>N90</src><record><recSAFAReceiptTime>" +
+          stamp(source) + "</recSAFAReceiptTime>" + plan + radar +
+          "</record></TATrackAndFlightPlan>";
+      records += QJsonDocument(QJsonObject{{"facility", "N90"},
+                                           {"version", 1},
+                                           {"writer", "test"},
+                                           {"sequence", receipt},
+                                           {"receivedAt", stamp(receipt)},
+                                           {"queue", "N90"},
+                                           {"root", "TATrackAndFlightPlan"},
+                                           {"encoding", "text"},
+                                           {"body", body}})
+                     .toJson(QJsonDocument::Compact) +
+                 '\n';
+    };
+    packet(0, 0, "FIRST", {});
+    packet(2, 2, "FIRST", "1");
+    packet(3, 3, "SECOND", "2");  // The same SFPN acquires a different track.
+    packet(4, 2, "LATE", {}, "<delete>true</delete>");
+    packet(5, 5, "SECOND", {}, "<delete>true</delete>");
+    packet(6, 4, "LATE",
+           {});  // A late receipt cannot resurrect a deleted plan.
+    packet(7, 7, "REUSED", {}, "<suspended>true</suspended>");
+    QTemporaryDir dir;
+    part(dir, midnight, 1, records);
+    TaisCache cache("N90", {dir.path(), {}});
+    cache.prepare(midnight, Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY(cache.ready());
+    Traffic scope;
+    auto advance = [&](int offset) {
+      auto ms = (midnight + offset) * 1000;
+      // advance reports true for a completed I/O batch, including stale-plan
+      // deliveries.
+      bool complete = false;
+      QTRY_VERIFY((complete = complete || scope.advance(cache, ms)));
+    };
+    advance(0);
+    QCOMPARE(scope.flightPlans().size(), 1);
+    QVERIFY(scope.flightPlans().first().pending);
+    advance(2);
+    QCOMPARE(scope.flightPlans().first().track, "1");
+    QVERIFY(!scope.flightPlans().first().pending);
+    advance(3);
+    QVERIFY(!scope.tracks()["1"].report.plan);
+    QCOMPARE(scope.tracks()["2"].report.plan->acid, "SECOND");
+    advance(4);
+    QCOMPARE(scope.tracks()["2"].report.plan->acid, "SECOND");
+    advance(5);
+    QVERIFY(scope.flightPlans().isEmpty());
+    QVERIFY(!scope.tracks()["2"].report.plan);
+    advance(6);
+    QVERIFY(scope.flightPlans().isEmpty());
+    advance(7);
+    QCOMPARE(scope.flightPlans().first().plan.acid, "REUSED");
+    QVERIFY(scope.flightPlans().first().plan.suspended);
+    QCOMPARE(scope.flightPlans().first().firstSeen, (midnight + 7) * 1000);
+  }
+
+  void trackPlayback() {
+    const auto packet = [](int sec, int mrt, QString lon, QString status,
+                           bool plan) {
+      const auto stamp = [](qint64 offset) {
+        return QDateTime::fromSecsSinceEpoch(midnight + offset,
+                                             QTimeZone::utc())
+            .toString("yyyy-MM-ddTHH:mm:ssZ");
+      };
+      auto xml =
+          QString(
+              "<TATrackAndFlightPlan xmlns='urn:test'><src>N90</src><record>"
+              "<track><trackNum>42</trackNum><mrtTime>%1</mrtTime><lon>%2</"
+              "lon><lat>40</lat>"
+              "<vx>120</vx><vy>160</vy><status>%3</status></track>%4</record></"
+              "TATrackAndFlightPlan>")
+              .arg(stamp(mrt), lon, status,
+                   plan
+                       ? "<flightPlan><sfpn>17</sfpn><cps>2A</cps></flightPlan>"
+                       : "");
+      auto envelope =
+          QJsonDocument::fromJson(row(stamp(sec), sec + 10)).object();
+      envelope["root"] = "TATrackAndFlightPlan";
+      envelope["body"] = xml;
+      return QJsonDocument(envelope).toJson(QJsonDocument::Compact) + '\n';
+    };
+    QTemporaryDir dir;
+    part(dir, midnight - 300, 1, packet(-3, -4, "-74", "active", true));
+    part(dir, midnight, 1,
+         packet(1, 1, "-73.9", "active", true) +
+             packet(2, -3, "-74", "drop", false) +
+             packet(3, 1, "-73.9", "active", true) +
+             packet(6, 6, "-73.8", "active", false) +
+             packet(8, 8, "-73.8", "drop", false));
+    TaisCache cache("N90", {dir.path(), {}});
+    cache.prepare(midnight, Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY(cache.ready());
+    QVERIFY(cache.availableAt(midnight));
+    QVERIFY(!cache.availableAt(midnight + 600));
+    Traffic scope;
+    const auto tick = [&](int sec) {
+      return scope.advance(cache, (midnight + sec) * 1000);
+    };
+    QTRY_VERIFY((tick(0), scope.initialized()));
+    QCOMPARE(scope.tracks().size(), 1);
+    QCOMPARE(scope.tracks()["42"].report.speed, 200.);
+    QCOMPARE(scope.tracks()["42"].owner, "2A");
+    QVERIFY(scope.tracks()["42"].history.isEmpty());
+    QTRY_VERIFY(
+        (tick(3), scope.tracks()["42"].report.location == QPointF(-73.9, 40)));
+    QCOMPARE(scope.tracks()["42"].history.size(), 1);
+    QTRY_VERIFY((tick(6), !scope.tracks()["42"].report.plan));
+    QCOMPARE(scope.tracks()["42"].history.size(), 2);
+    QTRY_VERIFY((tick(8), scope.tracks().isEmpty()));
+    QVERIFY(scope.receiving((midnight + 8) * 1000));
+    tick(38);
+    QVERIFY(!scope.receiving((midnight + 38) * 1000));
+    QTRY_VERIFY((tick(1), scope.tracks().size() == 1));
+    QVERIFY(scope.receiving((midnight + 1) * 1000));
+    QVERIFY(!scope.receiving(midnight * 1000));
+    QCOMPARE(scope.tracks()["42"].report.location, QPointF(-73.9, 40));
+    QVERIFY(scope.tracks()["42"].history.isEmpty());
+  }
+
+  void playback() {
+    QTemporaryDir dir;
+    auto t = "2026-11-21T00:00:00.000000123Z";
+    part(dir, midnight - 300, 1, row("2026-11-20T23:59:59.999999999Z", 7));
+    part(dir, midnight, 1, row(t, 2) + row("2026-11-21T00:03:00Z", 4));
+    part(dir, midnight, 2, row(t, 1, "b") + row(t, 1, "a", true));
+    TaisCache cache("N90", {dir.path(), {}});
+    cache.prepare(midnight - 60);
+    QVERIFY(!cache.ready());
+    QTRY_VERIFY(cache.ready());  // Both windows resolved, even without another
+                                 // prepare().
+    auto result =
+        cache.between(midnight * billion - 1, midnight * billion + 124);
+    QVERIFY(result);
+    QCOMPARE(result->size(), 4);
+    QCOMPARE(result->at(0).receivedNs, midnight * billion - 1);
+    QCOMPARE(result->at(1).sequence, 1);
+    QCOMPARE(result->at(1).body, QByteArray::fromHex("00ff0a"));
+    QCOMPARE(result->at(2).body, "<Track>\n</Track>");
+    QVERIFY(result->at(2).redelivered);
+    QCOMPARE(result->at(2).jmsTimestamp, 1700000123456LL);
+    QCOMPARE(result->at(3).writer, "b");
+    auto before = cache.between(midnight * billion, midnight * billion + 123);
+    QVERIFY(before && before->isEmpty());
+    // Crossing into a new window replenishes the three-minute lookahead.
+    cache.prepare(midnight + 121);
+    QTRY_VERIFY(cache.ready());
+    QVERIFY(!cache.between((midnight - 1) * billion, midnight * billion));
+    auto empty =
+        cache.between((midnight + 300) * billion, (midnight + 301) * billion);
+    QVERIFY(empty && empty->isEmpty());
+    cache.prepare(midnight - 60);
+    QTRY_VERIFY(cache.ready());
+    QVERIFY(cache.between(midnight * billion - 1, midnight * billion));
+  }
+  void staleAndInvalid() {
+    QTemporaryDir dir;
+    part(dir, midnight, 1, row("2026-11-21T00:02:00Z", 1));
+    part(dir, midnight, 2, row("2026-11-21T00:02:01Z", 2), true);
+    TaisCache cache("N90", {dir.path(), {}});
+    cache.prepare(midnight);
+    cache.prepare(midnight + 3600);
+    QTRY_VERIFY(cache.ready());
+    QVERIFY(cache.error().isEmpty());
+    QVERIFY(!cache.between(midnight * billion, (midnight + 1) * billion));
+    cache.prepare(midnight);
+    QTRY_VERIFY(!cache.error().isEmpty());
+    QVERIFY(!cache.ready());
+    QVERIFY(!cache.between(midnight * billion, (midnight + 300) * billion));
+    part(dir, midnight, 2, row("2026-11-21T00:02:01Z", 2));
+    QTRY_VERIFY_WITH_TIMEOUT((cache.prepare(midnight), cache.ready()), 8000);
+    QVERIFY(cache.error().isEmpty());
+  }
+  void streamingBody() {
+    QTemporaryDir dir;
+    QByteArray body(300000, 'x');
+    auto line = row("2026-11-21T00:02:00.999999888Z", 1);
+    line.replace("<Track>", body);
+    part(dir, midnight, 1, line + row("2026-11-21T00:02:01Z", 2));
+    std::atomic_bool cancelled = false;
+    const auto loaded =
+        loadWindow({dir.path(), {}}, "N90", midnight, {}, cancelled);
+    QCOMPARE(loaded->events.size(), 2);
+    QCOMPARE(loaded->events[0].receivedNs,
+             (midnight + 120) * billion + 999999888);
+    QCOMPARE(loaded->events[0].body, body + "\n</Track>");
+  }
+  void latePart() {
+    QTemporaryDir dir;
+    std::atomic_bool cancelled = false;
+    ArchiveSource source{dir.path(), {}};
+    auto empty = loadWindow(source, "N90", midnight, {}, cancelled);
+    QVERIFY(empty->events.isEmpty());
+    part(dir, midnight, 1, row("2026-11-21T00:03:00Z", 1));
+    auto first = loadWindow(source, "N90", midnight, empty, cancelled);
+    part(dir, midnight, 2, row("2026-11-21T00:01:00Z", 2));
+    auto both = loadWindow(source, "N90", midnight, first, cancelled);
+    QCOMPARE(both->events.size(), 2);
+    QCOMPARE(both->events[0].sequence, 2);
+    QCOMPARE(first->events.size(), 1);
+    QCOMPARE(loadWindow(source, "N90", midnight, both, cancelled), both);
+  }
+};
+QTEST_GUILESS_MAIN(TaisTest)
+#include "tais.moc"

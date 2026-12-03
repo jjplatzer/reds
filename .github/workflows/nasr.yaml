@@ -1,0 +1,99 @@
+name: Update NASR resources
+
+on:
+  schedule:
+    # Weekly, late on Thursday; NASR effective cycles are 28 days apart.
+    - cron: '17 20 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nasr-resources
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update NASR data
+    # Manual runs must also use the default branch's converter and resources.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Test NASR converters
+        run: go test ./cmd/nasr2stars
+
+      - name: Update airports and landing facilities (APT)
+        id: apt
+        run: go run ./cmd/nasr2stars -product apt
+
+      - name: Update air traffic control communication (ATC)
+        id: atc
+        run: go run ./cmd/nasr2stars -product atc
+
+      # Add future NASR product conversion steps here. All conversions must
+      # succeed before the shared commit step publishes any resource changes.
+
+      - name: Summarize APT data
+        env:
+          EFFECTIVE_DATE: ${{ steps.apt.outputs.effective_date }}
+          CHANGED: ${{ steps.apt.outputs.changed }}
+          AIRPORT_COUNT: ${{ steps.apt.outputs.airport_count }}
+          RUNWAY_COUNT: ${{ steps.apt.outputs.runway_count }}
+          RUNWAY_END_COUNT: ${{ steps.apt.outputs.runway_end_count }}
+        run: |
+          printf '### APT\n\nEffective date: %s\n\nChanged: %s\n\nFacilities: %s; runways: %s; runway ends: %s\n' \
+            "$EFFECTIVE_DATE" "$CHANGED" "$AIRPORT_COUNT" "$RUNWAY_COUNT" "$RUNWAY_END_COUNT" \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summarize ATC data
+        env:
+          EFFECTIVE_DATE: ${{ steps.atc.outputs.effective_date }}
+          CHANGED: ${{ steps.atc.outputs.changed }}
+          FACILITY_COUNT: ${{ steps.atc.outputs.facility_count }}
+        run: |
+          printf '### ATC\n\nEffective date: %s\n\nChanged: %s\n\nFacilities: %s\n' \
+            "$EFFECTIVE_DATE" "$CHANGED" "$FACILITY_COUNT" \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit changed NASR resources
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          # Extend this list alongside each new product's conversion step.
+          resources=(
+            resources/geo/apt.json.zst
+            resources/meta/atc.json.zst
+          )
+
+          git add -- "${resources[@]}"
+          if git diff --cached --quiet; then
+            echo 'NASR resources are unchanged; no commit needed.'
+            exit 0
+          fi
+
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m 'Update NASR resources'
+
+          # A normal push refuses to overwrite concurrent default-branch work.
+          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"

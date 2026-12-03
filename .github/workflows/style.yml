@@ -1,0 +1,42 @@
+name: C++ style
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  style:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LLVM
+        run: |
+          brew list llvm >/dev/null 2>&1 || brew install llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+      - name: Check Google formatting
+        run: |
+          git ls-files -z -- '*.cpp' '*.h' '*.hpp' '*.mm' ':!renderer/vendor/**' |
+            xargs -0 clang-format --style=file --dry-run --Werror
+
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: clang_64
+          modules: qtshadertools
+          cache: true
+
+      - name: Generate compilation database and build generated headers
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_OSX_SYSROOT="$(xcrun --show-sdk-path)" -DSTARS_BUNDLED_ZSTD=ON
+          cmake --build build --parallel 3
+
+      - name: Check clang-tidy
+        run: |
+          git ls-files -z -- '*.cpp' '*.mm' ':!renderer/vendor/**' |
+            xargs -0 -P 3 -n 1 clang-tidy -p build --warnings-as-errors='*'

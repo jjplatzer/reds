@@ -1,0 +1,63 @@
+#pragma once
+#include <QJsonObject>
+#include <functional>
+#include <memory>
+
+#include "palette.h"
+
+class QDialog;
+
+namespace stars::ui {
+class Adaptation {
+ public:
+  Adaptation();
+  ~Adaptation();
+  using SaveColors = std::function<void(const ColorOverrides& changes,
+                                        const ColorOverrides& updated)>;
+  void configure(QList<PaletteColor> defaults, ColorOverrides overrides,
+                 SaveColors save);
+  void configureAtpa(QStringList ids, QJsonObject rules, std::function<void(const QJsonObject&)> save) {
+    volumes_ = std::move(ids);
+    directions_ = std::move(rules);
+    saveDirections_ = std::move(save);
+  }
+  void configureVfrList(QJsonObject settings, std::function<void(const QJsonObject&)> save) {
+    vfrList_ = std::move(settings);
+    saveVfrList_ = std::move(save);
+  }
+  void configureBeaconSymbols(QJsonObject symbols, std::function<void(const QJsonObject&)> save) {
+    beaconSymbols_ = std::move(symbols);
+    saveBeaconSymbols_ = std::move(save);
+  }
+  void configureVfrSymbol(bool enabled, std::function<void(bool)> save) {
+    vfrSymbol_ = enabled;
+    saveVfrSymbol_ = std::move(save);
+  }
+  void configureSymbols(QStringList codes, QStringList selected,
+                        std::function<void(const QStringList&)> save);
+  void configureStipple(bool enabled, std::function<void(bool)> change);
+  void configureFont(bool setB, std::function<void(bool)> change);
+  void open();
+
+ private:
+  QStringList volumes_;
+  QJsonObject directions_;
+  std::function<void(const QJsonObject&)> saveDirections_;
+  QJsonObject vfrList_;
+  QJsonObject beaconSymbols_;
+  std::function<void(const QJsonObject&)> saveVfrList_;
+  std::function<void(const QJsonObject&)> saveBeaconSymbols_;
+  bool vfrSymbol_ = true;
+  std::function<void(bool)> saveVfrSymbol_;
+  QStringList codes_, subsetSymbols_;
+  std::function<void(const QStringList&)> saveSymbols_;
+  bool faaStipple_ = false;
+  std::function<void(bool)> changeStipple_;
+  bool setB_ = true;
+  std::function<void(bool)> changeFont_;
+  QList<PaletteColor> defaults_;
+  ColorOverrides overrides_;
+  SaveColors save_;
+  std::unique_ptr<QDialog> dialog_;
+};
+}  // namespace stars::ui

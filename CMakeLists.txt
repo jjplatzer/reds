@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.21)
+project(stars VERSION 0.1.0 LANGUAGES C CXX)
+if(APPLE)
+    # Enable native languages at the common parent of SDL and UI tests so
+    # CMake retains the Objective-C archive/link rules in both subdirectories.
+    enable_language(OBJC OBJCXX)
+endif()
+
+include(CTest)
+include(renderer/zstd.cmake)
+add_subdirectory(renderer)
+option(STARS_UI "Build the Qt profile application" ON)
+if(STARS_UI)
+    if(NOT STARS_GPU)
+        message(FATAL_ERROR "The STARS application requires STARS_GPU=ON; use STARS_UI=OFF for CPU-only builds.")
+    endif()
+    add_subdirectory(util)
+    add_subdirectory(radar)
+    add_subdirectory(stars)
+    add_subdirectory(net)
+    add_subdirectory(ui)
+endif()

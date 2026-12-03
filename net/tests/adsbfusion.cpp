@@ -1,0 +1,96 @@
+#include "net/adsbfusion.h"
+
+#include <QtTest>
+using namespace stars::net;
+namespace {
+constexpr double scale = 60. * 1852;
+TrajectoryAnchor a{1000, {179.999, 0}, {}}, b{11000, {-179.996, 0}, {}};
+adsb::Slice slice() {
+  adsb::Slice s{"test", QDate(1970, 1, 1), 0, 20000, {}};
+  for (int i = 0; i <= 4; ++i)
+    s.points.push_back({1000 + 2500 * i,
+                        {std::remainder(179.999 + .00125 * i, 360.),
+                         (5 + (i == 2 ? 25 : 0)) / scale},
+                        0,
+                        i % 2 ? adsb::Source::Adsr : adsb::Source::Adsb,
+                        i == 0,
+                        true});
+  return s;
+}
+}  // namespace
+class AssistedTest : public QObject {
+  Q_OBJECT
+ private slots:
+  void precision() {
+    for (bool hermite : {false, true}) {
+      auto first = a, last = b;
+      if (hermite) {
+        first.velocity = QPointF(108, 10);
+        last.velocity = QPointF(108, -10);
+      }
+      auto segment = AssistedSegment::between(first, last, slice());
+      QVERIFY(segment);
+      auto base = TrajectorySegment::between(first, last);
+      for (double w : {0., .25, .5, 1.}) {
+        QCOMPARE(segment->at(1000, w).value(), first.position);
+        QCOMPARE(segment->at(11000, w).value(), last.position);
+        auto mid = segment->at(6000, w).value();
+        QVERIFY(std::abs(mid.y() * scale -
+                         (25 * w + base->at(6000)->y() * scale * (1 - w))) <
+                1e-6);
+        QCOMPARE(segment->at(3210, 0), base->at(3210));
+      }
+      QVERIFY(!segment->at(999));
+      QVERIFY(!segment->at(11001));
+    }
+  }
+  void temporalBoundaries() {
+    auto chain = slice();
+    chain.points.front().ambiguous = true;
+    QVERIFY(!AssistedSegment::between(a, b, chain));
+    chain = slice();
+    auto left = a, right = b;
+    for (auto& p : chain.points) p.timeMs += 40000;
+    left.timeMs += 40000;
+    right.timeMs += 40000;
+    chain.points.front().timeMs -= 20000;
+    QVERIFY(!AssistedSegment::between(left, right, chain));
+    chain = slice();
+    for (auto& p : chain.points) p.timeMs += 86400000 - 5000;
+    left.timeMs = a.timeMs + 86400000 - 5000;
+    right.timeMs = b.timeMs + 86400000 - 5000;
+    QVERIFY(!AssistedSegment::between(left, right, chain));
+    chain = slice();
+    chain.date = chain.date.addDays(1);
+    QVERIFY(!AssistedSegment::between(a, b, chain));
+    right = b;
+    right.timeMs = a.timeMs + 20001;
+    QVERIFY(!AssistedSegment::between(a, right, slice()));
+  }
+  void reject() {
+    auto check = [](auto mutate) {
+      auto s = slice();
+      mutate(s.points);
+      QVERIFY(!AssistedSegment::between(a, b, s));
+    };
+    check([](auto& p) { p.erase(p.begin()); });
+    check([](auto& p) { p.pop_back(); });
+    check([](auto& p) { p.erase(p.begin() + 1, p.end() - 1); });
+    check([](auto& p) { p[1].breakBefore = true; });
+    check([](auto& p) { p[2].timeMs = p[1].timeMs; });
+    check([](auto& p) { p[3].source = adsb::Source::Mlat; });
+    check([](auto& p) { p[1].flags = 1; });
+    check([](auto& p) { p[1].flags = 2; });
+    check([](auto& p) { p[1].hasPosition = false; });
+    check([](auto& p) { p[2].position.setY(.001); });
+    check([](auto& p) { p[0].position.setY(.002); });
+    check([](auto& p) { p[4].position.setY(.002); });
+    check([](auto& p) { p[1].position.setX(179.9989); });
+    check([](auto& p) { p[1].position.setY(NAN); });
+    auto stationary = b;
+    stationary.position = a.position;
+    QVERIFY(!AssistedSegment::between(a, stationary, slice()));
+  }
+};
+QTEST_APPLESS_MAIN(AssistedTest)
+#include "adsbfusion.moc"

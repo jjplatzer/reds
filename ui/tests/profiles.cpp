@@ -1,0 +1,1911 @@
+#include <QComboBox>
+#include <SDL3/SDL.h>
+#include <zstd.h>
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QDateTimeEdit>
+#include <QDialogButtonBox>
+#include <QFile>
+#include <QFontInfo>
+#include <QFrame>
+#include <QInputDialog>
+#include <QJsonDocument>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMenu>
+#include <QMessageBox>
+#include <QNetworkProxy>
+#include <QScopeGuard>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QStackedWidget>
+#include <QTemporaryDir>
+#include <QTimer>
+#include <QToolButton>
+#include <QtTest>
+#include <algorithm>
+#include <stdexcept>
+
+#include "../stars/dcb.h"
+#include "../stars/font.h"
+#include "adaptation.h"
+#include "alertaudio.h"
+#include "catalog.h"
+#include "net/tais.h"
+#include "pane.h"
+#include "playback.h"
+#include "select.h"
+#include "theme.h"
+#include "window.h"
+
+using namespace stars::ui;
+#ifdef __APPLE__
+void postNativeKey(SDL_Window*, SDL_Keycode, bool shortcut = false,
+                   bool option = false);
+bool postGermanDeadGrave(SDL_Window*);
+bool sendNativeMouseMove(SDL_Window* window, float x, float y);
+#endif
+
+namespace {
+bool hasId(const QList<SelectionOption>& options, const QString& id) {
+  return std::any_of(options.begin(), options.end(),
+                     [&id](const auto& option) { return option.id == id; });
+}
+
+QString labelFor(const QList<SelectionOption>& options, const QString& id) {
+  for (const auto& option : options)
+    if (option.id == id) return option.label;
+  return {};
+}
+}  // namespace
+
+class ProfileUiTest : public QObject {
+  Q_OBJECT
+ private slots:
+  void msawAudio() {
+    const QByteArray previous = SDL_GetHint(SDL_HINT_AUDIO_DRIVER);
+    QVERIFY(SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"));
+    const auto restore = qScopeGuard([&] {
+      if (previous.isNull())
+        SDL_ResetHint(SDL_HINT_AUDIO_DRIVER);
+      else
+        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, previous.constData());
+    });
+    AlertAudio audio;
+    audio.update(true, 5);
+    QVERIFY(audio.playing());
+    audio.update(false, 5);
+    QVERIFY(!audio.playing());
+    AlertAudio spc(":/resources/audio/spc.wav");
+    spc.update(true, 5);
+    QVERIFY(spc.playing());
+    spc.update(false, 5);
+    QVERIFY(!spc.playing());
+  }
+
+  void cursorTransitions() {
+    if (!qEnvironmentVariableIsSet("STARS_TEST_PANE"))
+      QSKIP("Requires native SDL access");
+    Pane first("Cursor One"), second("Cursor Two");
+#ifdef __APPLE__
+    struct RestoreMouse {
+      float x, y;
+      RestoreMouse() { SDL_GetGlobalMouseState(&x, &y); }
+      ~RestoreMouse() { SDL_WarpMouseGlobal(x, y); }
+    } restore;
+#endif
+    SDL_WindowID firstId = 0, secondId = 0;
+    int count = 0;
+    auto** windows = SDL_GetWindows(&count);
+    for (int i = 0; i < count; ++i) {
+      if (QString::fromUtf8(SDL_GetWindowTitle(windows[i])) == "Cursor One")
+        firstId = SDL_GetWindowID(windows[i]);
+      if (QString::fromUtf8(SDL_GetWindowTitle(windows[i])) == "Cursor Two")
+        secondId = SDL_GetWindowID(windows[i]);
+    }
+    SDL_free(windows);
+    QVERIFY(firstId);
+    QVERIFY(secondId);
+    const auto motion = [](SDL_WindowID id, float x, float y) {
+      SDL_Event e{};
+      e.type = SDL_EVENT_MOUSE_MOTION;
+      e.motion.windowID = id;
+      e.motion.x = x;
+      e.motion.y = y;
+      return SDL_PushEvent(&e);
+    };
+    const auto leave = [](SDL_WindowID id) {
+      SDL_Event e{};
+      e.type = SDL_EVENT_WINDOW_MOUSE_LEAVE;
+      e.window.windowID = id;
+      return SDL_PushEvent(&e);
+    };
+    auto* arrow = SDL_GetDefaultCursor();
+    QVERIFY(motion(firstId, 36, 60));
+    auto* one = SDL_GetCursor();
+    QVERIFY(one != arrow);
+    QVERIFY(motion(secondId, 36, 60));
+    auto* two = SDL_GetCursor();
+    QVERIFY(two != arrow);
+    QVERIFY(two != one);
+    QVERIFY(motion(firstId, 36, 200));
+    auto* crosshair = SDL_GetCursor();
+    QVERIFY(crosshair != arrow);
+    QVERIFY(crosshair != one);
+    // Intentionally do not pump Qt/SDL or render a frame here. Every
+    // transition must take effect at event arrival, not the 16ms timer.
+    QElapsedTimer elapsed;
+    elapsed.start();
+    for (int i = 0; i < 500; ++i) {
+      QVERIFY(motion(firstId, 36, 60));
+      QCOMPARE(SDL_GetCursor(), one);
+      QVERIFY(motion(firstId, 36, 200));
+      QCOMPARE(SDL_GetCursor(), crosshair);
+      QVERIFY(motion(firstId, 36, 60));
+      QCOMPARE(SDL_GetCursor(), one);
+      QVERIFY(motion(secondId, 36, 60));
+      QCOMPARE(SDL_GetCursor(), two);
+      QVERIFY(leave(firstId));
+      QCOMPARE(SDL_GetCursor(),
+               two);  // A stale leave cannot reset the new window.
+      QVERIFY(leave(secondId));
+      QCOMPARE(SDL_GetCursor(), arrow);
+      QVERIFY(SDL_CursorVisible());
+    }
+    qInfo("3,000 cursor transitions, without a render/event-poll tick: %.2f ms",
+          elapsed.nsecsElapsed() / 1e6);
+    QVERIFY(motion(firstId, 36, 60));
+    QCOMPARE(SDL_GetCursor(), one);
+    QVERIFY(motion(firstId, 36, 12));
+    QCOMPARE(SDL_GetCursor(), arrow);  // Toolbar.
+    QVERIFY(motion(firstId, 2, 60));
+    QCOMPARE(SDL_GetCursor(), arrow);  // Resize edge.
+    QVERIFY(leave(firstId));
+    // Draining queued input must not replay old cursor decisions.
+    // Place the physical mouse on a toolbar too: a real native enter during
+    // the drain may legitimately override the injected leave event.
+    auto* front = SDL_GetWindowFromID(firstId);
+    QVERIFY(SDL_RaiseWindow(front));
+    QVERIFY(SDL_SyncWindow(front));
+    SDL_WarpMouseInWindow(front, 36, 12);
+    QTest::qWait(50);
+    QCOMPARE(SDL_GetCursor(), arrow);
+#ifdef __APPLE__
+    // Confirm real Cocoa event delivery in the Qt-hosted application also
+    // reaches the watch immediately, rather than only synthetic SDL input.
+    auto* native = SDL_GetWindowFromID(firstId);
+    QVERIFY(SDL_RaiseWindow(native));
+    QTest::qWait(50);
+    SDL_WarpMouseInWindow(native, 36, 60);
+    QTest::qWait(50);
+    for (int i = 0; i < 50; ++i) {
+      QVERIFY(SDL_SetCursor(arrow));
+      QVERIFY(sendNativeMouseMove(native, 37, 60));
+      QCOMPARE(SDL_GetCursor(), one);
+      QVERIFY(leave(firstId));
+      QCOMPARE(SDL_GetCursor(),
+               one);  // Late SDL focus event cannot override Cocoa.
+      QVERIFY(sendNativeMouseMove(SDL_GetWindowFromID(secondId), 37, 60));
+      QCOMPARE(SDL_GetCursor(), two);
+      QVERIFY(sendNativeMouseMove(native, 37, 200));
+      QCOMPARE(SDL_GetCursor(), crosshair);
+    }
+#endif
+  }
+  void itwsMenu() {
+    if (!qEnvironmentVariableIsSet("STARS_TEST_PANE"))
+      QSKIP("Requires native SDL GPU access");
+    Pane pane("ITWS", nullptr, "N90/", "2A");
+    QJsonObject saved;
+    const auto save = [&](const QString& key, const QJsonValue& value) {
+      saved.insert(key, value);
+    };
+    pane.configureMenu({}, save);
+    int count = 0;
+    auto** windows = SDL_GetWindows(&count);
+    QCOMPARE(count, 1);
+    auto* native = windows[0];
+    SDL_free(windows);
+    const auto id = SDL_GetWindowID(native);
+    auto click = [&](float x, float y) {
+      SDL_Event e{};
+      e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+      e.button.windowID = id;
+      e.button.button = SDL_BUTTON_LEFT;
+      e.button.x = x;
+      e.button.y = y;
+      SDL_PushEvent(&e);
+      e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+      SDL_PushEvent(&e);
+      QTest::qWait(80);
+    };
+    click(14, 12);
+    const auto off = pane.snapshot();
+    int w, h;
+    QVERIFY(SDL_GetWindowSize(native, &w, &h));
+    const double scale = double(off.width()) / w;
+    const QRect mark(0, qRound(246 * scale), qRound(36 * scale),
+                     qRound(30 * scale));
+    click(80, 260);
+    QVERIFY(pane.snapshot().copy(mark) != off.copy(mark));
+#ifdef __APPLE__
+    postNativeKey(native, SDLK_W, false, true);
+#else
+    SDL_Event key{};
+    key.type = SDL_EVENT_KEY_DOWN;
+    key.key.key = SDLK_W;
+    key.key.windowID = id;
+    key.key.mod = SDL_KMOD_ALT | SDL_KMOD_SHIFT;
+    SDL_PushEvent(&key);
+#endif
+    QTest::qWait(80);
+    QCOMPARE(pane.snapshot().copy(mark), off.copy(mark));
+    const auto modeMarks = [&](const QImage& frame, int row) {
+      return frame.copy(mark.translated(0, qRound((row + 1) * 30 * scale)));
+    };
+    click(80, 380);
+    QVERIFY(modeMarks(pane.snapshot(), 3) != modeMarks(off, 3));
+    for (int row : {1, 2, 0}) {
+      click(80, 290 + 30 * row);
+      const auto frame = pane.snapshot();
+      for (int i = 0; i < 3; ++i)
+        QCOMPARE(modeMarks(frame, i) == modeMarks(off, i),
+                 (i == row) == (i == 0));
+      QVERIFY(modeMarks(frame, 3) != modeMarks(off, 3));
+    }
+    click(80, 380);
+    QCOMPARE(modeMarks(pane.snapshot(), 3), modeMarks(off, 3));
+    click(80, 200);
+    click(80, 230);
+    click(80, 260);
+    click(80, 320);
+    click(80, 380);
+    QCOMPARE(saved, (QJsonObject{{"hideAssignedAltitudes", true},
+                                 {"taisLeaderDirection", true}, {"itws", true},
+                                 {"positionHz", 1}, {"adsb", true}}));
+    const auto settings = saved;
+    pane.configureMenu({}, save);
+    pane.configureMenu(settings, save);
+    QTest::qWait(80);
+    const auto restored = pane.snapshot();
+    for (int row : {-3, -2, -1, 0, 1, 3})
+      QVERIFY(modeMarks(restored, row) != modeMarks(off, row));
+  }
+
+  void displayControls() {
+    if (!qEnvironmentVariableIsSet("STARS_TEST_PANE"))
+      QSKIP("Requires native SDL GPU access");
+    Pane pane("Display Controls");
+    int count = 0;
+    auto** windows = SDL_GetWindows(&count);
+    QVERIFY(count == 1);
+    auto* native = windows[0];
+    SDL_free(windows);
+    QVERIFY(SDL_SetWindowSize(native, 1600, 1000));
+    QTest::qWait(100);
+    int w, h;
+    QVERIFY(SDL_GetWindowSize(native, &w, &h));
+    const auto id = SDL_GetWindowID(native);
+    const auto click = [&](float x, float y) {
+      SDL_Event e{};
+      e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+      e.button.windowID = id;
+      e.button.button = SDL_BUTTON_LEFT;
+      e.button.x = x;
+      e.button.y = y + 24;
+      SDL_PushEvent(&e);
+      e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+      SDL_PushEvent(&e);
+      QTest::qWait(30);
+    };
+    const auto key = [&](SDL_Keycode code) {
+#ifdef __APPLE__
+      postNativeKey(native, code);
+#else
+      SDL_Event e{};
+      e.type = SDL_EVENT_KEY_DOWN;
+      e.key.windowID = id;
+      e.key.key = code;
+      if (code == SDLK_F8) e.key.mod = SDL_KMOD_CTRL;
+      SDL_PushEvent(&e);
+#endif
+      QTest::qWait(30);
+    };
+    const auto initial = pane.snapshot();
+    auto toggleDcb = [&] {
+#ifdef __APPLE__
+      postNativeKey(native, SDLK_F9);
+#else
+      SDL_Event e{};
+      e.type = SDL_EVENT_KEY_DOWN;
+      e.key.windowID = id;
+      e.key.key = SDLK_F9;
+      e.key.mod = SDL_KMOD_CTRL;
+      SDL_PushEvent(&e);
+#endif
+      QTest::qWait(50);
+    };
+    toggleDcb();
+    auto hidden = pane.snapshot();
+    QVERIFY(hidden != initial);
+    key(SDLK_END);
+    const auto minMode = pane.snapshot();
+    QVERIFY(minMode != hidden);
+    key(SDLK_F12);
+    const auto restrictionMode = pane.snapshot();
+    QVERIFY(restrictionMode != minMode && restrictionMode != hidden);
+    key(SDLK_ESCAPE);
+    QCOMPARE(pane.snapshot(), hidden);
+    key(SDLK_F11);
+    const auto ca = pane.snapshot();
+    QVERIFY(ca != hidden);
+    key(SDLK_ESCAPE);
+    key(SDLK_F8);
+    QCOMPARE(pane.snapshot(), ca);
+    key(SDLK_ESCAPE);
+    key(SDLK_F7);
+    key(SDLK_W);
+    const auto prefix = pane.snapshot();
+    key(SDLK_GRAVE);
+    const auto delta = pane.snapshot();
+    QVERIFY(delta != prefix);
+#ifdef __APPLE__
+    key(SDLK_BACKSPACE);
+    QCOMPARE(pane.snapshot(), prefix);
+    if (postGermanDeadGrave(native)) {
+      QTRY_COMPARE(pane.snapshot(), delta);
+      qInfo() << "Verified Shift+acute dead key in the radar preview";
+    } else
+      key(SDLK_GRAVE);
+#endif
+    key(SDLK_RETURN);
+    const double historyScale = double(hidden.width()) / w;
+    const QRect historyResponse(qRound(.05 * w * historyScale),
+                                qRound((24 + .25 * (h - 24)) * historyScale),
+                                qRound(130 * historyScale),
+                                qRound(20 * historyScale));
+    QVERIFY(pane.snapshot().copy(historyResponse) !=
+            hidden.copy(historyResponse));
+    QTRY_COMPARE_WITH_TIMEOUT(pane.snapshot(), hidden, 11000);
+    key(SDLK_ASTERISK);
+    key(SDLK_T);
+    click(w / 2.f, 30);
+    click(w / 2.f + 100, 200);  // First endpoint is in the former DCB strip.
+    QVERIFY(pane.snapshot() != hidden);
+    key(SDLK_ASTERISK);
+    key(SDLK_T);
+    key(SDLK_RETURN);
+    QCOMPARE(pane.snapshot(), hidden);
+    toggleDcb();
+    QCOMPARE(pane.snapshot(), initial);
+    click(11 * 72 + 36, 36);  // BRITE.
+    const auto preview = [&] {
+      const auto image = pane.snapshot();
+      const double scale = image.width() / double(w);
+      return image.copy(qRound(w * .05 * scale),
+                        qRound((24 + (h - 24) * .25) * scale),
+                        qRound(140 * scale), qRound(70 * scale));
+    };
+    const auto empty = preview();
+    click(10 * 72 + 36, 54);  // BKC.
+    const auto prompt = preview();
+    QVERIFY(prompt != empty);
+    key(SDLK_5);
+    const auto echoed = preview();
+    QVERIFY(echoed != prompt);
+    key(SDLK_0);
+    key(SDLK_RETURN);
+    auto image = pane.snapshot();
+    QCOMPARE(image.pixelColor(image.width() / 2, image.height() / 2),
+             QColor(25, 25, 25));
+    QCOMPARE(image.pixelColor(image.width() / 2, 1), QColor(20, 20, 20));
+    click(12, -12);  // Burger button, above the scope.
+    const auto anchored = [&] {
+      auto frame = pane.snapshot();
+      int width, height;
+      SDL_GetWindowSize(native, &width, &height);
+      const int x = qRound(20. * frame.width() / width);
+      const int y = qRound(38. * frame.height() / height);
+      return frame.pixelColor(x, y) == QColor(61, 61, 76) ||
+             frame.pixelColor(x, y) == QColor(76, 79, 98);
+    };
+    QVERIFY(anchored());
+    int oldX, oldY;
+    SDL_GetWindowPosition(native, &oldX, &oldY);
+    QVERIFY(SDL_SetWindowPosition(native, oldX + 42, oldY + 37));
+    QVERIFY(SDL_SetWindowSize(native, 800, 620));
+    QVERIFY(SDL_SyncWindow(native));
+    QTest::qWait(60);
+    QVERIFY(anchored());
+    QVERIFY(SDL_SetWindowSize(native, 1600, 1000));
+    QVERIFY(SDL_SetWindowPosition(native, oldX, oldY));
+    QVERIFY(SDL_SyncWindow(native));
+    QTest::qWait(60);
+    QVERIFY(anchored());
+    click(350, 44);
+    auto settings = []() -> QDialog* {
+      for (auto* w : QApplication::topLevelWidgets())
+        if (w->isVisible() && w->objectName() == "adaptationSettings")
+          return qobject_cast<QDialog*>(w);
+      return nullptr;
+    };
+    QTRY_VERIFY(settings());
+    auto* a = settings()->findChild<QPushButton*>("fontSetA");
+    auto* b = settings()->findChild<QPushButton*>("fontSetB");
+    QVERIFY(a && b && b->isChecked());
+    const auto dcbPixels = [&] {
+      auto frame = pane.snapshot();
+      const double scale = frame.width() / double(w);
+      return frame.copy(0, qRound(24 * scale), qRound(72 * scale),
+                        qRound(72 * scale));
+    };
+    const auto original = dcbPixels();
+    QTest::mouseClick(a, Qt::LeftButton);
+    QVERIFY(a->isChecked());
+    QVERIFY(dcbPixels() != original);
+    QTest::mouseClick(b, Qt::LeftButton);
+    QCOMPARE(dcbPixels(), original);
+    QTest::mouseClick(a, Qt::LeftButton);
+    auto* field = settings()->findChild<QLineEdit*>("bkcCeiling");
+    QVERIFY(field);
+    QCOMPARE(field->text(), "50, 50, 50");
+    auto* save = settings()->findChild<QDialogButtonBox*>()->button(
+        QDialogButtonBox::Save);
+    field->setText("256, 0, 0");
+    QVERIFY(!save->isEnabled());
+    field->setText("80, 40, 20");
+    QVERIFY(save->isEnabled());
+    // RANGE, the sampled leftmost button, is disabled while BRITE is open.
+    settings()
+        ->findChild<QLineEdit*>("rgbDCBDisabledText")
+        ->setText("255, 0, 255");
+    QTest::mouseClick(save, Qt::LeftButton);
+    const auto editedBar = dcbPixels();
+    bool magentaText = false;
+    for (int y = 0; y < editedBar.height(); ++y)
+      for (int x = 0; x < editedBar.width(); ++x)
+        if (editedBar.pixelColor(x, y) == QColor(255, 0, 255))
+          magentaText = true;
+    QVERIFY(magentaText);
+    auto tinted = pane.snapshot();
+    QCOMPARE(tinted.pixelColor(tinted.width() / 2, tinted.height() / 2),
+             QColor(40, 20, 10));
+#ifdef __APPLE__
+    postNativeKey(native, SDLK_A, true);
+#else
+    SDL_Event shortcut{};
+    shortcut.type = SDL_EVENT_KEY_DOWN;
+    shortcut.key.windowID = id;
+    shortcut.key.key = SDLK_A;
+    shortcut.key.mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT;
+    SDL_PushEvent(&shortcut);
+#endif
+    QTest::qWait(60);
+    QVERIFY(!settings());
+    click(14, -12);
+    const auto checkedMenu = pane.snapshot();
+    click(80, 177);  // Hide Assigned Altitudes, in pane coordinates below the
+                     // title bar.
+    click(14, -12);
+    const auto uncheckedMenu = pane.snapshot();
+    const double menuScale = double(uncheckedMenu.width()) / w;
+    const QRect checkmark(0, qRound(186 * menuScale), qRound(36 * menuScale),
+                          qRound(30 * menuScale));
+    QVERIFY(checkedMenu.copy(checkmark) != uncheckedMenu.copy(checkmark));
+    click(80, 207);  // Enable TAIS-derived leader directions.
+    click(14, -12);
+    const auto leaderMenu = pane.snapshot();
+    const QRect leaderMark = checkmark.translated(0, qRound(30 * menuScale));
+    QVERIFY(leaderMenu.copy(leaderMark) != uncheckedMenu.copy(leaderMark));
+#ifdef __APPLE__
+    postNativeKey(native, SDLK_L, true);
+#else
+    shortcut.key.key = SDLK_L;
+    SDL_PushEvent(&shortcut);
+#endif
+    QTest::qWait(60);
+    click(14, -12);
+    QCOMPARE(pane.snapshot().copy(leaderMark), uncheckedMenu.copy(leaderMark));
+#ifdef __APPLE__
+    postNativeKey(native, SDLK_S, true);
+#else
+    shortcut.key.key = SDLK_S;
+    SDL_PushEvent(&shortcut);
+#endif
+    QTRY_VERIFY(settings());
+    QCOMPARE(settings()->findChild<QLineEdit*>("bkcCeiling")->text(),
+             "80, 40, 20");
+    settings()->reject();
+    pane.raise();
+    click(10 * 72 + 36, 54);
+    key(SDLK_0);
+    key(SDLK_RETURN);
+    key(SDLK_ESCAPE);  // Close BRITE before opening CHAR SIZE.
+    const auto mainBar = pane.snapshot();
+    const double dpi = mainBar.width() / double(w);
+    QCOMPARE(mainBar.pixelColor(qRound(10 * dpi), qRound(34 * dpi)),
+             QColor(0, 26, 0));
+    click(13 * 72 + 36, 36);  // CHAR SIZE.
+    auto before = pane.snapshot();
+    click(16 * 72 + 36, 36);
+    key(SDLK_2);
+    key(SDLK_RETURN);
+    auto after = pane.snapshot();
+    const int dcbBottom = qRound(96. * after.height() / h);
+    QVERIFY(after.copy(0, 0, after.width(), dcbBottom) !=
+            before.copy(0, 0, before.width(), dcbBottom));
+    QCOMPARE(
+        after.copy(0, dcbBottom, after.width(), after.height() - dcbBottom),
+        before.copy(0, dcbBottom, before.width(), before.height() - dcbBottom));
+  }
+  void playbackBounds() {
+    const qint64 now = 1900000000;
+    Playback clock;
+    QVERIFY(!clock.selected());
+    QVERIFY(!clock.canSeek(10, now));
+    const auto first = Playback::earliest(now), last = Playback::latest(now);
+    clock.select(first + 9, now);
+    QVERIFY(clock.selected());
+    QVERIFY(clock.loading());
+    QCOMPARE(clock.position(now), first + 9);
+    clock.dataReady();
+    clock.seek(-10, now);
+    QCOMPARE(clock.position(now), first + 9);
+    clock.select(first + 10, now);
+    QVERIFY(clock.loading());
+    QVERIFY(!clock.canSeek(10, now));
+    clock.seek(10, now);
+    clock.toggle(now);
+    QCOMPARE(clock.position(now), first + 10);
+    QVERIFY(!clock.playing());
+    clock.dataReady();
+    QVERIFY(!clock.loading());
+    clock.seek(-10, now);
+    QCOMPARE(clock.position(now), first);
+    clock.select(last - 9, now);
+    clock.dataReady();
+    clock.seek(10, now);
+    QCOMPARE(clock.position(now), last - 9);
+    clock.select(last - 10, now);
+    clock.dataReady();
+    clock.seek(10, now);
+    QCOMPARE(clock.position(now), last);
+    clock.toggle(now);
+    QVERIFY(clock.playing());
+    QTest::qWait(1100);
+    QCOMPARE(clock.position(now + 1), last + 1);
+    clock.toggle(now + 1);
+    QCOMPARE(clock.position(now + 2), last + 1);
+  }
+  void targetRecording() {
+    const auto instant = QDateTime::fromString(
+        qEnvironmentVariable("STARS_TEST_N90_TARGETS"), Qt::ISODate);
+    if (!instant.isValid())
+      QSKIP("Requires an N90 recording and native GPU access");
+    const bool checkFusion = qEnvironmentVariableIsSet("STARS_TEST_FUSION");
+    const auto previousProxy = QNetworkProxy::applicationProxy();
+    if (checkFusion) {
+      QVERIFY2(!qEnvironmentVariableIsEmpty("STARS_TAIS_DIR"),
+               "Fusion recording test requires a local archive");
+      // Exercise the real radar window without contacting external weather
+      // services.
+      QNetworkProxy::setApplicationProxy(
+          QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", 1));
+    }
+    const auto restoreProxy = qScopeGuard([&] {
+      if (checkFusion) QNetworkProxy::setApplicationProxy(previousProxy);
+    });
+    const bool checkCones =
+        qEnvironmentVariableIsSet("STARS_TEST_N90_ATPA_PIXELS");
+    const auto position =
+        qEnvironmentVariable("STARS_TEST_N90_POSITION",
+                             checkCones ? "N90/01GAPSXTAKVHXQSEHCB6QSFJGF"
+                                        : "N90/01GAPRBNAPPGWEK485DD8XJT4Q");
+    Pane pane(
+        "N90 Traffic", nullptr, position,
+        qEnvironmentVariable("STARS_TEST_N90_TCP", checkCones ? "4U" : "1D"));
+    if (checkCones) {
+      const QColor color(250, 25, 240);
+      pane.setAdaptation({{"TerminalProximityAlert", color},
+                          {"ATPAWarning", color},
+                          {"ATPAAlert", color}},
+                         {});
+    }
+    int count = 0;
+    auto** windows = SDL_GetWindows(&count);
+    QCOMPARE(count, 1);
+    const auto id = SDL_GetWindowID(windows[0]);
+    int width, height;
+    SDL_GetWindowSize(windows[0], &width, &height);
+    SDL_free(windows);
+    const auto click = [&](int x, int y) {
+      SDL_Event e{};
+      e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+      e.button.windowID = id;
+      e.button.button = SDL_BUTTON_LEFT;
+      e.button.x = x;
+      e.button.y = y;
+      SDL_PushEvent(&e);
+      e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+      SDL_PushEvent(&e);
+      QTest::qWait(40);
+    };
+    click(70, 12);
+    QDialog* dialog = nullptr;
+    for (auto* widget : QApplication::topLevelWidgets())
+      if (widget->isVisible() && widget->windowTitle() == "Play Recording")
+        dialog = qobject_cast<QDialog*>(widget);
+    QVERIFY(dialog);
+    auto* edit = dialog->findChild<QDateTimeEdit*>();
+    edit->setDateTime(instant);
+    QCOMPARE(edit->dateTime(), instant);
+    QElapsedTimer timer;
+    timer.start();
+    dialog->findChild<QDialogButtonBox*>()
+        ->button(QDialogButtonBox::Ok)
+        ->click();
+    const auto pixels = [&](QColor expected) {
+      const auto frame = pane.snapshot();
+      int hits = 0;
+      for (int y = 100 * frame.height() / height; y < frame.height(); ++y)
+        for (int x = 0; x < frame.width(); ++x) {
+          const auto color = frame.pixel(x, y);
+          if (qRed(color) == expected.red() &&
+              qGreen(color) == expected.green() &&
+              qBlue(color) == expected.blue())
+            ++hits;
+        }
+      return hits;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(pixels(QColor(24, 96, 204)) > 100, 60000);
+    qInfo() << "Start confirmation to target pixels (ms)" << timer.elapsed();
+    QCOMPARE(pixels(QColor(18, 48, 120)), 0);
+    QTRY_VERIFY_WITH_TIMEOUT(pane.traffic().ready(), 60000);
+    if (checkFusion) {
+      // N90 has ITWS, followed by the three historical position rows.
+      const auto mode = [&](int row) {
+        click(14, 12);
+        click(80, 290 + row * 30);
+        click(14, 12);
+      };
+      for (int row : {1, 2}) {
+        mode(row);
+        QTRY_VERIFY_WITH_TIMEOUT(pixels(QColor(18, 48, 120)) > 100, 30000);
+      }
+      if (!qEnvironmentVariableIsEmpty("STARS_ADSB_OFFLINE_CACHE")) {
+        QVERIFY(qEnvironmentVariableIntValue("STARS_ADSB_OFFLINE") != 0);
+        // Compare the target-colored pixels below the menu in a frozen frame.
+        const auto mask = [&] {
+          const auto frame = pane.snapshot();
+          QByteArray result;
+          for (int y = 420 * frame.height() / height; y < frame.height(); ++y)
+            for (int x = 0; x < frame.width(); ++x)
+              if ((frame.pixel(x, y) & 0xffffff) == 0x1860cc) {
+                const int pixel = y * frame.width() + x;
+                result.append(reinterpret_cast<const char*>(&pixel),
+                              sizeof(pixel));
+              }
+          return result;
+        };
+        for (int row : {1, 2}) {
+          mode(row);
+          const auto baseline = mask();
+          QVERIFY(!baseline.isEmpty());
+          mode(3);
+          QTRY_VERIFY_WITH_TIMEOUT(mask() != baseline, 30000);
+          mode(3);
+          QTRY_COMPARE(mask(), baseline);
+        }
+      }
+      mode(0);
+      QTRY_COMPARE(pixels(QColor(18, 48, 120)), 0);
+      mode(2);
+    }
+    if (checkCones) {
+      const auto command = [&](std::initializer_list<SDL_Keycode> keys) {
+        for (auto key : keys) {
+          SDL_Event e{};
+          e.type = SDL_EVENT_KEY_DOWN;
+          e.key.windowID = id;
+          e.key.key = key;
+          SDL_PushEvent(&e);
+        }
+        QTest::qWait(60);
+      };
+      const QColor cone(100, 10, 96);  // BRITE LINES 40.
+      command({SDLK_KP_MULTIPLY, SDLK_B, SDLK_E, SDLK_RETURN});
+      QTRY_VERIFY(pixels(cone) > 10);
+      command({SDLK_KP_MULTIPLY, SDLK_B, SDLK_I, SDLK_RETURN});
+      command({SDLK_KP_MULTIPLY, SDLK_A, SDLK_I, SDLK_RETURN});
+      QTRY_COMPARE(pixels(cone), 0);
+    }
+    QSignalSpy playing(&pane, &Pane::playRequested);
+    QTRY_VERIFY_WITH_TIMEOUT(([&] {
+                               if (playing.isEmpty()) click(70, 12);
+                               return playing.count() == 1;
+                             })(),
+                             62000);
+    QTRY_VERIFY_WITH_TIMEOUT(pixels(QColor(18, 48, 120)) > 100, 15000);
+    const auto path = qEnvironmentVariable("STARS_PANE_SCREENSHOT");
+    if (!path.isEmpty()) QVERIFY(pane.snapshot().save(path));
+  }
+
+  void weatherRecording() {
+    // Set to a rainy UTC instant at Northern California Approach within
+    // playback retention.
+    const auto instant = QDateTime::fromString(
+        qEnvironmentVariable("STARS_TEST_NCT_WEATHER"), Qt::ISODate);
+    if (!instant.isValid())
+      QSKIP("Requires a recent NCT observation and native GPU access");
+    Pane pane("Weather", nullptr, "NCT/01GEARKA5AXWYEZJQVVG4548RM");
+    int count = 0;
+    auto** windows = SDL_GetWindows(&count);
+    QCOMPARE(count, 1);
+    const auto id = SDL_GetWindowID(windows[0]);
+    int width, height;
+    SDL_GetWindowSize(windows[0], &width, &height);
+    SDL_free(windows);
+    auto click = [&](QPointF pos) {
+      SDL_Event event{};
+      event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+      event.button.windowID = id;
+      event.button.button = SDL_BUTTON_LEFT;
+      event.button.x = pos.x();
+      event.button.y = pos.y();
+      SDL_PushEvent(&event);
+      event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+      SDL_PushEvent(&event);
+      QTest::qWait(40);
+    };
+    click({14, 12});
+    click({80, 141});
+    QDialog* dialog = nullptr;
+    for (auto* widget : QApplication::topLevelWidgets())
+      if (widget->isVisible() && widget->windowTitle() == "Play Recording")
+        dialog = qobject_cast<QDialog*>(widget);
+    QVERIFY(dialog);
+    auto* input = dialog->findChild<QDateTimeEdit*>();
+    QVERIFY(input->minimumDateTime() <= instant &&
+            instant <= input->maximumDateTime());
+    input->setDateTime(instant);
+    auto weatherPixels = [&] {
+      auto image = pane.snapshot();
+      int pixels = 0;
+      for (int y = 96 * image.height() / height + 1; y < image.height(); ++y) {
+        auto row = image.constScanLine(y);
+        for (int x = 0; x < image.width(); ++x) {
+          const auto* c =
+              row + x * 4;  // RGBA8888; default WX brightness is 30%.
+          if ((c[0] == 11 && c[1] == 23 && c[2] == 23) ||
+              (c[0] == 30 && c[1] == 30 && c[2] == 15))
+            ++pixels;
+        }
+      }
+      return pixels;
+    };
+    QCOMPARE(weatherPixels(), 0);
+    QElapsedTimer elapsed;
+    elapsed.start();
+    dialog->findChild<QDialogButtonBox*>()
+        ->button(QDialogButtonBox::Ok)
+        ->click();
+    QTRY_VERIFY_WITH_TIMEOUT(weatherPixels() > 100, 60000);
+    qInfo() << "Time selection to visible NCT weather (ms)"
+            << elapsed.elapsed();
+    stars::Dcb dcb;
+    const auto buttons = dcb.layout(width);
+    int available = 0;
+    auto picture = pane.snapshot();
+    for (const auto& button : buttons)
+      if (button.weatherLevel) {
+        const auto location = button.rect.center() + QPointF(0, 24);
+        auto point = (button.rect.topLeft() + QPointF(6, 30)) *
+                     double(picture.width()) / width;
+        if (picture.pixelColor(point.toPoint()) == QColor(70, 70, 97))
+          ++available;
+        click(location);
+      }
+    QVERIFY(available > 0);
+    QCOMPARE(weatherPixels(), 0);
+  }
+
+  void openRadarPane() {
+    if (!qEnvironmentVariableIsSet("STARS_TEST_PANE"))
+      QSKIP("Requires native SDL GPU access");
+    QTemporaryDir directory;
+    const auto archiveDir = directory.filePath("archive");
+    const auto oldArchive = qgetenv("STARS_TAIS_DIR");
+    const auto restoreArchive = qScopeGuard([oldArchive] {
+      if (oldArchive.isNull())
+        qunsetenv("STARS_TAIS_DIR");
+      else
+        qputenv("STARS_TAIS_DIR", oldArchive);
+    });
+    qputenv("STARS_TAIS_DIR", archiveDir.toUtf8());
+    ProfileStore store(directory.filePath("profiles.json"));
+    store.create({{},
+                  "New York",
+                  "TCW",
+                  "ZNY",
+                  "N90",
+                  "N90/01GAPSKE7VB3ZEB57HJRA0VH8D",
+                  {},
+                  "2A"});
+    ProfileWindow window(nullptr, directory.filePath("profiles.json"));
+    window.show();
+    auto* list = window.findChild<QListWidget*>("profiles");
+    QTest::qWait(50);
+    auto point = list->visualItemRect(list->item(0)).center();
+    QTest::mouseClick(window.findChild<QLabel*>("profileName"), Qt::LeftButton);
+    QVERIFY(window.findChildren<Pane*>().isEmpty());
+    QTest::mouseDClick(window.findChild<QLabel*>("profileName"),
+                       Qt::LeftButton);
+    QTRY_COMPARE(window.findChildren<Pane*>().size(), 1);
+    auto* pane = window.findChild<Pane*>();
+    QCOMPARE(pane->title(), QString("New York - 2A @ ZNY/N90"));
+    QTest::qWait(100);
+    auto image = pane->snapshot();
+    QVERIFY(!image.isNull());
+    QCOMPARE(image.pixelColor(image.width() / 2, image.height() / 2),
+             QColor(0, 0, 0));
+    QCOMPARE(image.pixelColor(image.width() / 2, 1), QColor(20, 20, 20));
+    const auto path = qEnvironmentVariable("STARS_PANE_SCREENSHOT");
+    if (!path.isEmpty()) QVERIFY(image.save(path));
+    QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+    QCOMPARE(window.findChildren<Pane*>().size(), 1);
+    int count = 0;
+    auto** windows = SDL_GetWindows(&count);
+    QVERIFY(count > 0);
+    int w, h;
+    SDL_GetWindowSize(windows[0], &w, &h);
+    int minWidth, minHeight;
+    QVERIFY(SDL_GetWindowMinimumSize(windows[0], &minWidth, &minHeight));
+    SDL_Rect area{};
+    QVERIFY(
+        SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(windows[0]), &area));
+    int x, y;
+    QVERIFY(SDL_GetWindowPosition(windows[0], &x, &y));
+    QVERIFY(x >= area.x && x + w <= area.x + area.w);
+    QVERIFY(y >= area.y && y + h <= area.y + area.h);
+    QCOMPARE(minWidth, std::min(22 * 72, area.w));
+    QVERIFY(w >= minWidth);
+    QCOMPARE(h, std::min(w + 24, area.h));
+    auto id = SDL_GetWindowID(windows[0]);
+    SDL_free(windows);
+    const auto clickDcb = [&](float x, float y) {
+      SDL_Event click{};
+      click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+      click.button.windowID = id;
+      click.button.button = SDL_BUTTON_LEFT;
+      click.button.x = x;
+      click.button.y = y;
+      SDL_PushEvent(&click);
+      click.type = SDL_EVENT_MOUSE_BUTTON_UP;
+      SDL_PushEvent(&click);
+      QTest::qWait(50);
+    };
+    const double scale = double(image.width()) / w;
+    auto recordingDialog = []() -> QDialog* {
+      for (auto* w : QApplication::topLevelWidgets())
+        if (w->isVisible() && w->windowTitle() == "Play Recording")
+          return qobject_cast<QDialog*>(w);
+      return nullptr;
+    };
+#ifdef __APPLE__
+    postNativeKey(SDL_GetWindowFromID(id), SDLK_S, true, true);
+#else
+    SDL_Event shortcut{};
+    shortcut.type = SDL_EVENT_KEY_DOWN;
+    shortcut.key.windowID = id;
+    shortcut.key.key = SDLK_S;
+    shortcut.key.mod = SDL_KMOD_CTRL | SDL_KMOD_ALT;
+    SDL_PushEvent(&shortcut);
+#endif
+    QTRY_VERIFY(recordingDialog());
+    recordingDialog()->reject();
+    clickDcb(14, 12);
+    SDL_Event hoverRow{};
+    hoverRow.type = SDL_EVENT_MOUSE_MOTION;
+    hoverRow.motion.windowID = id;
+    hoverRow.motion.x = 80;
+    hoverRow.motion.y = 141;
+    QVERIFY(SDL_PushEvent(&hoverRow));
+    QTest::qWait(50);
+    const auto popup = pane->snapshot();
+    if (!path.isEmpty())
+      QVERIFY(popup.copy(0, 0, qRound(395 * scale), qRound(186 * scale))
+                  .save(path + ".menu.png"));
+    QCOMPARE(popup.pixelColor(qRound(2 * scale), qRound(125 * scale)),
+             QColor(61, 61, 76));
+    QCOMPARE(popup.pixelColor(qRound(2 * scale), qRound(126 * scale)),
+             QColor(76, 79, 98));
+    // Section headings and the gap consume the click without activating a row.
+    clickDcb(198, 37);
+    clickDcb(100, 90);
+    clickDcb(198, 110);
+    QVERIFY(!recordingDialog());
+    clickDcb(80, 141);
+    QTRY_VERIFY(recordingDialog());
+    auto* edit = recordingDialog()->findChild<QDateTimeEdit*>();
+    QVERIFY(edit);
+    QCOMPARE(edit->dateTime().offsetFromUtc(), 0);
+    const auto now = QDateTime::currentSecsSinceEpoch();
+    QCOMPARE(edit->displayFormat(), "yyyy-MM-dd HH:mm");
+    const auto first = edit->minimumDateTime(), last = edit->maximumDateTime();
+    QCOMPARE(first.time().second(), 0);
+    QCOMPARE(last.time().second(), 0);
+    QVERIFY(std::abs(first.toSecsSinceEpoch() - Playback::earliest(now)) <= 60);
+    QVERIFY(std::abs(last.toSecsSinceEpoch() - Playback::latest(now)) <= 60);
+    edit->setDateTime(first);
+    edit->setSelectedSection(QDateTimeEdit::MinuteSection);
+    QTest::qWait(1150);
+    QCOMPARE(edit->minimumDateTime(), first);
+    QCOMPARE(edit->maximumDateTime(), last);
+    QCOMPARE(edit->dateTime(), first);
+    const auto later = first.addSecs(3600);
+    edit->setSelectedSection(QDateTimeEdit::HourSection);
+    if (first.date() == later.date()) {
+      QTest::keyClicks(edit, later.toString("HH"));
+      edit->interpretText();
+      QCOMPARE(edit->dateTime(), later);
+    }
+    edit->setDateTime(edit->maximumDateTime().addSecs(-60));
+    const auto selected = edit->dateTime().toUTC();
+    recordingDialog()
+        ->findChild<QDialogButtonBox*>()
+        ->button(QDialogButtonBox::Ok)
+        ->click();
+    QTRY_VERIFY(!recordingDialog());
+    QSignalSpy play(pane, &Pane::playRequested);
+    QSignalSpy seek(pane, &Pane::seekRequested);
+    auto glyphPeak = [&](const QImage& frame, int slot) {
+      int peak = 0;
+      for (int y = qRound(3 * scale); y < qRound(22 * scale); ++y)
+        for (int x = qRound((slot * 28 + 4) * scale);
+             x < qRound((slot * 28 + 24) * scale); ++x)
+          peak = std::max(peak, frame.pixelColor(x, y).red());
+      return peak;
+    };
+    const auto font = stars::loadFont();
+    const QRect clockArea(
+        qRound(w * .05 * scale),
+        qRound((24 + (h - 24) * .1 + 10 + font.lineHeight) * scale),
+        qRound(7 * font.charSize().x * scale), qRound(font.lineHeight * scale));
+    const auto loading = pane->snapshot();
+    QVERIFY(loading.copy(clockArea) != image.copy(clockArea));
+    for (int slot = 1; slot <= 3; ++slot) {
+      const auto peak = glyphPeak(loading, slot);
+      QVERIFY(peak > 20 && peak <= QColor(Qt::gray).red());
+      SDL_Event blocked{};
+      blocked.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+      blocked.button.windowID = id;
+      blocked.button.button = SDL_BUTTON_LEFT;
+      blocked.button.x = slot * 28 + 14;
+      blocked.button.y = 12;
+      QVERIFY(SDL_PushEvent(&blocked));
+      blocked.type = SDL_EVENT_MOUSE_BUTTON_UP;
+      QVERIFY(SDL_PushEvent(&blocked));
+    }
+    // The missing local archive is a read failure, not a successfully loaded
+    // gap.
+    QTRY_VERIFY(!pane->traffic().error().isEmpty());
+    QVERIFY(!pane->traffic().ready());
+    QVERIFY(glyphPeak(pane->snapshot(), 2) <= QColor(Qt::gray).red());
+    const auto second = selected.toSecsSinceEpoch();
+    const auto windowStart =
+        QDateTime::fromSecsSinceEpoch(second - second % 300, Qt::UTC);
+    const auto prefix =
+        archiveDir + "/tais/v1/N90/" + windowStart.toString("yyyy/MM/dd/HH/");
+    QVERIFY(QDir().mkpath(prefix));
+    QFile part(prefix + windowStart.toString("HHmm") +
+               "-00000000-0000-0000-0000-000000000001.jsonl.zst");
+    QVERIFY(part.open(QIODevice::WriteOnly));
+    const auto line =
+        QJsonDocument(
+            QJsonObject{{"version", 1},
+                        {"facility", "N90"},
+                        {"receivedAt", selected.toString(Qt::ISODate)},
+                        {"sequence", 1},
+                        {"writer", "ui-test"},
+                        {"queue", "test"},
+                        {"encoding", "text"},
+                        {"body", "<Track/>"}})
+            .toJson(QJsonDocument::Compact) +
+        '\n';
+    QByteArray encoded(ZSTD_compressBound(line.size()), Qt::Uninitialized);
+    auto bytes = ZSTD_compress(encoded.data(), encoded.size(), line.data(),
+                               line.size(), 1);
+    QVERIFY(!ZSTD_isError(bytes));
+    QCOMPARE(part.write(encoded.constData(), bytes), qint64(bytes));
+    part.close();
+    QTRY_VERIFY_WITH_TIMEOUT(pane->traffic().ready(), 9000);
+    const auto traffic = pane->traffic().between(second * 1000000000,
+                                                 (second + 180) * 1000000000);
+    QVERIFY(traffic && traffic->size() == 1);
+    QCOMPARE(traffic->first().body, "<Track/>");
+    QTRY_VERIFY_WITH_TIMEOUT(
+        glyphPeak(pane->snapshot(), 2) > QColor(Qt::gray).red(), 62000);
+    QCOMPARE(play.size(), 0);
+    QCOMPARE(seek.size(), 0);
+    for (int slot = 1; slot <= 3; ++slot) {
+      const int left = slot * 28;
+      SDL_Event move{};
+      move.type = SDL_EVENT_MOUSE_MOTION;
+      move.motion.windowID = id;
+      move.motion.x = left + 14;
+      move.motion.y = 12;
+      QVERIFY(SDL_PushEvent(&move));
+      QTest::qWait(50);
+      const auto frame = pane->snapshot();
+      QCOMPARE(frame.pixelColor(qRound((left + 1) * scale), qRound(2 * scale)),
+               QColor(37, 37, 37));
+      bool glyph = false;
+      for (int y = qRound(3 * scale); y < qRound(22 * scale); ++y)
+        for (int x = qRound((left + 4) * scale);
+             x < qRound((left + 24) * scale); ++x)
+          if (frame.pixelColor(x, y).red() > 128) glyph = true;
+      QVERIFY(glyph);
+      clickDcb(left + 14, 12);
+    }
+    QCOMPARE(play.size(), 1);
+    const auto running = pane->snapshot().copy(clockArea);
+    QVERIFY(running != image.copy(clockArea));
+    QTRY_VERIFY_WITH_TIMEOUT(pane->snapshot().copy(clockArea) != running, 2000);
+    clickDcb(70, 12);  // Pause before comparing radar layers.
+    const auto stopped = pane->snapshot().copy(clockArea);
+    QTest::qWait(1050);
+    QCOMPARE(pane->snapshot().copy(clockArea), stopped);
+    QCOMPARE(seek.size(), 2);
+    QCOMPARE(seek[0][0].toInt(), -10);
+    QCOMPARE(seek[1][0].toInt(), 10);
+    clickDcb(42, 12);
+    QVERIFY(pane->snapshot().copy(clockArea) != stopped);
+    clickDcb(98, 12);
+    QCOMPARE(pane->snapshot().copy(clockArea), stopped);
+    clickDcb(324, 60);  // MAPS opens on mouse-down; the main bar is disabled.
+    auto maps = pane->snapshot();
+    QCOMPARE(maps.pixelColor(int(10 * scale), int(34 * scale)),
+             QColor(0, 13, 0));
+    clickDcb(396, 42);  // DONE returns to the main bar.
+    auto main = pane->snapshot();
+    QCOMPARE(main.pixelColor(int(10 * scale), int(34 * scale)),
+             QColor(0, 26, 0));
+    clickDcb(396, 42);  // Main map 221: real N90 geometry.
+    clickDcb(468, 42);  // Main map 831: coastline.
+    auto mapped = pane->snapshot();
+    int mapPixels = 0;
+    for (int y = int(96 * scale); y < mapped.height(); ++y)
+      for (int x = 0; x < mapped.width(); ++x)
+        if (mapped.pixel(x, y) != main.pixel(x, y)) ++mapPixels;
+    QVERIFY2(
+        mapPixels > 500,
+        "Selecting a map must render actual geographic lines below the DCB");
+    SDL_Event wheel{};
+    wheel.type = SDL_EVENT_MOUSE_WHEEL;
+    wheel.wheel.windowID = id;
+    wheel.wheel.y = -100;
+    wheel.wheel.mouse_x = w / 2.f;
+    wheel.wheel.mouse_y = h / 2.f;
+    QVERIFY(SDL_PushEvent(&wheel));
+    QTest::qWait(50);
+    auto zoomed = pane->snapshot();
+    QVERIFY(zoomed != mapped);
+    SDL_Event drag{};
+    drag.type = SDL_EVENT_MOUSE_MOTION;
+    drag.motion.windowID = id;
+    drag.motion.state = SDL_BUTTON_RMASK;
+    drag.motion.x = w / 2.f + 40;
+    drag.motion.y = h / 2.f + 20;
+    drag.motion.xrel = 40;
+    drag.motion.yrel = 20;
+    QVERIFY(SDL_PushEvent(&drag));
+    QTest::qWait(50);
+    auto panned = pane->snapshot();
+    QVERIFY(panned != zoomed);
+    if (!path.isEmpty()) QVERIFY(panned.save(path));
+    // Capture a map-free reference at the same pan, zoom, and playback time.
+    // Historical weather and the range rings move with the projection.
+    clickDcb(396, 42);
+    clickDcb(468, 42);
+    const auto withoutMaps = pane->snapshot();
+    clickDcb(396, 42);
+    clickDcb(468, 42);
+    clickDcb(324, 60);  // MAPS -> CLR ALL removes geometry.
+    SDL_Event scroll{};
+    scroll.type = SDL_EVENT_MOUSE_WHEEL;
+    scroll.wheel.windowID = id;
+    scroll.wheel.mouse_x = 300;
+    scroll.wheel.mouse_y = 50;
+    const int offset = std::max(0, 22 * 72 - w);
+    auto scrollToEdge = [&](int direction) {
+      scroll.wheel.y = direction;
+      for (int i = 0; i < offset; i += 72) SDL_PushEvent(&scroll);
+      QTest::qWait(50);
+    };
+    scrollToEdge(1);
+    clickDcb(21 * 72 + 36 - offset, 78);  // CURRENT in the last column.
+    auto listed = pane->snapshot();
+    int green = 0;
+    for (int y = listed.height() / 2; y < listed.height(); ++y)
+      for (int x = int(listed.width() * .85); x < listed.width(); ++x) {
+        const auto color = listed.pixelColor(x, y);
+        if (color.green() > color.red() + 50) ++green;
+      }
+    QVERIFY(green > 50);
+    if (!path.isEmpty()) QVERIFY(listed.save(path + ".maps.png"));
+    clickDcb(21 * 72 + 36 - offset, 78);  // Hide CURRENT.
+    scrollToEdge(-1);
+    clickDcb(396, 78);
+    auto cleared = pane->snapshot();
+    const int scopeTop = qRound(96 * scale);
+    const QRect scopeArea(0, scopeTop, cleared.width(),
+                          cleared.height() - scopeTop);
+    QVERIFY(panned.copy(scopeArea) != withoutMaps.copy(scopeArea));
+    QCOMPARE(cleared.copy(scopeArea), withoutMaps.copy(scopeArea));
+    SDL_Event event{};
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.windowID = id;
+    event.motion.x = w - 18;
+    event.motion.y = 12;
+    QVERIFY(SDL_PushEvent(&event));
+    QTest::qWait(50);
+    auto hover = pane->snapshot();
+    QCOMPARE(hover.pixelColor(hover.width() - 2, 2), QColor(232, 17, 35));
+    QTest::mouseClick(window.findChild<QPushButton*>("createProfile"),
+                      Qt::LeftButton);
+    QVERIFY(!list->isVisible());
+    clickDcb(14, 12);
+    clickDcb(80, 171);
+    QTRY_VERIFY(window.findChildren<Pane*>().isEmpty());
+    QVERIFY(list->isVisible());
+    QCOMPARE(list->count(), 1);
+
+    auto reopen = [&] {
+      QTest::mouseDClick(window.findChild<QLabel*>("profileName"),
+                         Qt::LeftButton);
+      int count = 0;
+      auto** open = SDL_GetWindows(&count);
+      id = count == 1 ? SDL_GetWindowID(open[0]) : 0;
+      SDL_free(open);
+    };
+    reopen();
+    QVERIFY(id);
+#ifdef __APPLE__
+    postNativeKey(SDL_GetWindowFromID(id), SDLK_P, true);
+#else
+    SDL_Event switchKey{};
+    switchKey.type = SDL_EVENT_KEY_DOWN;
+    switchKey.key.windowID = id;
+    switchKey.key.key = SDLK_P;
+    switchKey.key.mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT;
+    QVERIFY(SDL_PushEvent(&switchKey));
+#endif
+    QTRY_VERIFY(window.findChildren<Pane*>().isEmpty());
+    QVERIFY(list->isVisible());
+    reopen();
+    QVERIFY(id);
+    QVERIFY(SDL_GetWindowSize(SDL_GetWindowFromID(id), &w, &h));
+    event = {};
+    event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    event.button.windowID = id;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.x = w - 18;
+    event.button.y = 12;
+    QVERIFY(SDL_PushEvent(&event));
+    event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    QVERIFY(SDL_PushEvent(&event));
+    QTimer watchdog;
+    watchdog.setSingleShot(true);
+    connect(&watchdog, &QTimer::timeout, [] { QCoreApplication::exit(1); });
+    watchdog.start(5000);
+    QCOMPARE(QApplication::exec(), 0);
+  }
+  void catalogRolesAndMetadata() {
+    const auto metadata = QJsonDocument::fromJson(R"({"version":1,"facilities":[
+            {"id":"ZNY","name":"NEW YORK","type":"ARTCC"},
+            {"id":"N90","name":"WRONG TYPE","type":"FSS"},
+            {"id":"N90","name":"NEW YORK TRACON","type":"TRACON"},
+            {"id":"N90","name":"WRONG TOWER NAME","type":"ATCT"},
+            {"id":"JFK","name":"JOHN F KENNEDY INTL","type":"ATCT-TRACON"}]})")
+                              .object();
+    const auto configuration =
+        QJsonDocument::fromJson(
+            R"({"version":1,"artcc":"ZNY","facility":"N90","name":"Fallback",
+            "starsConfiguration":{"tcps":[{"id":"tcp-a","subset":2,"sectorId":"A"},{"id":"tcp-w","subset":2,"sectorId":"W"}]},
+            "positions":[
+              {"facility":"N90","position":{"id":"app","name":"Final Approach","callsign":"JFK_A_APP","starsConfiguration":{"tcpId":"tcp-a","colorSet":"Tdw"}}},
+              {"facility":"N90","position":{"id":"dep","name":"Departure","callsign":"JFK_DEP","starsConfiguration":{"tcpId":"tcp-a"}}},
+              {"facility":"JFK","position":{"id":"tower","name":"Local","callsign":"JFK_TWR","starsConfiguration":{"tcpId":"tcp-w","colorSet":"Tcw"}}},
+              {"facility":"JFK","position":{"id":"ground","name":"Ground","callsign":"JFK_GND","starsConfiguration":{"tcpId":"tcp-w"}}},
+              {"facility":"JFK","position":{"id":"delivery","name":"Delivery","callsign":"JFK_DEL","starsConfiguration":{"tcpId":"tcp-w"}}},
+              {"facility":"N90","position":{"id":"guard","name":"Guard","callsign":"JFK_G_APP","starsConfiguration":{}}}]})")
+            .object();
+    const ProfileCatalog catalog(metadata, {configuration});
+    QCOMPARE(catalog.controllerPositions().size(), 3);
+    QCOMPARE(labelFor(catalog.artccs(System::Tcw), "ZNY"), "ZNY (New York)");
+    QCOMPARE(labelFor(catalog.facilities(System::Tcw, "ZNY"), "N90"),
+             "N90 (New York TRACON)");
+    QCOMPARE(catalog.positions(System::Tcw, "ZNY", "N90").size(), 2);
+    QCOMPARE(labelFor(catalog.positions(System::Tcw, "ZNY", "N90"), "N90/app"),
+             "2A (Final Approach)");
+    QCOMPARE(catalog.facilities(System::Tdw, "ZNY").size(), 1);
+    QCOMPARE(labelFor(catalog.facilities(System::Tdw, "ZNY"), "JFK"),
+             "JFK (John F Kennedy Intl)");
+    QCOMPARE(catalog.positions(System::Tdw, "ZNY", "JFK").size(), 1);
+    const auto& tower = catalog.controllerPositions().last();
+    QCOMPARE(tower.facility, "JFK");
+    QCOMPARE(tower.adaptation, "N90");
+    QVERIFY(catalog.positions(System::Tcw, "ZNY", "JFK").isEmpty());
+  }
+
+  void bundledCatalog() {
+    const auto catalog = ProfileCatalog::load();
+    QVERIFY(hasId(catalog.artccs(System::Tcw), "ZNY"));
+    QCOMPARE(labelFor(catalog.facilities(System::Tcw, "ZNY"), "N90"),
+             "N90 (New York TRACON)");
+    const auto options = catalog.positions(System::Tcw, "ZNY", "N90");
+    QVERIFY(std::any_of(options.begin(), options.end(), [](const auto& option) {
+      return option.label == "2A (Kennedy Final Vector)";
+    }));
+    QVERIFY(hasId(catalog.facilities(System::Tdw, "ZNY"), "JFK"));
+    for (const auto& position : catalog.controllerPositions()) {
+      QVERIFY(!position.tcp.isEmpty());
+      if (position.system == System::Tcw) {
+        QVERIFY(position.callsign.endsWith("_APP") ||
+                position.callsign.endsWith("_DEP"));
+      } else
+        QVERIFY(position.callsign.endsWith("_TWR"));
+    }
+  }
+
+  void singleOptionPopupFitsRow() {
+    for (const bool searchable : {false, true}) {
+      SearchSelect selector("Facility");
+      selector.setSearchEnabled(searchable);
+      selector.resize(400, 38);
+      selector.setOptions({{"SJU", "SJU (San Juan Approach)", {}, false}});
+      selector.show();
+      QTest::mouseClick(&selector, Qt::LeftButton);
+      auto* list = selector.findChild<QListWidget*>();
+      QTRY_VERIFY(list->isVisible());
+      QCOMPARE(list->viewport()->height(),
+               list->visualItemRect(list->item(0)).height());
+      QCOMPARE(list->verticalScrollBar()->maximum(), 0);
+      QTest::keyClick(list, Qt::Key_Escape);
+    }
+  }
+
+  void searchablePopup() {
+    SearchSelect selector("Select facility");
+    selector.resize(400, 38);
+    QList<SelectionOption> options{
+        {"N90", "N90 (New York TRACON)", "JFK_A_APP", false},
+        {"A90", "A90 (Boston TRACON)", {}, false}};
+    for (int i = 0; i < 20; ++i)
+      options.append(
+          {QString::number(i), QString("Other facility %1").arg(i), {}, false});
+    selector.setOptions(options);
+    selector.select("A90");
+    selector.show();
+    QTest::mouseClick(&selector, Qt::LeftButton);
+    auto* search = selector.findChild<QLineEdit*>("selectionSearch");
+    auto* list = selector.findChild<QListWidget*>("selectionList");
+    auto* popup = selector.findChild<QFrame*>("selectionPopup");
+    QTRY_VERIFY(popup->isVisible());
+    QTRY_VERIFY(list->verticalScrollBar()->maximum() > 0);
+    auto* overlay = list->findChild<QScrollBar*>("overlayScrollBar");
+    QVERIFY(overlay && overlay->isVisible());
+    overlay->setValue(0);
+    QTest::mousePress(overlay, Qt::LeftButton, Qt::NoModifier, QPoint(6, 8));
+    QTest::mouseMove(overlay, QPoint(6, 80));
+    QTest::mouseRelease(overlay, Qt::LeftButton, Qt::NoModifier, QPoint(6, 80));
+    QVERIFY(list->verticalScrollBar()->value() > 0);
+    QCOMPARE(list->viewport()->width(), list->width());
+    QVERIFY(search->placeholderText().isEmpty());
+    const auto icons = search->findChildren<QToolButton*>();
+    QCOMPARE(icons.size(), 1);
+    auto* icon = icons.first();
+    const auto magnifier = icon->icon().cacheKey();
+    QTest::keyClick(search, Qt::Key_Space);
+    QVERIFY(icon->icon().cacheKey() != magnifier);
+    QTest::keyClick(search, Qt::Key_Backspace);
+    QCOMPARE(icon->icon().cacheKey(), magnifier);
+    QTest::keyClicks(search, "york n90");
+    QCOMPARE(list->currentItem()->text(), "N90 (New York TRACON)");
+    QVERIFY(list->item(1)->isHidden());
+    QTest::keyClick(search, Qt::Key_Escape);
+    QCOMPARE(selector.selectedId(), "A90");
+    QVERIFY(!popup->isVisible());
+    QTest::mouseClick(&selector, Qt::LeftButton);
+    QVERIFY(search->text().isEmpty());
+    QTest::keyClicks(search, "no-such-facility");
+    QVERIFY(!list->currentItem());
+    QTest::keyClick(search, Qt::Key_Return);
+    QCOMPARE(selector.selectedId(), "A90");
+    QTest::mouseClick(icon, Qt::LeftButton);
+    QVERIFY(search->text().isEmpty());
+    QCOMPARE(icon->icon().cacheKey(), magnifier);
+    QVERIFY(!list->item(1)->isHidden());
+    QTest::keyClicks(search, "jfk_a");
+    QTest::keyClick(search, Qt::Key_Return);
+    QCOMPARE(selector.selectedId(), "N90");
+    QVERIFY(!popup->isVisible());
+    QTest::keyClick(&selector, Qt::Key_Down);
+    search->clear();
+    QTest::keyClick(search, Qt::Key_Down);
+    QTest::keyClick(search, Qt::Key_Return);
+    QCOMPARE(selector.selectedId(), "A90");
+  }
+
+  void scrollbarTrackingAndIdle() {
+    SearchSelect selector("Positions");
+    selector.setSearchEnabled(false);
+    selector.resize(400, 38);
+    QList<SelectionOption> options;
+    for (int i = 0; i < 30; ++i)
+      options.append(
+          {QString::number(i), QString("Position %1").arg(i), {}, false});
+    selector.setOptions(options);
+    selector.show();
+    QTest::mouseClick(&selector, Qt::LeftButton);
+    auto* list = selector.findChild<QListWidget*>();
+    auto* overlay = list->findChild<QScrollBar*>("overlayScrollBar");
+    QTRY_VERIFY(overlay->isVisible());
+    QVERIFY(list->selectedItems().isEmpty());
+    const auto anchor = overlay->mapTo(list, QPoint());
+    list->verticalScrollBar()->setValue(list->verticalScrollBar()->maximum());
+    QCoreApplication::processEvents();
+    QCOMPARE(overlay->value(), overlay->maximum());
+    QCOMPARE(overlay->mapTo(list, QPoint()), anchor);
+    QVERIFY(overlay->isVisible());
+    QTest::qWait(1500);
+    QVERIFY(overlay->isVisible());
+    QTest::qWait(850);
+    QVERIFY(!overlay->isVisible());
+    QTest::mouseMove(list->viewport(), QPoint(40, 80));
+    QTRY_VERIFY(overlay->isVisible());
+    QCOMPARE(overlay->mapTo(list, QPoint()), anchor);
+    list->verticalScrollBar()->setValue(0);
+    QCOMPARE(overlay->value(), 0);
+    QVERIFY(overlay->isVisible());
+  }
+
+  void mainScrollbars() {
+    QTemporaryDir directory;
+    const auto path = directory.filePath("profiles.json");
+    ProfileStore store(path);
+    for (int i = 0; i < 12; ++i)
+      store.create(
+          {{}, QString("Profile %1").arg(i), "TCW", "ZNY", "N90", "N90/test"});
+    ProfileWindow window(nullptr, path);
+    window.resize(360, 340);
+    window.show();
+    QVERIFY(window.findChildren<QLabel*>("heading").isEmpty());
+    auto* profiles = window.findChild<QListWidget*>("profiles");
+    auto* listBar = profiles->findChild<QScrollBar*>("overlayScrollBar");
+    QTRY_VERIFY(listBar->isVisible());
+    QCOMPARE(listBar->width(), 12);
+    profiles->verticalScrollBar()->setValue(
+        profiles->verticalScrollBar()->maximum());
+    QCOMPARE(listBar->value(), listBar->maximum());
+    QTest::mouseClick(window.findChild<QPushButton*>("createProfile"),
+                      Qt::LeftButton);
+    auto* form = window.findChild<QScrollArea*>("profileFormScroll");
+    auto* formBar = form->findChild<QScrollBar*>("overlayScrollBar");
+    QTRY_VERIFY(formBar->isVisible());
+    QCOMPARE(formBar->width(), 12);
+    form->verticalScrollBar()->setValue(form->verticalScrollBar()->maximum());
+    QCOMPARE(formBar->value(), formBar->maximum());
+    QTest::qWait(2400);
+    QVERIFY(!formBar->isVisible());
+    form->verticalScrollBar()->setValue(0);
+    QTRY_VERIFY(formBar->isVisible());
+  }
+
+  void pageNavigationAndDependencies() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    ProfileWindow window(nullptr, directory.filePath("profiles.json"));
+    window.show();
+    QCOMPARE(window.windowTitle(), "STARS");
+    auto* pages = window.findChild<QStackedWidget*>("profilePages");
+    QCOMPARE(pages->currentIndex(), 0);
+    QTest::mouseClick(window.findChild<QPushButton*>("createProfile"),
+                      Qt::LeftButton);
+    QCOMPARE(pages->currentIndex(), 1);
+    auto* system = window.findChild<SearchSelect*>("systemSelect");
+    auto* artcc = window.findChild<SearchSelect*>("artccSelect");
+    auto* facility = window.findChild<SearchSelect*>("facilitySelect");
+    auto* position = window.findChild<SearchSelect*>("positionSelect");
+    auto* name = window.findChild<QLineEdit*>("profileNameInput");
+    QVERIFY(name->isEnabled());
+    name->setText("JFK Final");
+    QCOMPARE(QFontInfo(system->font()).family(), "Inter 18pt");
+    QVERIFY(QFontMetrics(materialSymbolsFont()).inFont(QChar(0xE5CF)));
+    QCOMPARE(system->selectedId(), "TCW");
+    QVERIFY(!facility->isEnabled());
+    QVERIFY(!position->isEnabled());
+    artcc->select("ZNY");
+    QVERIFY(facility->isEnabled());
+    facility->select("N90");
+    QVERIFY(position->isEnabled());
+    for (const auto& option : position->options()) {
+      if (option.label.startsWith("2A (")) position->select(option.id);
+    }
+    QVERIFY(!position->selectedId().isEmpty());
+    const auto screenshotPath = qEnvironmentVariable("STARS_UI_SCREENSHOT");
+    if (!screenshotPath.isEmpty()) {
+      QTest::qWait(200);
+      QVERIFY(window.grab().save(screenshotPath + ".png"));
+      QTest::mouseClick(position, Qt::LeftButton);
+      QTest::qWait(100);
+      QVERIFY(position->findChild<QFrame*>("selectionPopup")
+                  ->grab()
+                  .save(screenshotPath + "-popup.png"));
+      QVERIFY(position->findChild<QLineEdit*>()->isVisible());
+      QTest::keyClick(position->findChild<QListWidget*>(), Qt::Key_Escape);
+    }
+    system->select("TDW");
+    QCOMPARE(artcc->selectedId(), "ZNY");
+    QVERIFY(facility->selectedId().isEmpty());
+    QVERIFY(position->selectedId().isEmpty());
+    QVERIFY(!position->isEnabled());
+    QVERIFY(!hasId(facility->options(), "N90"));
+    facility->select("JFK");
+    QVERIFY(position->isEnabled());
+    QVERIFY(!position->options().isEmpty());
+    artcc->select("ZBW");
+    QVERIFY(facility->selectedId().isEmpty());
+    QVERIFY(!position->isEnabled());
+    QTest::mouseClick(window.findChild<QPushButton*>("backToProfiles"),
+                      Qt::LeftButton);
+    QCOMPARE(pages->currentIndex(), 0);
+  }
+
+  void createAndReloadProfile() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto path = directory.filePath("profiles.json");
+    ProfileWindow window(nullptr, path);
+    window.show();
+    auto* profiles = window.findChild<QListWidget*>("profiles");
+    QCOMPARE(profiles->count(), 0);
+    auto* open = window.findChild<QPushButton*>("createProfile");
+    QTest::mouseClick(open, Qt::LeftButton);
+    auto* name = window.findChild<QLineEdit*>("profileNameInput");
+    auto* save = window.findChild<QPushButton*>("saveProfile");
+    auto* system = window.findChild<SearchSelect*>("systemSelect");
+    auto* artcc = window.findChild<SearchSelect*>("artccSelect");
+    auto* facility = window.findChild<SearchSelect*>("facilitySelect");
+    auto* position = window.findChild<SearchSelect*>("positionSelect");
+    QVERIFY(name->isEnabled());
+    QVERIFY(!save->isEnabled());
+    QTest::keyClicks(name, "  JFK Final  ");
+    QVERIFY(!save->isEnabled());
+    // Enabled inputs remain black; unavailable selectors are lighter gray.
+    const auto background = [](QWidget* widget) {
+      const auto pixmap = widget->grab();
+      const auto ratio = pixmap.devicePixelRatio();
+      return pixmap.toImage().pixelColor(int(widget->width() / 2.0 * ratio),
+                                         int((widget->height() - 7) * ratio));
+    };
+    QCOMPARE(background(name), QColor("#000000"));
+    QCOMPARE(background(system), QColor("#000000"));
+    QCOMPARE(background(facility), QColor("#686870"));
+    const auto screenshotPath = qEnvironmentVariable("STARS_UI_SCREENSHOT");
+    if (!screenshotPath.isEmpty()) {
+      QTest::qWait(100);
+      QVERIFY(window.grab().save(screenshotPath + "-initial.png"));
+    }
+    // Standard dropdowns focus their list directly, with no search field.
+    QTest::mouseClick(system, Qt::LeftButton);
+    QVERIFY(!system->findChild<QLineEdit*>()->isVisible());
+    QTest::keyClick(system->findChild<QListWidget*>(), Qt::Key_Down);
+    QTest::keyClick(system->findChild<QListWidget*>(), Qt::Key_Return);
+    QCOMPARE(system->selectedId(), "TDW");
+    system->select("TCW");
+    QTest::mouseClick(artcc, Qt::LeftButton);
+    QVERIFY(!artcc->findChild<QLineEdit*>()->isVisible());
+    QTest::keyClick(artcc->findChild<QListWidget*>(), Qt::Key_Escape);
+    artcc->select("ZNY");
+    QCOMPARE(background(facility), QColor("#000000"));
+    QTest::mouseClick(facility, Qt::LeftButton);
+    QVERIFY(!facility->findChild<QLineEdit*>()->isVisible());
+    QTest::keyClick(facility->findChild<QListWidget*>(), Qt::Key_Escape);
+    facility->select("N90");
+    QCOMPARE(facility->selectedId(), "N90");
+    QVERIFY(!save->isEnabled());
+    const auto selected = position->options().first().id;
+    QTest::mouseClick(position, Qt::LeftButton);
+    QVERIFY(position->findChild<QLineEdit*>()->isVisible());
+    QTest::keyClicks(position->findChild<QLineEdit*>(), "kennedy final");
+    QVERIFY(position->findChild<QListWidget*>()->currentItem()->text().contains(
+        "Kennedy Final"));
+    QTest::keyClick(position->findChild<QLineEdit*>(), Qt::Key_Escape);
+    position->select(selected);
+    QVERIFY(save->isEnabled());
+    name->setText("   ");
+    QVERIFY(!save->isEnabled());
+    name->setText("  JFK Final  ");
+    QVERIFY(save->isEnabled());
+    QTest::mouseClick(save, Qt::LeftButton);
+    QCOMPARE(window.findChild<QStackedWidget*>()->currentIndex(), 0);
+    QCOMPARE(profiles->count(), 1);
+    QCOMPARE(profiles->itemWidget(profiles->item(0))
+                 ->findChild<QLabel*>("profileName")
+                 ->text(),
+             "JFK Final");
+    if (!screenshotPath.isEmpty()) {
+      QTest::qWait(100);
+      QVERIFY(window.grab().save(screenshotPath + "-profiles.png"));
+      QTest::mouseMove(window.findChild<QPushButton*>("deleteProfile"));
+      QTest::qWait(100);
+      QVERIFY(window.grab().save(screenshotPath + "-delete-hover.png"));
+    }
+    const auto records = ProfileStore(path).load();
+    QCOMPARE(records.size(), 1);
+    QCOMPARE(records.first().name, "JFK Final");
+    QCOMPARE(records.first().system, "TCW");
+    QCOMPARE(records.first().facility, "N90");
+    QCOMPARE(records.first().position, selected);
+    QCOMPARE(records.first().createdDate, QDate::currentDate());
+    QCOMPARE(records.first().tcp,
+             position->options().first().label.section(" (", 0, 0));
+    const auto detail = profiles->itemWidget(profiles->item(0))
+                            ->findChild<QLabel*>("profileDetail")
+                            ->text();
+    QCOMPARE(detail, records.first().tcp + " @ ZNY/N90; " +
+                         records.first().createdDate.toString(Qt::ISODate));
+    ProfileWindow reopened(nullptr, path);
+    QCOMPARE(reopened.findChild<QListWidget*>("profiles")->count(), 1);
+    QTest::mouseClick(open, Qt::LeftButton);
+    QVERIFY(name->text().isEmpty());
+    QVERIFY(artcc->selectedId().isEmpty());
+    QVERIFY(!facility->isEnabled());
+    QVERIFY(!save->isEnabled());
+  }
+
+  void colorPaletteEditor() {
+    const auto defaults = paletteColors(stars::colors::tdw);
+    ColorOverrides edited;
+    for (qsizetype i = 0; i < defaults.size(); ++i)
+      edited.insert(defaults[i].key, QColor::fromRgb(30, 60, i));
+    QCOMPARE(edited.size(), defaults.size());
+    // Each editable slot maps back to its own member, including every array
+    // entry.
+    const auto roundTrip =
+        paletteColors(adaptedPalette(stars::colors::tdw, edited));
+    for (const auto& role : roundTrip)
+      QCOMPARE(role.color, edited.value(role.key));
+
+    Adaptation editor;
+    ColorOverrides saved;
+    editor.configure(defaults, {},
+                     [&](const ColorOverrides&, const ColorOverrides& updated) {
+                       saved = updated;
+                     });
+    QJsonObject directions;
+    editor.configureAtpa({"AAA36", "BBB24"}, {}, [&](const QJsonObject& rules) {
+      directions = rules;
+    });
+    QJsonObject listSettings;
+    editor.configureVfrList({}, [&](const QJsonObject& settings) { listSettings = settings; });
+    QJsonObject mappings{{"1201", "#"}};
+    editor.configureBeaconSymbols(mappings, [&](const QJsonObject& updated) { mappings = updated; });
+    bool vfr = false;
+    editor.configureVfrSymbol(false, [&](bool enabled) { vfr = enabled; });
+    bool faa = false;
+    QStringList subset;
+    editor.configureSymbols({"2A", "2B", "2C", "2D", "2E"}, {}, [&](const QStringList& selected) {
+      subset = selected;
+    });
+    editor.configureStipple(false, [&](bool selected) { faa = selected; });
+    editor.open();
+    QDialog* dialog = nullptr;
+    for (auto* widget : QApplication::topLevelWidgets())
+      if (widget->objectName() == "adaptationSettings" && widget->isVisible())
+        dialog = qobject_cast<QDialog*>(widget);
+    QVERIFY(dialog);
+    QVERIFY(dialog->findChild<QPushButton*>("wxStippleStandard")->isChecked());
+    dialog->findChild<QPushButton*>("wxStippleFAA-HF-STD-010A")->click();
+    QVERIFY(faa);
+    const auto screenshot = qEnvironmentVariable("STARS_PANE_SCREENSHOT");
+    if (!screenshot.isEmpty()) QVERIFY(dialog->grab().save(screenshot));
+    QCOMPARE(dialog->findChildren<QScrollArea*>().size(), 1);
+    QCOMPARE(dialog->findChild<QLineEdit*>("rgbMapADefault")->text(),
+             "255, 255, 0");
+    auto* field = dialog->findChild<QLineEdit*>("rgbDCBButton");
+    QVERIFY(field);
+    field->setText("12, 34, 56");
+    auto* search = dialog->findChild<QLineEdit*>("adaptationSearch");
+    QVERIFY(search);
+    const auto labels = dialog->findChildren<QLabel*>();
+    const auto visibleLabel = [&](const QString& text) {
+      return std::any_of(labels.cbegin(), labels.cend(),
+                         [&](const QLabel* label) {
+                           return label->text() == text && label->isVisible();
+                         });
+    };
+    auto* a = dialog->findChild<QCheckBox*>("subset2A");
+    auto* d = dialog->findChild<QCheckBox*>("subset2D");
+    auto* e = dialog->findChild<QCheckBox*>("subset2E");
+    QCOMPARE(a->layoutDirection(), Qt::RightToLeft);
+    QTRY_COMPARE(a->y(), d->y());
+    QVERIFY(d->x() > a->x() && e->y() > a->y());
+    auto* scroll = dialog->findChild<QScrollArea*>();
+    QVERIFY(scroll->verticalScrollBar()->maximum() > 0);
+    search->setText("ATPA");
+    QTRY_COMPARE(scroll->verticalScrollBar()->maximum(), 0);
+    int colorsBottom = 0;
+    for (auto* label : labels) {
+      if (label->isVisible() && label->text().contains("ATPA") &&
+          label->text() != "ATPA Qualification")
+        colorsBottom = std::max(colorsBottom, label->mapTo(dialog, QPoint()).y() + label->height());
+    }
+    QVERIFY(colorsBottom > 0);
+    for (auto* label : labels)
+      if (label->text() == "ATPA Qualification") {
+        const int gap = label->mapTo(dialog, QPoint()).y() - colorsBottom;
+        QVERIFY(gap >= 0 && gap < 32);
+      }
+    search->setText("Entry Time");
+    auto* sortBy = dialog->findChild<QComboBox*>("vfrList_sort");
+    QVERIFY(sortBy && sortBy->isVisible());
+    QCOMPARE(sortBy->currentText(), "ACID");
+    sortBy->setCurrentText("Entry Time");
+    search->setText("VFR");
+    auto* vfrBox = dialog->findChild<QCheckBox*>("vfrSymbol");
+    QVERIFY(vfrBox->isVisible() && !vfrBox->isChecked() && !a->isVisible());
+    vfrBox->setChecked(true);
+    search->setText("AAA36");
+    QVERIFY(visibleLabel("ATPA Qualification") && visibleLabel("AAA36"));
+    QVERIFY(!visibleLabel("BBB24"));
+    auto* direction = dialog->findChild<QLineEdit*>("ldrDirAAA36");
+    QVERIFY(direction);
+    QTest::keyClicks(direction, "N,NE,E+6&");
+    QCOMPARE(direction->text(), "N,NE,E");
+    search->setText("2A");
+    QVERIFY(visibleLabel("Position Symbols"));
+    auto* first = dialog->findChild<QCheckBox*>("subset2A");
+    QVERIFY(first->isVisible() && dialog->findChild<QCheckBox*>("subset2B")->isHidden());
+    first->setChecked(true);
+    search->setText("  dCb BuTtOn  ");
+    QVERIFY(field->isVisible());
+    QVERIFY(visibleLabel("Color Palette"));
+    QVERIFY(!dialog->findChild<QLineEdit*>("rgbMapADefault")->isVisible());
+    QVERIFY(!visibleLabel("WX Stipple"));
+    QVERIFY(!visibleLabel("Font Set"));
+    search->setText("FAA-HF");
+    QVERIFY(visibleLabel("WX Stipple"));
+    QVERIFY(!visibleLabel("Color Palette"));
+    QVERIFY(!field->isVisible());
+    search->setText("Font Set");
+    QVERIFY(visibleLabel("Font Set"));
+    QVERIFY(dialog->findChild<QPushButton*>("fontSetB")->isVisible());
+    search->setText("no such field");
+    QVERIFY(visibleLabel("No Matching Settings"));
+    const auto icons = search->findChildren<QToolButton*>();
+    QCOMPARE(icons.size(), 1);
+    QTest::mouseClick(icons.first(), Qt::LeftButton);
+    QVERIFY(!visibleLabel("No Matching Settings"));
+    QVERIFY(visibleLabel("Color Palette") && visibleLabel("WX Stipple") &&
+            visibleLabel("Font Set"));
+    QVERIFY(field->isVisible());
+    QCOMPARE(field->text(), "12, 34, 56");
+    auto* buttons = dialog->findChild<QDialogButtonBox*>();
+    buttons->button(QDialogButtonBox::Cancel)->click();
+    QVERIFY(saved.isEmpty());
+    QVERIFY(subset.isEmpty());
+    QVERIFY(!vfr);
+    QVERIFY(listSettings.isEmpty());
+    editor.open();
+    for (auto* widget : QApplication::topLevelWidgets())
+      if (widget->objectName() == "adaptationSettings" && widget->isVisible())
+        dialog = qobject_cast<QDialog*>(widget);
+    field = dialog->findChild<QLineEdit*>("rgbDCBButton");
+    QVERIFY(!dialog->findChild<QCheckBox*>("subset2A")->isChecked());
+    dialog->findChild<QCheckBox*>("vfrSymbol")->setChecked(true);
+    auto* beacon = dialog->findChild<QLineEdit*>("beaconCode");
+    QCOMPARE(beacon->text(), "1201");
+    beacon->parentWidget()->findChild<QPushButton*>()->click();
+    auto* addCode = dialog->findChild<QPushButton*>("addBeaconCode");
+    QVERIFY(addCode);
+    addCode->click();
+    for (auto* edit : dialog->findChildren<QLineEdit*>("beaconCode")) {
+      if (edit == beacon) continue;
+      edit->setText("0043");
+      edit->parentWidget()->findChild<QLineEdit*>("beaconSymbol")->setText("x");
+    }
+    dialog->findChild<QComboBox*>("vfrList_sort")->setCurrentText("Entry Time");
+    auto* reopenedDirection = dialog->findChild<QLineEdit*>("ldrDirAAA36");
+    QVERIFY(reopenedDirection->text().isEmpty());
+    QTest::keyClicks(reopenedDirection, "NW");
+    dialog->findChild<QCheckBox*>("subset2B")->setChecked(true);
+    QCOMPARE(field->text(), "0, 44, 0");
+    field->setText("12, 34, 56");
+    dialog->findChild<QDialogButtonBox*>()
+        ->button(QDialogButtonBox::Save)
+        ->click();
+    QCOMPARE(mappings, (QJsonObject{{"0043", "X"}}));
+    QCOMPARE(listSettings.value("sort").toString(), "Entry Time");
+    QVERIFY(vfr);
+    QCOMPARE(subset, QStringList{"2B"});
+    QCOMPARE(directions.value("AAA36").toString(), "NW");
+    QCOMPARE(saved, (ColorOverrides{{"DCBButton", QColor(12, 34, 56)}}));
+  }
+
+  void profileAdaptation() {
+    QTemporaryDir directory;
+    const auto path = directory.filePath("profiles.json");
+    QFile legacy(path);
+    QVERIFY(legacy.open(QIODevice::WriteOnly));
+    legacy.write(
+        "{\"version\":1,\"profiles\":[{\"id\":\"legacy\",\"name\":\"Original\","
+        "\"system\":\"TCW\","
+        "\"artcc\":\"ZNY\",\"facility\":\"N90\",\"position\":\"N90/"
+        "position-id\",\"bkc_ceiling\":\"#28323c\"}]}");
+    legacy.close();
+    ProfileStore store(path);
+    QCOMPARE(store.load().first().colors.value("BackgroundCeiling"),
+             QColor(40, 50, 60));
+    store.create({{}, "Second", "TCW", "ZNY", "N90", "N90/position-id"});
+    QVERIFY(store.load().first().fontSetB);
+    QVERIFY(!store.load().first().faaStipple);
+    const QJsonObject sets{
+        {"1", QJsonObject{{"name", "WEST"},
+                          {"display", QJsonObject{{"range", 65}}}}}};
+    store.setPrefSets("legacy", {}, sets);
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+                             store.setPrefSets("legacy", {}, {}));
+    QVERIFY(store.load().first().subsetSymbols.isEmpty());
+    QVERIFY(store.load().first().menuSettings.isEmpty());
+    store.setMenuSetting("legacy", "adsb", true);
+    store.setMenuSetting("legacy", "positionHz", 2);
+    QCOMPARE(ProfileStore(path).load().first().menuSettings,
+             (QJsonObject{{"adsb", true}, {"positionHz", 2}}));
+    QVERIFY(store.load().last().menuSettings.isEmpty());
+    store.setAtpaDirections("legacy", {{"AAA36", "N,NE,E"}});
+    QCOMPARE(store.load().first().atpaDirections.value("AAA36").toString(), "N,NE,E");
+    QVERIFY(store.load().last().atpaDirections.isEmpty());
+    QVERIFY(!store.load().first().vfrSymbol.has_value());
+    store.setBeaconSymbols("legacy", {{"0043", "#"}});
+    QCOMPARE(store.load().first().beaconSymbols.value("0043").toString(), "#");
+    QVERIFY(store.load().last().beaconSymbols.isEmpty());
+    store.setVfrSymbol("legacy", false);
+    QCOMPARE(store.load().first().vfrSymbol, std::optional<bool>{false});
+    QVERIFY(!store.load().last().vfrSymbol.has_value());
+    store.setVfrSymbol("legacy", std::nullopt);
+    QVERIFY(!store.load().first().vfrSymbol.has_value());
+    store.setSubsetSymbols("legacy", {"2A"});
+    store.setFaaStipple("legacy", true);
+    store.setFontSetB("legacy", false);
+    store.setColors("legacy", {{"BackgroundCeiling", QColor(80, 40, 20)},
+                               {"WX6", Qt::magenta}});
+    store.rename("legacy", "Renamed");
+    const auto saved = ProfileStore(path).load();
+    QVERIFY(!saved.first().fontSetB && saved.last().fontSetB);
+    QCOMPARE(saved.first().subsetSymbols, QStringList{"2A"});
+    QVERIFY(saved.last().subsetSymbols.isEmpty());
+    QCOMPARE(saved.first().prefSets, sets);
+    QVERIFY(saved.last().prefSets.isEmpty());
+    QVERIFY(saved.first().faaStipple && !saved.last().faaStipple);
+    QCOMPARE(saved.first().colors.value("BackgroundCeiling"),
+             QColor(80, 40, 20));
+    QCOMPARE(saved.first().colors.value("WX6"), QColor(Qt::magenta));
+    QVERIFY(saved.last().colors.isEmpty());
+    store.setColors("legacy", {{"WX6", QColor{}}});
+    const auto restored = store.load().first();
+    QVERIFY(!restored.colors.contains("WX6"));
+    QCOMPARE(restored.colors.value("BackgroundCeiling"), QColor(80, 40, 20));
+  }
+
+  void renameAndDeleteProfile() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto path = directory.filePath("profiles.json");
+    ProfileStore store(path);
+    const auto original =
+        store.create({{}, "Original", "TCW", "ZNY", "N90", "N90/position-id"})
+            .first();
+    ProfileWindow window(nullptr, path);
+    window.show();
+    QTest::mouseClick(window.findChild<QPushButton*>("renameProfile"),
+                      Qt::LeftButton);
+    auto* editor = window.findChild<QLineEdit*>("inlineProfileName");
+    QVERIFY(editor->isVisible());
+    const auto screenshotPath = qEnvironmentVariable("STARS_UI_SCREENSHOT");
+    if (!screenshotPath.isEmpty()) {
+      QTest::qWait(100);
+      QVERIFY(window.grab().save(screenshotPath + "-inline-rename.png"));
+    }
+    QVERIFY(!QApplication::activeModalWidget());
+    editor->setText("Cancelled");
+    QTest::keyClick(editor, Qt::Key_Escape);
+    QCOMPARE(store.load().first().name, "Original");
+    QVERIFY(!editor->isVisible());
+    QTest::mouseClick(window.findChild<QPushButton*>("renameProfile"),
+                      Qt::LeftButton);
+    editor->setText("  Renamed  ");
+    QTest::keyClick(editor, Qt::Key_Return);
+    QCOMPARE(store.load().first().name, "Renamed");
+    QCOMPARE(store.load().first().id, original.id);
+    QCOMPARE(store.load().first().createdDate, original.createdDate);
+    QCOMPARE(store.load().first().position, original.position);
+    QCOMPARE(
+        window.findChild<QListWidget*>("profiles")
+            ->itemWidget(window.findChild<QListWidget*>("profiles")->item(0))
+            ->findChild<QLabel*>("profileName")
+            ->text(),
+        "Renamed");
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+                             store.rename(original.id, "   "));
+    QCOMPARE(store.load().first().name, "Renamed");
+    QTimer::singleShot(0, [] {
+      auto* dialog =
+          qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+      QVERIFY(dialog);
+      QCOMPARE(dialog->icon(), QMessageBox::NoIcon);
+      const auto path = qEnvironmentVariable("STARS_UI_SCREENSHOT");
+      if (!path.isEmpty())
+        QVERIFY(dialog->grab().save(path + "-delete-dialog.png"));
+      QCOMPARE(dialog->text(), QStringLiteral("Delete \"Renamed\"?"));
+      QTest::keyClick(dialog, Qt::Key_Escape);
+    });
+    QTest::mouseClick(
+        window.findChild<QListWidget*>("profiles")
+            ->itemWidget(window.findChild<QListWidget*>("profiles")->item(0))
+            ->findChild<QPushButton*>("deleteProfile"),
+        Qt::LeftButton);
+    QCOMPARE(store.load().size(), 1);
+    QTimer::singleShot(0, [] {
+      auto* dialog =
+          qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+      QVERIFY(dialog);
+      dialog->findChild<QPushButton*>("confirmDeleteProfile")->click();
+    });
+    QTest::mouseClick(
+        window.findChild<QListWidget*>("profiles")
+            ->itemWidget(window.findChild<QListWidget*>("profiles")->item(0))
+            ->findChild<QPushButton*>("deleteProfile"),
+        Qt::LeftButton);
+    QVERIFY(store.load().isEmpty());
+    QCOMPARE(window.findChild<QListWidget*>("profiles")->count(), 0);
+  }
+
+  void preserveProfilesOnInvalidInput() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto path = directory.filePath("profiles.json");
+    ProfileStore store(path);
+    const Profile profile{{}, "Test", "TCW", "ZNY", "N90", "N90/position-id"};
+    store.create(profile);
+    auto invalid = profile;
+    invalid.name = "   ";
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, store.create(invalid));
+    QCOMPARE(store.load().size(), 1);
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("invalid json");
+    file.close();
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, store.create(profile));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), QByteArray("invalid json"));
+  }
+};
+
+int main(int argc, char** argv) {
+  // Cocoa dead keys and native window events require a native Qt event loop.
+  const bool native = qEnvironmentVariableIsSet("STARS_TEST_PANE") ||
+                      qEnvironmentVariableIsSet("STARS_TEST_N90_TARGETS") ||
+                      qEnvironmentVariableIsSet("STARS_TEST_NCT_WEATHER");
+  if (!native && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+  QApplication app(argc, argv);
+  applyTheme(app);
+  ProfileUiTest test;
+  return QTest::qExec(&test, argc, argv);
+}
+
+#include "profiles.moc"

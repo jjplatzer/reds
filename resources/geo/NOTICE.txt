@@ -1,0 +1,14 @@
+tiles.json.zst contains the JSON from REDS resources/nav/tiles.json.zst,
+recompressed with a known frame size for the application's bounded loader.
+It contains REDS' WMM-derived, piecewise-constant magnetic variation tiles,
+used for the STARS display projection. These approximate magnetic variation;
+they are not an FAA/OSF adaptation tile listing. The source/model epoch and
+generation tolerance are retained in the decompressed JSON metadata.
+
+Regenerate with REDS' cmd/wmm2reds and copy the resulting tile bundle here.
+
+The optional historical ADS-B client retrieves data directly from ADSB.lol
+contributors under the Open Database License 1.0. Its original trace payloads
+are stored in the application cache. See docs/adsb.md,
+https://www.adsb.lol/docs/open-data/historical/ and
+https://opendatacommons.org/licenses/odbl/1-0/.

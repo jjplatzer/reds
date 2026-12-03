@@ -1,0 +1,9 @@
+Checks: >
+  -*,
+  bugprone-use-after-move,
+  bugprone-integer-division,
+  performance-for-range-copy,
+  performance-move-const-arg,
+  modernize-use-nullptr
+HeaderFilterRegex: '.*'
+ExcludeHeaderFilterRegex: '.*/(build[^/]*/|renderer/vendor/).*'
