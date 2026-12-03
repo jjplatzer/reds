@@ -296,7 +296,8 @@ struct Service::Impl {
         return fail(j, Availability::TemporaryFailure, 300);
       ++stats.ranges;
     }
-    if (j->next == 0 && !j->legacyIndex) j->deadline = QDeadlineTimer(opts.http.deadlineMs);
+    if (j->next == 0 && !j->legacyIndex)
+      j->deadline = QDeadlineTimer(opts.http.deadlineMs);
     if (j->deadline.hasExpired())
       return fail(j, Availability::TemporaryFailure);
     auto timeout = opts.http;

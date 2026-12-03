@@ -153,7 +153,8 @@ struct Pane::Impl {
       if (saveMenu) saveMenu(key, value);
       return true;
     } catch (const std::exception& error) {
-      QMessageBox::warning(nullptr, tr("Could Not Save Profile"), QString::fromUtf8(error.what()));
+      QMessageBox::warning(nullptr, tr("Could Not Save Profile"),
+                           QString::fromUtf8(error.what()));
       return false;
     }
   }
@@ -265,12 +266,14 @@ struct Pane::Impl {
     if (open) scope->cancelPointer();
   }
   void toggleLeaderDirection() {
-    if (!persist("taisLeaderDirection", !scope->useTaisLeaderDirection())) return;
+    if (!persist("taisLeaderDirection", !scope->useTaisLeaderDirection()))
+      return;
     scope->toggleTaisLeaderDirection();
     dirty = true;
   }
   void toggleAssignedAltitudes() {
-    if (!persist("hideAssignedAltitudes", !scope->assignedAltitudesHidden())) return;
+    if (!persist("hideAssignedAltitudes", !scope->assignedAltitudesHidden()))
+      return;
     scope->toggleAssignedAltitudes();
     dirty = true;
   }
@@ -834,9 +837,10 @@ struct Pane::Impl {
       alarm.update(scope->previewingVolume() ||
                        (playback.playing() && scope->msawAudioWanted()),
                    scope->preferences().audioVolume);
-      spcAlarm.update(playback.playing() &&
-                          scope->spcAudioWanted({double(w), double(h - barHeight)}),
-                      scope->preferences().audioVolume);
+      spcAlarm.update(
+          playback.playing() &&
+              scope->spcAudioWanted({double(w), double(h - barHeight)}),
+          scope->preferences().audioVolume);
     }
     const auto second = playback.selected() ? playback.position(now) : -1;
     if (second != displayedSecond) {
@@ -871,7 +875,8 @@ struct Pane::Impl {
       const auto& font = fontA.sizes[3];
       const auto bounds = font.measure(label);
       renderer::TextBuilder text;
-      text.addText(font, label, {center - bounds.x / 2, top + 15 - bounds.y / 2});
+      text.addText(font, label,
+                   {center - bounds.x / 2, top + 15 - bounds.y / 2});
       text.generateCommands(cb, fontA.textures[3]);
     }
     if (dirty || lastSize != QSize(pw, ph)) {
@@ -1041,13 +1046,15 @@ void Pane::configureMenu(const QJsonObject& settings, SaveMenuSetting save) {
   auto& p = *impl_;
   p.saveMenu = {};
   const int hz = settings.value("positionHz").toInt();
-  p.scope->setReconstructionMode(hz == 1 ? ReconstructionMode::Hz1 :
-                                 hz == 2 ? ReconstructionMode::Hz2 :
-                                           ReconstructionMode::Original);
+  p.scope->setReconstructionMode(hz == 1   ? ReconstructionMode::Hz1
+                                 : hz == 2 ? ReconstructionMode::Hz2
+                                           : ReconstructionMode::Original);
   p.scope->setAssistance(settings.value("adsb").toBool(), this);
-  if (settings.value("hideAssignedAltitudes").toBool() != p.scope->assignedAltitudesHidden())
+  if (settings.value("hideAssignedAltitudes").toBool() !=
+      p.scope->assignedAltitudesHidden())
     p.toggleAssignedAltitudes();
-  if (settings.value("taisLeaderDirection").toBool() != p.scope->useTaisLeaderDirection())
+  if (settings.value("taisLeaderDirection").toBool() !=
+      p.scope->useTaisLeaderDirection())
     p.toggleLeaderDirection();
   if (settings.value("itws").toBool() != bool(p.itws)) p.toggleItws();
   p.dirty = true;
@@ -1056,36 +1063,43 @@ void Pane::configureMenu(const QJsonObject& settings, SaveMenuSetting save) {
 void Pane::configurePrefSets(const QJsonObject& sets, SavePrefSets save) {
   impl_->scope->configurePrefSets(sets, std::move(save));
 }
-void Pane::configureAtpa(QJsonObject rules, std::function<void(const QJsonObject&)> save) {
+void Pane::configureAtpa(QJsonObject rules,
+                         std::function<void(const QJsonObject&)> save) {
   impl_->scope->setAtpaDirections(rules);
   impl_->adaptation.configureAtpa(impl_->scope->atpaVolumes(), rules,
-      [this, save](const QJsonObject& updated) {
-        if (save) save(updated);
-        impl_->scope->setAtpaDirections(updated);
-      });
+                                  [this, save](const QJsonObject& updated) {
+                                    if (save) save(updated);
+                                    impl_->scope->setAtpaDirections(updated);
+                                  });
 }
-void Pane::configureVfrList(QJsonObject settings, std::function<void(const QJsonObject&)> save) {
+void Pane::configureVfrList(QJsonObject settings,
+                            std::function<void(const QJsonObject&)> save) {
   impl_->scope->setVfrList(settings);
-  impl_->adaptation.configureVfrList(std::move(settings),
+  impl_->adaptation.configureVfrList(
+      std::move(settings),
       [this, save = std::move(save)](const QJsonObject& updated) {
         if (save) save(updated);
         impl_->scope->setVfrList(updated);
       });
 }
-void Pane::configureBeaconSymbols(QJsonObject symbols, std::function<void(const QJsonObject&)> save) {
+void Pane::configureBeaconSymbols(
+    QJsonObject symbols, std::function<void(const QJsonObject&)> save) {
   impl_->scope->setBeaconSymbols(symbols);
-  impl_->adaptation.configureBeaconSymbols(std::move(symbols),
+  impl_->adaptation.configureBeaconSymbols(
+      std::move(symbols),
       [this, save = std::move(save)](const QJsonObject& updated) {
         if (save) save(updated);
         impl_->scope->setBeaconSymbols(updated);
       });
 }
-void Pane::configureVfrSymbol(std::optional<bool> value, std::function<void(std::optional<bool>)> save) {
+void Pane::configureVfrSymbol(std::optional<bool> value,
+                              std::function<void(std::optional<bool>)> save) {
   const bool base = impl_->scope->defaultVfrSymbol();
   impl_->scope->setVfrSymbol(value);
-  impl_->adaptation.configureVfrSymbol(value.value_or(base),
-      [this, base, save = std::move(save)](bool enabled) {
-        const auto override = enabled == base ? std::nullopt : std::optional{enabled};
+  impl_->adaptation.configureVfrSymbol(
+      value.value_or(base), [this, base, save = std::move(save)](bool enabled) {
+        const auto override =
+            enabled == base ? std::nullopt : std::optional{enabled};
         if (save) save(override);
         impl_->scope->setVfrSymbol(override);
       });

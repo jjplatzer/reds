@@ -2,9 +2,9 @@
 
 #include <QApplication>
 #include <QButtonGroup>
+#include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
-#include <QSpinBox>
 #include <QCursor>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -12,13 +12,13 @@
 #include <QGridLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QCheckBox>
-#include <QScrollBar>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpressionValidator>
 #include <QScreen>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QSpinBox>
 #include <QVBoxLayout>
 #include <algorithm>
 
@@ -223,8 +223,8 @@ void Adaptation::open() {
   auto* stipple = selectorSection(sections, "WX Stipple", "wxStipple",
                                   {"Standard", "FAA-HF-STD-010A"}, faaStipple_,
                                   changeStipple_);
-  auto* font = selectorSection(sections, "Font Set", "fontSet", {"A", "B"}, setB_,
-                               changeFont_);
+  auto* font = selectorSection(sections, "Font Set", "fontSet", {"A", "B"},
+                               setB_, changeFont_);
   auto* qualification = section(sections, "ATPA Qualification");
   auto* volumeRows = new QWidget;
   auto* volumeGrid = new QGridLayout(volumeRows);
@@ -238,7 +238,9 @@ void Adaptation::open() {
     field->setObjectName("ldrDir" + id);
     field->setValidator(directionValidator);
     field->setAccessibleName(id + " LDR DIR");
-    field->setToolTip("Allowed assigned leader directions, e.g. N,NE,E. Empty allows all directions.");
+    field->setToolTip(
+        "Allowed assigned leader directions, e.g. N,NE,E. Empty allows all "
+        "directions.");
     field->setFixedWidth(150);
     const int row = directionFields.size();
     volumeGrid->addWidget(new QLabel(id), row, 0);
@@ -263,10 +265,11 @@ void Adaptation::open() {
     key->setObjectName("beaconCode");
     key->setAccessibleName("Beacon Code");
     key->setPlaceholderText("Code or Bank");
-    key->setToolTip("Example: 4321 or 43**. Select the code or bank with MULTI FUNC B.");
+    key->setToolTip(
+        "Example: 4321 or 43**. Select the code or bank with MULTI FUNC B.");
     key->setMaxLength(4);
-    key->setValidator(
-        new QRegularExpressionValidator(QRegularExpression("[0-7]{2}(?:[0-7]{2}|[*]{2})"), key));
+    key->setValidator(new QRegularExpressionValidator(
+        QRegularExpression("[0-7]{2}(?:[0-7]{2}|[*]{2})"), key));
     auto* value = new QLineEdit(symbol);
     value->setObjectName("beaconSymbol");
     value->setAccessibleName("Position Symbol");
@@ -330,8 +333,8 @@ void Adaptation::open() {
   QList<ListField> listFields;
   auto* form = new QGridLayout;
   flightLists->addLayout(form);
-  const auto field = [&](QString key, QString name, QWidget* editor, QJsonValue initial,
-                         std::function<QJsonValue()> read) {
+  const auto field = [&](QString key, QString name, QWidget* editor,
+                         QJsonValue initial, std::function<QJsonValue()> read) {
     auto* label = new QLabel(name);
     editor->setAccessibleName(name);
     editor->setObjectName("vfrList_" + key);
@@ -355,19 +358,23 @@ void Adaptation::open() {
     auto* combo = new QComboBox;
     combo->addItems(options);
     combo->setCurrentText(vfrList_.value(key).toString(options.first()));
-    field(key, name, combo, options.first(), [combo] { return combo->currentText(); });
+    field(key, name, combo, options.first(),
+          [combo] { return combo->currentText(); });
   };
   choice("sort", "Sort By", {"ACID", "Entry Time", "Beacon Code"});
   choice("order", "List Order", {"Top-Down", "Bottom-Up"});
-  choice("include", "Include Flights", {"All VFR", "Arrivals", "Departures", "Pending", "Tracked"});
+  choice("include", "Include Flights",
+         {"All VFR", "Arrivals", "Departures", "Pending", "Tracked"});
   for (const QString key : {QStringLiteral("x"), QStringLiteral("y")}) {
     auto* coordinate = new QSpinBox;
     coordinate->setRange(0, 100);
     coordinate->setSuffix("%");
     int initial = key == "x" ? 5 : 80;
     coordinate->setValue(vfrList_.value(key).toInt(initial));
-    field(key, key == "x" ? "Default Position From Left" : "Default Position From Top",
-          coordinate, initial, [coordinate] { return coordinate->value(); });
+    field(
+        key,
+        key == "x" ? "Default Position From Left" : "Default Position From Top",
+        coordinate, initial, [coordinate] { return coordinate->value(); });
   }
   check("removeTerminated", "Remove Terminated Flight Plans", true);
   check("marks", "Show Special State Characters", true);
@@ -404,10 +411,13 @@ void Adaptation::open() {
           hasMatch = hasMatch || match;
         }
         bool anyVolume = false;
-        for (int i = 0; i < volumeGrid->rowCount() && i < directionFields.size(); ++i) {
-          auto* label = static_cast<QLabel*>(volumeGrid->itemAtPosition(i, 0)->widget());
-          const bool match = (QStringLiteral("ATPA Qualification LDR DIR ") + label->text())
-                                 .contains(query, Qt::CaseInsensitive);
+        for (int i = 0;
+             i < volumeGrid->rowCount() && i < directionFields.size(); ++i) {
+          auto* label =
+              static_cast<QLabel*>(volumeGrid->itemAtPosition(i, 0)->widget());
+          const bool match =
+              (QStringLiteral("ATPA Qualification LDR DIR ") + label->text())
+                  .contains(query, Qt::CaseInsensitive);
           label->setVisible(match);
           directionFields.value(label->text())->setVisible(match);
           anyVolume |= match;
@@ -425,7 +435,8 @@ void Adaptation::open() {
           item->setVisible(match);
           if (match) {
             positionGrid->addWidget(item, visiblePositions / columns,
-                                    visiblePositions % columns, Qt::AlignCenter);
+                                    visiblePositions % columns,
+                                    Qt::AlignCenter);
             ++visiblePositions;
           }
         }
@@ -454,9 +465,11 @@ void Adaptation::open() {
         hasMatch |= showBeacons;
         bool showLists = false;
         for (const auto& f : listFields) {
-          QString terms = QStringLiteral("Flight Data Lists VFR List ") + f.label->text();
+          QString terms =
+              QStringLiteral("Flight Data Lists VFR List ") + f.label->text();
           if (auto* combo = qobject_cast<QComboBox*>(f.editor))
-            for (int i = 0; i < combo->count(); ++i) terms += ' ' + combo->itemText(i);
+            for (int i = 0; i < combo->count(); ++i)
+              terms += ' ' + combo->itemText(i);
           const bool match = terms.contains(query, Qt::CaseInsensitive);
           f.label->setVisible(match);
           f.editor->setVisible(match);
@@ -480,84 +493,88 @@ void Adaptation::open() {
     });
   QObject::connect(buttons, &QDialogButtonBox::rejected, dialog,
                    &QDialog::reject);
-  QObject::connect(buttons, &QDialogButtonBox::accepted, dialog,
-                   [this, fields, positions, directionFields, dialog, vfr, mappings, listFields] {
-                     QJsonObject beaconSymbols;
-                     for (int i = 0; i < mappings->count(); ++i) {
-                       auto* row = mappings->itemAt(i)->widget();
-                       auto* key = row->findChild<QLineEdit*>("beaconCode");
-                       auto* value = row->findChild<QLineEdit*>("beaconSymbol");
-                       if (!key->hasAcceptableInput() ||
-                           !value->hasAcceptableInput() ||
-                           beaconSymbols.contains(key->text())) {
-                         QMessageBox::warning(
-                             dialog, "Adapted Beacon Codes",
-                             "Enter a unique octal code (4321) or bank (43**) and one "
-                             "position symbol for each row.");
-                         return;
-                       }
-                       beaconSymbols.insert(key->text(),
-                                            value->text().toUpper());
-                     }
-                     ColorOverrides changes;
-                     for (const auto& role : defaults_) {
-                       const auto value = fieldColor(fields.value(role.key));
-                       if (!value.isValid()) return;
-                       if (value != overrides_.value(role.key, role.color))
-                         changes.insert(role.key,
-                                        value == role.color ? QColor{} : value);
-                     }
-                     try {
-                       if (!changes.isEmpty()) {
-                         auto updated = overrides_;
-                         applyColorChanges(updated, changes);
-                         save_(changes, updated);
-                         overrides_ = std::move(updated);
-                       }
-                       QJsonObject list = vfrList_;
-                       for (const auto& f : listFields) {
-                         const auto value = f.read();
-                         if (value == f.initial) list.remove(f.key);
-                         else list.insert(f.key, value);
-                       }
-                       if (list != vfrList_) {
-                         if (saveVfrList_) saveVfrList_(list);
-                         vfrList_ = list;
-                       }
-                       if (beaconSymbols != beaconSymbols_) {
-                         if (saveBeaconSymbols_) saveBeaconSymbols_(beaconSymbols);
-                         beaconSymbols_ = beaconSymbols;
-                       }
-                       if (vfr->isChecked() != vfrSymbol_) {
-                         if (saveVfrSymbol_) saveVfrSymbol_(vfr->isChecked());
-                         vfrSymbol_ = vfr->isChecked();
-                       }
-                       QStringList selected = subsetSymbols_;
-                       for (const auto* item : positions) {
-                         if (!item->isChecked())
-                           selected.removeAll(item->text());
-                         else if (!selected.contains(item->text()))
-                           selected.append(item->text());
-                       }
-                       if (selected != subsetSymbols_) {
-                         saveSymbols_(selected);
-                         subsetSymbols_ = std::move(selected);
-                       }
-                       auto updated = directions_;
-                       for (auto it = directionFields.cbegin(); it != directionFields.cend(); ++it) {
-                         if (it.value()->text().isEmpty()) updated.remove(it.key());
-                         else updated.insert(it.key(), it.value()->text());
-                       }
-                       if (updated != directions_) {
-                         saveDirections_(updated);
-                         directions_ = updated;
-                       }
-                       dialog->accept();
-                     } catch (const std::exception& error) {
-                       QMessageBox::warning(dialog, "Could Not Save Adaptation",
-                                            QString::fromUtf8(error.what()));
-                     }
-                   });
+  QObject::connect(
+      buttons, &QDialogButtonBox::accepted, dialog,
+      [this, fields, positions, directionFields, dialog, vfr, mappings,
+       listFields] {
+        QJsonObject beaconSymbols;
+        for (int i = 0; i < mappings->count(); ++i) {
+          auto* row = mappings->itemAt(i)->widget();
+          auto* key = row->findChild<QLineEdit*>("beaconCode");
+          auto* value = row->findChild<QLineEdit*>("beaconSymbol");
+          if (!key->hasAcceptableInput() || !value->hasAcceptableInput() ||
+              beaconSymbols.contains(key->text())) {
+            QMessageBox::warning(
+                dialog, "Adapted Beacon Codes",
+                "Enter a unique octal code (4321) or bank (43**) and one "
+                "position symbol for each row.");
+            return;
+          }
+          beaconSymbols.insert(key->text(), value->text().toUpper());
+        }
+        ColorOverrides changes;
+        for (const auto& role : defaults_) {
+          const auto value = fieldColor(fields.value(role.key));
+          if (!value.isValid()) return;
+          if (value != overrides_.value(role.key, role.color))
+            changes.insert(role.key, value == role.color ? QColor{} : value);
+        }
+        try {
+          if (!changes.isEmpty()) {
+            auto updated = overrides_;
+            applyColorChanges(updated, changes);
+            save_(changes, updated);
+            overrides_ = std::move(updated);
+          }
+          QJsonObject list = vfrList_;
+          for (const auto& f : listFields) {
+            const auto value = f.read();
+            if (value == f.initial)
+              list.remove(f.key);
+            else
+              list.insert(f.key, value);
+          }
+          if (list != vfrList_) {
+            if (saveVfrList_) saveVfrList_(list);
+            vfrList_ = list;
+          }
+          if (beaconSymbols != beaconSymbols_) {
+            if (saveBeaconSymbols_) saveBeaconSymbols_(beaconSymbols);
+            beaconSymbols_ = beaconSymbols;
+          }
+          if (vfr->isChecked() != vfrSymbol_) {
+            if (saveVfrSymbol_) saveVfrSymbol_(vfr->isChecked());
+            vfrSymbol_ = vfr->isChecked();
+          }
+          QStringList selected = subsetSymbols_;
+          for (const auto* item : positions) {
+            if (!item->isChecked())
+              selected.removeAll(item->text());
+            else if (!selected.contains(item->text()))
+              selected.append(item->text());
+          }
+          if (selected != subsetSymbols_) {
+            saveSymbols_(selected);
+            subsetSymbols_ = std::move(selected);
+          }
+          auto updated = directions_;
+          for (auto it = directionFields.cbegin(); it != directionFields.cend();
+               ++it) {
+            if (it.value()->text().isEmpty())
+              updated.remove(it.key());
+            else
+              updated.insert(it.key(), it.value()->text());
+          }
+          if (updated != directions_) {
+            saveDirections_(updated);
+            directions_ = updated;
+          }
+          dialog->accept();
+        } catch (const std::exception& error) {
+          QMessageBox::warning(dialog, "Could Not Save Adaptation",
+                               QString::fromUtf8(error.what()));
+        }
+      });
   auto* screen = QGuiApplication::screenAt(QCursor::pos());
   if (!screen) screen = dialog->screen();
   dialog->resize(QSize(490, 640).boundedTo(screen->availableGeometry().size() -

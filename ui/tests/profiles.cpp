@@ -1,9 +1,9 @@
-#include <QComboBox>
 #include <SDL3/SDL.h>
 #include <zstd.h>
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDateTimeEdit>
 #include <QDialogButtonBox>
 #include <QFile>
@@ -263,8 +263,10 @@ class ProfileUiTest : public QObject {
     click(80, 320);
     click(80, 380);
     QCOMPARE(saved, (QJsonObject{{"hideAssignedAltitudes", true},
-                                 {"taisLeaderDirection", true}, {"itws", true},
-                                 {"positionHz", 1}, {"adsb", true}}));
+                                 {"taisLeaderDirection", true},
+                                 {"itws", true},
+                                 {"positionHz", 1},
+                                 {"adsb", true}}));
     const auto settings = saved;
     pane.configureMenu({}, save);
     pane.configureMenu(settings, save);
@@ -1587,20 +1589,21 @@ class ProfileUiTest : public QObject {
                        saved = updated;
                      });
     QJsonObject directions;
-    editor.configureAtpa({"AAA36", "BBB24"}, {}, [&](const QJsonObject& rules) {
-      directions = rules;
-    });
+    editor.configureAtpa({"AAA36", "BBB24"}, {},
+                         [&](const QJsonObject& rules) { directions = rules; });
     QJsonObject listSettings;
-    editor.configureVfrList({}, [&](const QJsonObject& settings) { listSettings = settings; });
+    editor.configureVfrList(
+        {}, [&](const QJsonObject& settings) { listSettings = settings; });
     QJsonObject mappings{{"1201", "#"}};
-    editor.configureBeaconSymbols(mappings, [&](const QJsonObject& updated) { mappings = updated; });
+    editor.configureBeaconSymbols(
+        mappings, [&](const QJsonObject& updated) { mappings = updated; });
     bool vfr = false;
     editor.configureVfrSymbol(false, [&](bool enabled) { vfr = enabled; });
     bool faa = false;
     QStringList subset;
-    editor.configureSymbols({"2A", "2B", "2C", "2D", "2E"}, {}, [&](const QStringList& selected) {
-      subset = selected;
-    });
+    editor.configureSymbols(
+        {"2A", "2B", "2C", "2D", "2E"}, {},
+        [&](const QStringList& selected) { subset = selected; });
     editor.configureStipple(false, [&](bool selected) { faa = selected; });
     editor.open();
     QDialog* dialog = nullptr;
@@ -1642,7 +1645,8 @@ class ProfileUiTest : public QObject {
     for (auto* label : labels) {
       if (label->isVisible() && label->text().contains("ATPA") &&
           label->text() != "ATPA Qualification")
-        colorsBottom = std::max(colorsBottom, label->mapTo(dialog, QPoint()).y() + label->height());
+        colorsBottom = std::max(
+            colorsBottom, label->mapTo(dialog, QPoint()).y() + label->height());
     }
     QVERIFY(colorsBottom > 0);
     for (auto* label : labels)
@@ -1669,7 +1673,8 @@ class ProfileUiTest : public QObject {
     search->setText("2A");
     QVERIFY(visibleLabel("Position Symbols"));
     auto* first = dialog->findChild<QCheckBox*>("subset2A");
-    QVERIFY(first->isVisible() && dialog->findChild<QCheckBox*>("subset2B")->isHidden());
+    QVERIFY(first->isVisible() &&
+            dialog->findChild<QCheckBox*>("subset2B")->isHidden());
     first->setChecked(true);
     search->setText("  dCb BuTtOn  ");
     QVERIFY(field->isVisible());
@@ -1767,7 +1772,8 @@ class ProfileUiTest : public QObject {
              (QJsonObject{{"adsb", true}, {"positionHz", 2}}));
     QVERIFY(store.load().last().menuSettings.isEmpty());
     store.setAtpaDirections("legacy", {{"AAA36", "N,NE,E"}});
-    QCOMPARE(store.load().first().atpaDirections.value("AAA36").toString(), "N,NE,E");
+    QCOMPARE(store.load().first().atpaDirections.value("AAA36").toString(),
+             "N,NE,E");
     QVERIFY(store.load().last().atpaDirections.isEmpty());
     QVERIFY(!store.load().first().vfrSymbol.has_value());
     store.setBeaconSymbols("legacy", {{"0043", "#"}});

@@ -140,7 +140,9 @@ class STARSPane {
   }
   void setVfrList(QJsonObject settings);
   QPointF vfrListPosition() const;
-  void setBeaconSymbols(QJsonObject symbols) { beaconSymbols_ = std::move(symbols); }
+  void setBeaconSymbols(QJsonObject symbols) {
+    beaconSymbols_ = std::move(symbols);
+  }
   bool defaultVfrSymbol() const { return vfrSymbol_; }
   void setVfrSymbol(std::optional<bool> value) { vfrSymbolOverride_ = value; }
   void setSubsetSymbols(QStringList codes) {
@@ -373,7 +375,7 @@ class STARSPane {
   QString modifyAltimeter(const QString& argument);
 
   QRectF drawSSA(renderer::CmdBuffer& cb, const Fonts& fonts, int width,
-               int height) const;
+                 int height) const;
   void configure(const QJsonObject& config, const QString& position,
                  const QString& tcp);
   void drawVideoMaps(renderer::CmdBuffer& cb, float dpi) const;

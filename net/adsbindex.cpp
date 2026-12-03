@@ -55,7 +55,8 @@ std::optional<QString> normalizeIcao(QStringView input) {
 }
 QUrl indexUrl(QDate date, bool legacy) {
   if (!date.isValid()) return {};
-  return QUrl(QString("https://github.com/jjplatzer/%1/releases/download/adsb-index-%2/index.json.zst")
+  return QUrl(QString("https://github.com/jjplatzer/%1/releases/download/"
+                      "adsb-index-%2/index.json.zst")
                   .arg(legacy ? "stars" : "reds", date.toString(Qt::ISODate)));
 }
 Index decodeIndex(const QByteArray& data, QDate date) {

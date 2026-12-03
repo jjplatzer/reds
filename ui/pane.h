@@ -21,12 +21,17 @@ class Pane final : public QObject {
   void setAdaptation(const ColorOverrides& overrides,
                      std::function<void(const ColorOverrides&)> save);
   void configurePrefSets(const QJsonObject& sets, SavePrefSets save);
-  using SaveMenuSetting = std::function<void(const QString&, const QJsonValue&)>;
+  using SaveMenuSetting =
+      std::function<void(const QString&, const QJsonValue&)>;
   void configureMenu(const QJsonObject& settings, SaveMenuSetting save);
-  void configureAtpa(QJsonObject rules, std::function<void(const QJsonObject&)> save);
-  void configureVfrList(QJsonObject settings, std::function<void(const QJsonObject&)> save);
-  void configureBeaconSymbols(QJsonObject symbols, std::function<void(const QJsonObject&)> save);
-  void configureVfrSymbol(std::optional<bool> value, std::function<void(std::optional<bool>)> save);
+  void configureAtpa(QJsonObject rules,
+                     std::function<void(const QJsonObject&)> save);
+  void configureVfrList(QJsonObject settings,
+                        std::function<void(const QJsonObject&)> save);
+  void configureBeaconSymbols(QJsonObject symbols,
+                              std::function<void(const QJsonObject&)> save);
+  void configureVfrSymbol(std::optional<bool> value,
+                          std::function<void(std::optional<bool>)> save);
   void configureSymbols(QStringList selected,
                         std::function<void(const QStringList&)> save);
   void configureStipple(bool enabled, std::function<void(bool)> save);

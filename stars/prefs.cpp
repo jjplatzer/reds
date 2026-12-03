@@ -67,7 +67,8 @@ QJsonObject STARSPane::preferenceSnapshot() const {
   auto fields = prefs_.ssaFields.values();
   fields.sort();
   QJsonObject snapshot{
-      {"previewAreaPosition", QJsonArray{prefs_.previewPosition.x(), prefs_.previewPosition.y()}},
+      {"previewAreaPosition",
+       QJsonArray{prefs_.previewPosition.x(), prefs_.previewPosition.y()}},
       {"leaderDirection", prefs_.leaderDirection},
       {"leaderLength", prefs_.leaderLength},
       {"tpaMileage", prefs_.tpaMileage},
@@ -204,7 +205,8 @@ void STARSPane::applyPreferenceSnapshot(const QJsonObject& s) {
     const int id = value.toInt();
     if (!maps_.contains(id)) continue;  // Removed in a later adaptation.
     ensureBundle();
-    if (maps_[id].commands && maps.size() + crda_.boundaryCount() < 50) maps.insert(id);
+    if (maps_[id].commands && maps.size() + crda_.boundaryCount() < 50)
+      maps.insert(id);
   }
   visible_ = std::move(maps);
   prefs_ = std::move(next);

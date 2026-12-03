@@ -135,7 +135,8 @@ void ProfileStore::setMenuSetting(const QString& id, const QString& key,
     throw std::runtime_error("Profile no longer exists");
   });
 }
-void ProfileStore::setAtpaDirections(const QString& id, const QJsonObject& rules) const {
+void ProfileStore::setAtpaDirections(const QString& id,
+                                     const QJsonObject& rules) const {
   update([&](QList<Profile>& profiles) {
     for (auto& profile : profiles)
       if (profile.id == id) {
@@ -145,7 +146,8 @@ void ProfileStore::setAtpaDirections(const QString& id, const QJsonObject& rules
     throw std::runtime_error("Profile no longer exists");
   });
 }
-void ProfileStore::setVfrList(const QString& id, const QJsonObject& settings) const {
+void ProfileStore::setVfrList(const QString& id,
+                              const QJsonObject& settings) const {
   update([&](QList<Profile>& profiles) {
     for (auto& profile : profiles)
       if (profile.id == id) {
@@ -156,7 +158,8 @@ void ProfileStore::setVfrList(const QString& id, const QJsonObject& settings) co
   });
 }
 
-void ProfileStore::setBeaconSymbols(const QString& id, const QJsonObject& symbols) const {
+void ProfileStore::setBeaconSymbols(const QString& id,
+                                    const QJsonObject& symbols) const {
   update([&](QList<Profile>& profiles) {
     for (auto& profile : profiles)
       if (profile.id == id) {
@@ -167,7 +170,8 @@ void ProfileStore::setBeaconSymbols(const QString& id, const QJsonObject& symbol
   });
 }
 
-void ProfileStore::setVfrSymbol(const QString& id, std::optional<bool> value) const {
+void ProfileStore::setVfrSymbol(const QString& id,
+                                std::optional<bool> value) const {
   update([&](QList<Profile>& profiles) {
     for (auto& profile : profiles)
       if (profile.id == id) {
@@ -268,7 +272,8 @@ QList<Profile> ProfileStore::update(
         {"atpa_directions", entry.atpaDirections},
         {"vfr_list", entry.vfrList},
         {"beacon_symbols", entry.beaconSymbols},
-        {"vfr_symbol", entry.vfrSymbol ? QJsonValue(*entry.vfrSymbol) : QJsonValue(QJsonValue::Undefined)},
+        {"vfr_symbol", entry.vfrSymbol ? QJsonValue(*entry.vfrSymbol)
+                                       : QJsonValue(QJsonValue::Undefined)},
         {"subset_symbols", QJsonArray::fromStringList(entry.subsetSymbols)},
         {"tcp", entry.tcp},
         {"font_set", entry.fontSetB ? "B" : "A"},

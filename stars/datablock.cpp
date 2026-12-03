@@ -91,10 +91,10 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   d.showLeader = level > 0;
   const auto& limits =
       p ? prefs.associatedAltitude : prefs.unassociatedAltitude;
-  d.visible = (!p || !p->suspended || beaconReadout) &&
-              (full || beaconReadout || slew.temporaryBeacon || !spc.isEmpty() ||
-               !r.altitude ||
-               (*r.altitude >= limits[0] && *r.altitude <= limits[1]));
+  d.visible =
+      (!p || !p->suspended || beaconReadout) &&
+      (full || beaconReadout || slew.temporaryBeacon || !spc.isEmpty() ||
+       !r.altitude || (*r.altitude >= limits[0] && *r.altitude <= limits[1]));
   if (!d.visible || !level) return d;
 
   const auto altitude =
@@ -128,8 +128,7 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   }
   if (!p) {
     if (beaconReadout || slew.temporaryBeacon ||
-        slew.beacon.value_or(prefs.ldbBeaconCodes) ||
-        !spc.isEmpty())
+        slew.beacon.value_or(prefs.ldbBeaconCodes) || !spc.isEmpty())
       d.rows[1] = r.beacon;
     d.rows[2] = altitude + " " + speed;
     if (beaconReadout || slew.temporaryBeacon) d.rows[3] = slew.readoutIdentity;
@@ -141,7 +140,8 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
       p->exitFix != "UNASSIGNED")
     primary = p->exitFix.section('.', 0, 0).left(3);
   if (slew.adsIndicators && t.adsbSupported == false)
-    d.adsMark = t.adsbLossMs ? Datablock::AdsMark::Hollow : Datablock::AdsMark::Filled;
+    d.adsMark =
+        t.adsbLossMs ? Datablock::AdsMark::Hollow : Datablock::AdsMark::Filled;
   QString left = altitude;
   if (phase != 1 && !primary.isEmpty()) left = primary;
   const bool lossNotice = d.adsMark == Datablock::AdsMark::Hollow &&

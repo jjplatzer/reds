@@ -18,12 +18,14 @@ void STARSPane::drawPreviewArea(renderer::CmdBuffer& cb, const Fonts& fonts,
   if (area.intersects(ssa)) {
     double nearest = std::numeric_limits<double>::infinity();
     for (const QPointF candidate :
-         {QPointF(ssa.right() + 1, area.top()), QPointF(area.left(), ssa.bottom() + 1),
+         {QPointF(ssa.right() + 1, area.top()),
+          QPointF(area.left(), ssa.bottom() + 1),
           QPointF(ssa.left() - area.width() - 1, area.top()),
           QPointF(area.left(), ssa.top() - area.height() - 1)}) {
       const double distance = (candidate - area.topLeft()).manhattanLength();
       if (candidate.x() >= 0 && candidate.x() <= maxX &&
-          candidate.y() >= minY && candidate.y() <= maxY && distance < nearest) {
+          candidate.y() >= minY && candidate.y() <= maxY &&
+          distance < nearest) {
         anchor = candidate;
         nearest = distance;
       }
@@ -142,8 +144,8 @@ QStringList STARSPane::quickLookLines() const {
   }
   return lines;
 }
-QRectF STARSPane::drawSSA(renderer::CmdBuffer& cb, const Fonts& fonts, int width,
-                        int height) const {
+QRectF STARSPane::drawSSA(renderer::CmdBuffer& cb, const Fonts& fonts,
+                          int width, int height) const {
   using namespace renderer;
   // REDS' default SSA anchor and fixed 10px check box (independent of LISTS
   // character size). Table 2-15 field C remains visible with healthy sensors.

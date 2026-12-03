@@ -70,7 +70,9 @@ class Traffic {
     return lastReceipt_ && *lastReceipt_ <= ms &&
            ms - *lastReceipt_ < coastSeconds * 1000;
   }
-  bool planTerminated(const QString& key) const { return deletedPlans_.contains(key); }
+  bool planTerminated(const QString& key) const {
+    return deletedPlans_.contains(key);
+  }
   bool initialized() const { return cursor_.has_value(); }
   const QMap<QString, RadarTrack>& tracks() const { return tracks_; }
   const QMap<QString, ListedPlan>& flightPlans() const { return plans_; }

@@ -260,33 +260,40 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
                         activateWindow();
                         profiles->setFocus();
                       });
-              pane->configureMenu(profile.menuSettings,
-                  [store = store_, id = profile.id](const QString& key, const QJsonValue& value) {
+              pane->configureMenu(
+                  profile.menuSettings,
+                  [store = store_, id = profile.id](const QString& key,
+                                                    const QJsonValue& value) {
                     store.setMenuSetting(id, key, value);
                   });
               pane->configureVfrList(profile.vfrList,
-                  [store = store_, id = profile.id](const QJsonObject& settings) {
-                    store.setVfrList(id, settings);
-                  });
+                                     [store = store_, id = profile.id](
+                                         const QJsonObject& settings) {
+                                       store.setVfrList(id, settings);
+                                     });
               pane->configurePrefSets(
                   profile.prefSets,
                   [store = store_, id = profile.id](
                       const QJsonObject& previous, const QJsonObject& updated) {
                     store.setPrefSets(id, previous, updated);
                   });
-              pane->configureBeaconSymbols(profile.beaconSymbols,
-                  [store = store_, id = profile.id](const QJsonObject& symbols) {
+              pane->configureBeaconSymbols(
+                  profile.beaconSymbols, [store = store_, id = profile.id](
+                                             const QJsonObject& symbols) {
                     store.setBeaconSymbols(id, symbols);
                   });
-              pane->configureVfrSymbol(profile.vfrSymbol, [store = store_, id = profile.id](std::optional<bool> value) {
-                store.setVfrSymbol(id, value);
-              });
+              pane->configureVfrSymbol(
+                  profile.vfrSymbol,
+                  [store = store_, id = profile.id](std::optional<bool> value) {
+                    store.setVfrSymbol(id, value);
+                  });
               pane->configureSymbols(
                   profile.subsetSymbols,
                   [store = store_, id = profile.id](const QStringList& codes) {
                     store.setSubsetSymbols(id, codes);
                   });
-              pane->configureAtpa(profile.atpaDirections,
+              pane->configureAtpa(
+                  profile.atpaDirections,
                   [store = store_, id = profile.id](const QJsonObject& rules) {
                     store.setAtpaDirections(id, rules);
                   });

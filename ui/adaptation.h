@@ -16,16 +16,19 @@ class Adaptation {
                                         const ColorOverrides& updated)>;
   void configure(QList<PaletteColor> defaults, ColorOverrides overrides,
                  SaveColors save);
-  void configureAtpa(QStringList ids, QJsonObject rules, std::function<void(const QJsonObject&)> save) {
+  void configureAtpa(QStringList ids, QJsonObject rules,
+                     std::function<void(const QJsonObject&)> save) {
     volumes_ = std::move(ids);
     directions_ = std::move(rules);
     saveDirections_ = std::move(save);
   }
-  void configureVfrList(QJsonObject settings, std::function<void(const QJsonObject&)> save) {
+  void configureVfrList(QJsonObject settings,
+                        std::function<void(const QJsonObject&)> save) {
     vfrList_ = std::move(settings);
     saveVfrList_ = std::move(save);
   }
-  void configureBeaconSymbols(QJsonObject symbols, std::function<void(const QJsonObject&)> save) {
+  void configureBeaconSymbols(QJsonObject symbols,
+                              std::function<void(const QJsonObject&)> save) {
     beaconSymbols_ = std::move(symbols);
     saveBeaconSymbols_ = std::move(save);
   }

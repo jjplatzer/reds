@@ -706,8 +706,9 @@ class AdsbTest : public QObject {
     opts.disk.root = dir.path();
     Transport transport;
     transport.serve = [&](const QNetworkRequest& req) {
-      return req.url() == indexUrl(today(), true) ? Answer{200, archive.compressed}
-                                                  : Answer{404};
+      return req.url() == indexUrl(today(), true)
+                 ? Answer{200, archive.compressed}
+                 : Answer{404};
     };
     Service service(opts, &transport);
     auto consumer = service.subscribe();

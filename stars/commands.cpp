@@ -137,7 +137,8 @@ void STARSPane::slew(QPointF mouse, QSizeF size) {
   }
   if (mode_ == Mode::Multi && input_ == "P") {
     if (!size.isEmpty())
-      prefs_.previewPosition = {mouse.x() / size.width(), mouse.y() / size.height()};
+      prefs_.previewPosition = {mouse.x() / size.width(),
+                                mouse.y() / size.height()};
     mode_ = Mode::None;
     response_.clear();
     input_.clear();
@@ -315,7 +316,8 @@ bool STARSPane::key(const QString& key) {
   }
   if (mode_ == Mode::Multi && input_.startsWith("ADS")) {
     if (input_ == "ADS*" || input_ == "ADS*I" || input_ == "ADS*E") {
-      adsIndicators_ = input_ == "ADS*" ? !adsIndicators_ : input_.endsWith('E');
+      adsIndicators_ =
+          input_ == "ADS*" ? !adsIndicators_ : input_.endsWith('E');
       input_.clear();
       response_.clear();
       mode_ = Mode::None;
@@ -519,7 +521,8 @@ bool STARSPane::atpaCommand(bool selected, const QString& key) {
       result = "ILL FNCT";
     } else {
       pendingAtpaLines_.clear();
-      for (const auto& id : atpa_.disabledVolumes().split(' ', Qt::SkipEmptyParts)) {
+      for (const auto& id :
+           atpa_.disabledVolumes().split(' ', Qt::SkipEmptyParts)) {
         if (pendingAtpaLines_.isEmpty() ||
             pendingAtpaLines_.last().size() + 1 + id.size() > 32)
           pendingAtpaLines_.append(id);

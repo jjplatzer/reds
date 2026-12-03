@@ -270,7 +270,8 @@ class FusionTest : public QObject {
       auto snapshots = window({measured(0), measured(4), measured(15),
                                measured(0, 0, {}, "000000", "8"),
                                measured(15, 8, {}, "000000", "8")});
-      const QMap<QString, net::RadarTrack> raw{{"7", track(4)}, {"8", track(0, "8")}};
+      const QMap<QString, net::RadarTrack> raw{{"7", track(4)},
+                                               {"8", track(0, "8")}};
       Fusion fusion;
       fusion.setMode(mode);
       const auto tick = [&](int second) {
@@ -281,7 +282,8 @@ class FusionTest : public QObject {
       tick(13);  // The worker cannot publish until the next call.
       for (const auto& id : raw.keys()) {
         QVERIFY(fusion.display(id));
-        QVERIFY(QLineF(fusion.display(id)->position, point(13)).length() < 1e-9);
+        QVERIFY(QLineF(fusion.display(id)->position, point(13)).length() <
+                1e-9);
         QCOMPARE(fusion.display(id)->history.size(), 2);
       }
     }
@@ -330,19 +332,21 @@ class FusionTest : public QObject {
     };
     QTRY_VERIFY((update(), f.display("7") && f.display("8")));
     QVERIFY(QLineF(f.display("7")->position, point(14)).length() < 1e-9);
-    auto repeat = window({measured(0), measured(4), measured(4, 9), measured(15)});
-    QTRY_VERIFY((f.update(repeat, raw, base + 14000, 2, false), !f.display("8")));
+    auto repeat =
+        window({measured(0), measured(4), measured(4, 9), measured(15)});
+    QTRY_VERIFY(
+        (f.update(repeat, raw, base + 14000, 2, false), !f.display("8")));
     QVERIFY(f.display("7"));
     QVERIFY(QLineF(f.display("7")->position, point(14)).length() < 1e-9);
     // Replace a same-MRT observation. Its ambiguous identity must fail closed.
-    snapshots =
-        window({measured(0), measured(4), measured(4, 9, "<vx>60</vx><vy>0</vy>"), measured(15)});
+    snapshots = window({measured(0), measured(4),
+                        measured(4, 9, "<vx>60</vx><vy>0</vy>"), measured(15)});
     update();
     QTRY_VERIFY((update(), !f.display("8")));
     // Include a distinct track as a publication witness.
     auto d = measured(0, 0, {}, "000000", "8");
-    snapshots =
-        window({d, measured(0), measured(4), measured(4, 9, "<vx>60</vx><vy>0</vy>"), measured(15)});
+    snapshots = window({d, measured(0), measured(4),
+                        measured(4, 9, "<vx>60</vx><vy>0</vy>"), measured(15)});
     QTRY_VERIFY((update(), f.display("8")));
     QVERIFY(!f.display("7"));
     snapshots = window(
@@ -469,12 +473,14 @@ class FusionTest : public QObject {
           auto a = baseline.display(target.report.number),
                b = enhanced.display(target.report.number);
           const auto& r = target.report;
-          if (r.location && r.speed > 60 && !r.frozen && !r.status.startsWith("coast")) {
+          if (r.location && r.speed > 60 && !r.frozen &&
+              !r.status.startsWith("coast")) {
             Motion now{target.firstMrtMs, epoch, a ? a->position : *r.location,
                        b ? b->position : *r.location};
             const auto last = previous.constFind(r.number);
             if (last != previous.cend() && last->generation == now.generation &&
-                epoch - last->epoch == (mode == ReconstructionMode::Hz1 ? 1000 : 500) &&
+                epoch - last->epoch ==
+                    (mode == ReconstructionMode::Hz1 ? 1000 : 500) &&
                 now.enhanced == last->enhanced) {
               if (now.baseline == last->baseline) {
                 ++sharedHolds;
@@ -497,7 +503,8 @@ class FusionTest : public QObject {
           }
         }
       }
-      qInfo() << "mode/shared stationary steps/at raw report/enhancement-only stationary steps"
+      qInfo() << "mode/shared stationary steps/at raw report/enhancement-only "
+                 "stationary steps"
               << int(mode) << sharedHolds << rawHolds << enhancementHolds;
       QVERIFY(influenced > 0);
       std::ranges::sort(corrections);

@@ -41,7 +41,8 @@ class ProfileStore {
   QList<Profile> rename(const QString& id, const QString& name) const;
   void setPrefSets(const QString& id, const QJsonObject& previous,
                    const QJsonObject& updated) const;
-  void setMenuSetting(const QString& id, const QString& key, const QJsonValue& value) const;
+  void setMenuSetting(const QString& id, const QString& key,
+                      const QJsonValue& value) const;
   void setAtpaDirections(const QString& id, const QJsonObject& rules) const;
   void setVfrList(const QString& id, const QJsonObject& settings) const;
   void setBeaconSymbols(const QString& id, const QJsonObject& symbols) const;

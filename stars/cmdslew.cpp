@@ -24,9 +24,11 @@ Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
   const auto& report = track.report;
   SlewDisplay display;
   if (!report.plan && !beaconSymbols_.isEmpty() && report.beacon.size() == 4) {
-    display.adaptedBeaconSymbol = beaconSymbols_.value(report.beacon).toString();
+    display.adaptedBeaconSymbol =
+        beaconSymbols_.value(report.beacon).toString();
     if (display.adaptedBeaconSymbol.isEmpty())
-      display.adaptedBeaconSymbol = beaconSymbols_.value(report.beacon.left(2) + "**").toString();
+      display.adaptedBeaconSymbol =
+          beaconSymbols_.value(report.beacon.left(2) + "**").toString();
   }
   const auto event = alertSite_->lowAltitude.constFind(report.number);
   if (event != alertSite_->lowAltitude.cend() && event->matches(track)) {
@@ -167,7 +169,8 @@ void STARSPane::selectTrack(const QString& key) {
                assigned = beaconCode(plan->assignedBeacon);
     if (received.isEmpty() || assigned.isEmpty() || received == assigned)
       response_ = beaconReadout(*track);
-  } else if (!owned && !plan->suspended && (!symbolTCP(track->owner).isEmpty() ||
+  } else if (!owned && !plan->suspended &&
+             (!symbolTCP(track->owner).isEmpty() ||
               (track->pending && !symbolTCP(plan->cps).isEmpty())) &&
              !(track->pending && plan->cps == tcp_)) {
     selection.quickLook = !selection.quickLook;

@@ -300,7 +300,8 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
            track->report.address != it->address;
   });
   for (auto& trail : trails_)
-    while (trail.dots.size() > historyCount) trail.dots.erase(trail.dots.begin());
+    while (trail.dots.size() > historyCount)
+      trail.dots.erase(trail.dots.begin());
   epoch_ = epoch;
   historyCount_ = historyCount;
   displayed_.clear();
@@ -389,7 +390,8 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     };
     // Past the run endpoint, the latest received TAIS report can still be
     // older than the position already reconstructed from the archive.
-    const auto displayTime = std::min(epoch, match->points.last()->anchor.timeMs);
+    const auto displayTime =
+        std::min(epoch, match->points.last()->anchor.timeMs);
     FusionTrack display{sample(displayTime).value_or(*r.location), {}};
     constexpr qint64 historyInterval = 4500;
     const auto historyEpoch =
@@ -402,7 +404,8 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
       if (trail.dots.contains(stamp)) continue;
       if (auto dot = sample(stamp)) trail.dots.insert(stamp, *dot);
     }
-    while (trail.dots.size() > historyCount) trail.dots.erase(trail.dots.begin());
+    while (trail.dots.size() > historyCount)
+      trail.dots.erase(trail.dots.begin());
     display.history = history(r.number);
     displayed_.insert(r.number, display);
   }

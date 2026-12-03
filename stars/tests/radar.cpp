@@ -665,11 +665,18 @@ class RadarTest : public QObject {
              extra + "</flightPlan></record>";
     };
     const auto rows =
-        record("1", "EAST", "-74.1", "150", "<lld>W</lld><category>F</category>") +
+        record("1", "EAST", "-74.1", "150",
+               "<lld>W</lld><category>F</category>") +
         record("2", "WEST", "-73.9", "-150", "") +
         record("3", "SUSP", "", "", "<suspended>true</suspended>") +
-        record("4", "PENDING", "", "", "<flightRules>VFR</flightRules>").replace("<record>", "<record><track><pseudo>true</pseudo><lat>40</lat><lon>-74</lon></track>") +
-        record("6", "OUTSIDE", "", "", "").replace("<record>", "<record><track><pseudo>true</pseudo><lat>40</lat><lon>-90</lon></track>") +
+        record("4", "PENDING", "", "", "<flightRules>VFR</flightRules>")
+            .replace("<record>",
+                     "<record><track><pseudo>true</pseudo><lat>40</"
+                     "lat><lon>-74</lon></track>") +
+        record("6", "OUTSIDE", "", "", "")
+            .replace("<record>",
+                     "<record><track><pseudo>true</pseudo><lat>40</"
+                     "lat><lon>-90</lon></track>") +
         record("5", "FAR", "-80", "0", "");
     const auto envelope =
         QJsonDocument(
@@ -711,8 +718,10 @@ class RadarTest : public QObject {
     QVERIFY(pane.systemListText("TC").join(' ').contains("SUSP    S 1234 NT"));
     QVERIFY(pane.systemListText("T").join(' ').contains("PENDING"));
     QVERIFY(pane.systemListText("TV").join(' ').contains("PENDING"));
-    QVERIFY(pane.systemListText("T").filter("PENDING").value(0).contains("XXX"));
-    QVERIFY(pane.systemListText("T").filter("OUTSIDE").value(0).contains("OR "));
+    QVERIFY(
+        pane.systemListText("T").filter("PENDING").value(0).contains("XXX"));
+    QVERIFY(
+        pane.systemListText("T").filter("OUTSIDE").value(0).contains("OR "));
     QCOMPARE(pane.systemListText("T").filter("PENDING").value(0).left(2),
              pane.systemListText("TV").last().left(2));
     pane.setVfrList(
@@ -1267,11 +1276,15 @@ class RadarTest : public QObject {
     QStringList ids;
     for (int i = 0; i < 21; ++i) {
       ids.append(QString("VOL%1").arg(i, 2, 10, QChar('0')));
-      volumes.append(QJsonObject{{"volumeId", ids.last()},
-                                 {"runwayThreshold", QJsonObject{{"lat", 10}, {"lon", 10}}}});
+      volumes.append(QJsonObject{
+          {"volumeId", ids.last()},
+          {"runwayThreshold", QJsonObject{{"lat", 10}, {"lon", 10}}}});
     }
-    STARSPane pane(QJsonObject{{"version", 1}, {"facility", "PAGES"},
-                               {"starsConfiguration", QJsonObject{{"atpaVolumes", volumes}}}}, {});
+    STARSPane pane(QJsonObject{{"version", 1},
+                               {"facility", "PAGES"},
+                               {"starsConfiguration",
+                                QJsonObject{{"atpaVolumes", volumes}}}},
+                   {});
     const auto multi = [&](QString command) {
       pane.key("F7");
       for (auto ch : command) pane.key(QString(ch));
@@ -1678,7 +1691,8 @@ class RadarTest : public QObject {
     track.adsbLossMs = 5000;
     Preferences prefs;
     auto block = [&](qint64 ms) {
-      return datablock(track, "2A", {}, prefs, colors::tcw, false, false, false, ms);
+      return datablock(track, "2A", {}, prefs, colors::tcw, false, false, false,
+                       ms);
     };
     QCOMPARE(block(6000).adsMark, Mark::Hollow);
     QVERIFY(block(6000).rows[3].startsWith("ADB"));

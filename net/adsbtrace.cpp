@@ -109,8 +109,7 @@ Slice decodeTrace(const QByteArray& gzip, const QString& icao, QDate date,
     }
     previous = time;
     const int feet = row.at(3).toInt(-100000);
-    if (!(bits & 8) && feet >= -2000 && feet <= 100000)
-      p.barometricFeet = feet;
+    if (!(bits & 8) && feet >= -2000 && feet <= 100000) p.barometricFeet = feet;
     if (duplicate && !result.points.empty() &&
         result.points.back().timeMs == time) {
       result.points.back().breakBefore = true;

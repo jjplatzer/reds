@@ -339,22 +339,28 @@ void STARSPane::updateListRows() {
                trafficMs_ - time <= net::Traffic::coastSeconds * 1000;
       };
       auto feet = fresh(p.pendingObservationMs) ? p.altitude : std::nullopt;
-      auto location = fresh(p.pendingObservationMs) ? p.pendingLocation : std::nullopt;
+      auto location =
+          fresh(p.pendingObservationMs) ? p.pendingLocation : std::nullopt;
       auto key = net::adsb::normalizeIcao(p.pendingAddress);
       if (key && pendingAddresses.value(*key) == 1 && (!feet || !location)) {
         wanted.insert(*key);
         auto& service = net::adsb::Service::shared();
         auto id = planTraces_.value(*key);
-        if (!id && (id = service.subscribe(&planTraceOwner_))) planTraces_[*key] = id;
+        if (!id && (id = service.subscribe(&planTraceOwner_)))
+          planTraces_[*key] = id;
         const auto minute = trafficMs_ - trafficMs_ % 60000;
         if (id && service.request(id, *key, minute - 30000, minute + 60000)) {
-          const auto day = QDateTime::fromMSecsSinceEpoch(trafficMs_, QTimeZone::utc()).date();
+          const auto day =
+              QDateTime::fromMSecsSinceEpoch(trafficMs_, QTimeZone::utc())
+                  .date();
           if (auto slice = service.available(id, day)) {
-            auto end = std::ranges::upper_bound(slice->points, trafficMs_, {}, &net::adsb::Observation::timeMs);
+            auto end = std::ranges::upper_bound(
+                slice->points, trafficMs_, {}, &net::adsb::Observation::timeMs);
             if (end != slice->points.begin()) {
               const auto& obs = *std::prev(end);
               using net::adsb::Source;
-              if (fresh(obs.timeMs) && obs.hasPosition && !obs.ambiguous && !(obs.flags & 1) &&
+              if (fresh(obs.timeMs) && obs.hasPosition && !obs.ambiguous &&
+                  !(obs.flags & 1) &&
                   (obs.source == Source::Adsb || obs.source == Source::Adsr)) {
                 if (!location) location = obs.position;
                 if (!feet) feet = obs.barometricFeet;
@@ -365,11 +371,13 @@ void STARSPane::updateListRows() {
       }
       QString field = feet ? altitude(feet) : QStringLiteral("   ");
       if (location && !defaultCenter_.isNull()) {
-        if (radar::distanceNM(defaultCenter_, *location) > 300) field = "OR ";
-        else if (!feet) field = "XXX";
+        if (radar::distanceNM(defaultCenter_, *location) > 300)
+          field = "OR ";
+        else if (!feet)
+          field = "XXX";
       }
-      entries["T"].append({0, f.acid, c.identity,
-                           text + ' ' + field + ' ' + fixes});
+      entries["T"].append(
+          {0, f.acid, c.identity, text + ' ' + field + ' ' + fixes});
     }
   }
   auto vfr = vfrRows_.values();

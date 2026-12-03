@@ -78,7 +78,8 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
                          ? net::TaisCache::Snapshots{}
                          : cache.snapshots(),
                      traffic_.tracks(), ms, prefs_.historyCount, changed);
-  const auto revision = planTraces_.isEmpty() ? 0 : net::adsb::Service::shared().revision();
+  const auto revision =
+      planTraces_.isEmpty() ? 0 : net::adsb::Service::shared().revision();
   if (changed || ms / 1000 != listSecond_ || revision != planTraceRevision_) {
     planTraceRevision_ = revision;
     listSecond_ = ms / 1000;
@@ -101,7 +102,8 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
   spcTones_.removeIf([&](auto it) {
     auto t = traffic_.tracks().constFind(it.key());
     return t == traffic_.tracks().cend() || t->firstMrtMs != it->generation ||
-           t->beaconSinceMs != it->since || trafficMs_ - it->since >= kSpcToneDurationMs;
+           t->beaconSinceMs != it->since ||
+           trafficMs_ - it->since >= kSpcToneDurationMs;
   });
   QMap<QString, Track> tools;
   for (auto it = traffic_.tracks().cbegin(); it != traffic_.tracks().cend();
@@ -193,7 +195,8 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
         !r.status.startsWith("coast")) {
       if (fusion_.mode() != ReconstructionMode::Original) {
         const auto* display = fusion_.display(r.number);
-        const auto trail = display ? display->history : fusion_.history(r.number);
+        const auto trail =
+            display ? display->history : fusion_.history(r.number);
         for (qsizetype age = 0; age < trail.size(); ++age)
           octagon(dots, screen(trail[age]), 4,
                   colors::brightness(
@@ -280,7 +283,8 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
         text.addText(font, d.alertSuffix.toStdString(),
                      {x + row.size() * font.charSize().x, y},
                      {d.alertSuffixColor.rgba()});
-      text.addText(font, row.toStdString(), {x + (mark ? font.charSize().x : 0), y},
+      text.addText(font, row.toStdString(),
+                   {x + (mark ? font.charSize().x : 0), y},
                    {(i == d.alertRow ? d.alertColor : d.color).rgba()});
     }
   }

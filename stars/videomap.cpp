@@ -88,7 +88,8 @@ void STARSPane::ensureBundle() {
 void STARSPane::toggleMap(int id) {
   if (visible_.remove(id)) return;
   if (!maps_.contains(id)) return;
-  if (visible_.size() + crda_.boundaryCount() >= 50) throw std::runtime_error("CAPACITY-MAX MAPS");
+  if (visible_.size() + crda_.boundaryCount() >= 50)
+    throw std::runtime_error("CAPACITY-MAX MAPS");
   ensureBundle();
   if (!maps_[id].commands)
     throw std::runtime_error(QString("Missing video map %1 (%2)")
