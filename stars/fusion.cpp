@@ -1,0 +1,416 @@
+#include "fusion.h"
+
+#include <QTimeZone>
+#include <QtConcurrentRun>
+#include <algorithm>
+
+#include "net/archive.h"
+
+namespace stars {
+void Fusion::clearInterests() {
+  if (service_)
+    for (const auto& interest : interests_) service_->release(interest.id);
+  interests_.clear();
+  counts_ = {};
+  retry_ = QDeadlineTimer(QDeadlineTimer::Forever);
+}
+void Fusion::setAssistance(bool enabled, net::adsb::Service* service,
+                           QObject* owner) {
+  clearInterests();
+  service_ = service;
+  owner_ = owner;
+  assisted_ = enabled;
+  dirty_ = true;
+}
+void Fusion::reconcile(const QMap<QString, net::RadarTrack>& tracks,
+                       qint64 epoch, int historyCount) {
+  QMap<QString, int> addresses;
+  for (const auto& t : tracks) {
+    if (auto key = net::adsb::normalizeIcao(t.report.address))
+      ++addresses[*key];
+  }
+  QSet<QString> wanted;
+  for (const auto& t : tracks) {
+    auto key = net::adsb::normalizeIcao(t.report.address);
+    if (key && addresses.value(*key) == 1 && t.report.location &&
+        !t.report.frozen && !t.report.status.startsWith("coast") &&
+        !t.report.pseudo && wanted.size() < 256)
+      wanted.insert(*key);
+  }
+  for (auto i = interests_.begin(); i != interests_.end();) {
+    if (wanted.contains(i.key())) {
+      ++i;
+      continue;
+    }
+    service_->release(i->id);
+    i = interests_.erase(i);
+    dirty_ = true;
+  }
+  // Request minute-aligned windows to avoid changing a subscription per frame.
+  const auto minute = epoch - epoch % 60000;
+  const bool retry = retry_.hasExpired();
+  if (retry) retry_ = QDeadlineTimer(QDeadlineTimer::Forever);
+  for (const auto& key : addresses.keys()) {
+    if (!wanted.contains(key)) continue;
+    if (interests_.contains(key) && !interests_[key].id && !retry) continue;
+    auto& interest = interests_[key];
+
+    if (!interest.id) interest.id = service_->subscribe(owner_);
+    const auto historyMs =
+        std::max<qint64>(60000, historyCount * 4500LL + 20000);
+    const auto begin = std::max<qint64>(0, minute - historyMs),
+               end = minute + 180000;
+    const bool windowChanged =
+        interest.minute != minute || historyCount != historyCount_;
+    if (!interest.id ||
+        (windowChanged && !service_->request(interest.id, key, begin, end))) {
+      if (interest.id) service_->release(interest.id);
+      if (!interest.slices.isEmpty()) {
+        dirty_ = true;
+      }
+      interest = {};
+      if (retry_.isForever()) retry_ = QDeadlineTimer(5000);
+      continue;
+    }
+    interest.minute = minute;
+    QMap<QDate, std::shared_ptr<const net::adsb::Slice>> slices;
+    for (auto t : {begin, end - 1}) {
+      auto day = QDateTime::fromMSecsSinceEpoch(t, QTimeZone::utc()).date();
+      if (auto slice = service_->available(interest.id, day))
+        slices[day] = slice;
+    }
+    if (slices != interest.slices) {
+      interest.slices = std::move(slices);
+      interest.segments.clear();
+      dirty_ = true;
+    }
+  }
+  counts_.subscriptions = std::ranges::count_if(
+      interests_, [](const Interest& i) { return i.id != 0; });
+  revision_ = service_->revision();
+}
+Fusion::~Fusion() {
+  clearInterests();
+  if (working_) pending_.cancel();
+}
+void Fusion::reset() {
+  clearInterests();
+  if (working_) pending_.cancel();
+  ++generation_;
+  requested_.clear();
+  index_ = {};
+  trails_.clear();
+  displayed_.clear();
+  dirty_ = true;
+  epoch_ = -1;
+}
+void Fusion::setMode(ReconstructionMode mode) {
+  if (mode_ == mode) return;
+  if (mode == ReconstructionMode::Original) reset();
+  mode_ = mode;
+  dirty_ = true;
+}
+QString Fusion::readoutIdentity(const net::RadarTrack& track,
+                                qint64 timeMs) const {
+  auto key = net::adsb::normalizeIcao(track.report.address);
+  if (!assisted_ || !key || mode_ == ReconstructionMode::Original) return {};
+  const auto interest = interests_.constFind(*key);
+  if (interest == interests_.cend()) return {};
+  auto day = QDateTime::fromMSecsSinceEpoch(timeMs, QTimeZone::utc()).date();
+  auto slice = interest->slices.value(day);
+  if (!slice || timeMs < slice->beginMs || timeMs >= slice->endMs) return {};
+  const auto end = std::ranges::upper_bound(slice->points, timeMs, {},
+                                            &net::adsb::Observation::timeMs);
+  if (end == slice->points.begin()) return {};
+  const auto& obs = *std::prev(end);
+  if (obs.ambiguous || timeMs - obs.timeMs > net::Traffic::coastSeconds * 1000)
+    return {};
+  return QString::fromLatin1(obs.identity.data());
+}
+
+QList<QPointF> Fusion::history(const QString& number) const {
+  QList<QPointF> result;
+  const auto it = trails_.constFind(number);
+  if (it != trails_.cend()) {
+    result = it->dots.values();
+    std::ranges::reverse(result);
+  }
+  return result;
+}
+const FusionTrack* Fusion::display(const QString& number) const {
+  const auto it = displayed_.constFind(number);
+  return it == displayed_.cend() ? nullptr : &it.value();
+}
+
+void Fusion::index(QPromise<Index>& work,
+                   const net::TaisCache::Snapshots& snapshots,
+                   QMap<qint64, Parsed> previous) {
+  Index result;
+  struct State {
+    qint64 lastMrt{}, dropped{};
+    QString address;
+    bool continuous = false;
+  };
+  QMap<QString, State> states;
+  for (auto window = snapshots.cbegin(); window != snapshots.cend(); ++window) {
+    if (work.isCanceled()) return;
+    if (!window.value() || window.value()->parts.isEmpty()) {
+      // Retain the observation-time watermark so a late duplicate on the other
+      // side of an archive gap cannot be mistaken for a newer generation.
+      for (auto& state : states) state.continuous = false;
+      continue;
+    }
+    auto parsed = previous.value(window.key());
+    if (parsed.source != window.value()) {
+      auto rows = std::make_shared<Measurements>();
+      for (const auto& d : window.value()->events) {
+        if (work.isCanceled()) return;
+        if (!d.root.isEmpty() && d.root != "TATrackAndFlightPlan") continue;
+        for (const auto& r : net::parseTrackReports(d.body, d.facility)) {
+          if (r.number.isEmpty()) continue;
+          rows->append(
+              {r.number,
+               r.address,
+               {r.mrtMs, r.location.value_or(QPointF{}), r.velocity},
+               d.receivedNs,
+               r.location && !r.frozen && !r.status.startsWith("coast"),
+               r.status == "drop",
+               r.newTrack});
+        }
+      }
+      parsed = {window.value(), rows};
+    }
+    result.windows.insert(window.key(), parsed);
+    for (const auto& m : *parsed.measurements) {
+      if (work.isCanceled()) return;
+      auto& state = states[m.number];
+      const auto time = m.anchor.timeMs, receipt = m.receiptNs / 1000000;
+      if (time <= 0) {
+        state.continuous = false;
+        continue;
+      }
+      if (time <= state.dropped || time < state.lastMrt) continue;
+      auto endRun = [&] {
+        if (state.continuous) result.runs[m.number].last().discontinuity = time;
+        state.continuous = false;
+      };
+      if (m.drop) {
+        endRun();
+        state = {};
+        state.dropped = time;
+        continue;
+      }
+      if (!m.usable || receipt - time > net::Traffic::coastSeconds * 1000) {
+        endRun();
+        continue;
+      }
+      auto& runs = result.runs[m.number];
+      if (state.continuous && time == state.lastMrt && !m.acquisition) {
+        // Plan-only changes can redeliver an unchanged radar observation.
+        // Keep its earliest receipt so the bracket is usable throughout.
+        const auto* prior = runs.last().points.last();
+        if (prior->address == m.address &&
+            prior->anchor.position == m.anchor.position &&
+            prior->anchor.velocity == m.anchor.velocity)
+          continue;
+      }
+      bool join = state.continuous && time > state.lastMrt &&
+                  !net::startsGeneration(state.lastMrt, state.address, receipt,
+                                         time, m.address, m.acquisition);
+      if (join)
+        join = net::TrajectorySegment::between(
+                   runs.last().points.last()->anchor, m.anchor)
+                   .has_value();
+      if (!join) {
+        endRun();
+        runs.append(Run{});
+      }
+      runs.last().points.append(&m);
+      state.lastMrt = time;
+      state.address = m.address;
+      state.continuous = true;
+    }
+  }
+  work.addResult(std::move(result));
+}
+
+bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
+                    const QMap<QString, net::RadarTrack>& tracks,
+                    qint64 playbackMs, int historyCount, bool trafficChanged) {
+  if (working_ && pending_.isFinished()) {
+    working_ = false;
+    if (!pending_.isCanceled() && generation_ == jobGeneration_ &&
+        snapshots == requested_) {
+      for (auto& interest : interests_) interest.segments.clear();
+      index_ = pending_.takeResult();
+      dirty_ = true;
+    } else {
+      requested_.clear();
+    }
+    pending_ = {};
+  }
+  if (mode_ == ReconstructionMode::Original) {
+    const bool refresh = dirty_;
+    dirty_ = false;
+    return refresh;
+  }
+  if (snapshots != requested_ || snapshots.isEmpty()) {
+    // Keep sampling the published index while its replacement builds. Adding
+    // a lookahead window or evicting an old predecessor is routine playback.
+    // A withdrawn window inside the retained span is a real surveillance gap.
+    bool overlap = false, gap = false;
+    for (auto it = index_.windows.cbegin(); it != index_.windows.cend(); ++it) {
+      const auto source = snapshots.value(it.key());
+      if (source && !source->parts.isEmpty())
+        overlap = true;
+      else if (!snapshots.isEmpty() && it.key() >= snapshots.firstKey() &&
+               it.key() <= snapshots.lastKey())
+        gap = true;
+    }
+    if ((!overlap || gap) && !index_.runs.isEmpty()) {
+      index_.runs.clear();
+      dirty_ = true;
+    }
+    if (!working_ && snapshots != requested_) {
+      requested_ = snapshots;
+      jobGeneration_ = generation_;
+      pending_ = QtConcurrent::run(&Fusion::index, snapshots, index_.windows);
+      working_ = true;
+    }
+  }
+  const int interval = mode_ == ReconstructionMode::Hz1 ? 1000 : 500;
+  const auto epoch = playbackMs - playbackMs % interval;
+  if (assisted_ && (!service_ || !owner_) && !interests_.isEmpty()) {
+    clearInterests();
+    dirty_ = true;
+  }
+  if (assisted_ && service_ && owner_ &&
+      (trafficChanged || dirty_ || revision_ != service_->revision() ||
+       retry_.hasExpired() || historyCount != historyCount_ ||
+       epoch / 60000 != epoch_ / 60000 || epoch_ < 0))
+    reconcile(tracks, epoch, historyCount);
+  if (!trafficChanged && !dirty_ && epoch == epoch_ &&
+      historyCount == historyCount_)
+    return false;
+  dirty_ = false;
+  if (epoch < epoch_) trails_.clear();
+  trails_.removeIf([&](auto it) {
+    auto track = tracks.constFind(it.key());
+    return track == tracks.cend() || track->firstMrtMs != it->generation ||
+           track->report.address != it->address;
+  });
+  for (auto& trail : trails_)
+    while (trail.dots.size() > historyCount) trail.dots.erase(trail.dots.begin());
+  epoch_ = epoch;
+  historyCount_ = historyCount;
+  displayed_.clear();
+  counts_.current = counts_.history = 0;
+  for (const auto& track : tracks) {
+    const auto& r = track.report;
+    if (!r.location || r.frozen || r.status.startsWith("coast")) continue;
+    auto runs = index_.runs.constFind(r.number);
+    if (runs == index_.runs.cend()) continue;
+    // Bind the display segment to the exact observation already delivered to
+    // Traffic. A future reuse of this number cannot select a newer run.
+    const Run* match = nullptr;
+    // Run end times are nondecreasing in accepted receipt order. At equal
+    // timestamps more than one run may qualify; reject ambiguous matches.
+    auto candidate = std::ranges::lower_bound(
+        *runs, r.mrtMs, {},
+        [](const Run& run) { return run.points.last()->anchor.timeMs; });
+    for (; candidate != runs->end() &&
+           candidate->points.first()->anchor.timeMs <= r.mrtMs;
+         ++candidate) {
+      const Run& run = *candidate;
+      const auto& points = run.points;
+      const auto it = std::ranges::lower_bound(
+          points, r.mrtMs, {},
+          [](const Measurement* m) { return m->anchor.timeMs; });
+      if ((*it)->anchor.timeMs != r.mrtMs ||
+          (*it)->anchor.position != *r.location ||
+          (*it)->address != r.address ||
+          (*it)->receiptNs > playbackMs * 1000000 ||
+          (*it)->anchor.timeMs < track.firstMrtMs)
+        continue;
+      if (match) {
+        match = nullptr;
+        break;
+      }
+      match = &run;
+    }
+    if (!match || (match->discontinuity && epoch >= *match->discontinuity))
+      continue;
+    const auto sample = [&](qint64 when) -> std::optional<QPointF> {
+      const auto& points = match->points;
+      if (when < track.firstMrtMs || when > points.last()->anchor.timeMs)
+        return {};
+      const auto hi = std::ranges::lower_bound(
+          points, when, {},
+          [](const Measurement* m) { return m->anchor.timeMs; });
+      if ((*hi)->anchor.timeMs == when) return (*hi)->anchor.position;
+      if (hi == points.begin()) return {};
+      auto lo = *std::prev(hi);
+      if (assisted_ && lo->address == (*hi)->address) {
+        auto key = net::adsb::normalizeIcao(lo->address);
+        auto interest = key && key == net::adsb::normalizeIcao(r.address)
+                            ? interests_.find(*key)
+                            : interests_.end();
+        if (interest != interests_.end()) {
+          auto day =
+              QDateTime::fromMSecsSinceEpoch(when, QTimeZone::utc()).date();
+          if (auto slice = interest->slices.value(day)) {
+            auto& segments = interest->segments;
+            auto descriptor = segments.find(lo);
+            if (descriptor == segments.end()) {
+              if (segments.size() >= 32) segments.clear();
+              const char* reason = nullptr;
+              descriptor = segments.insert(
+                  lo, net::AssistedSegment::between(lo->anchor, (*hi)->anchor,
+                                                    *slice, &reason));
+              if (*descriptor)
+                ++counts_.accepted;
+              else {
+                ++counts_.rejected;
+                ++counts_.rejectedByReason[QString::fromLatin1(reason)];
+              }
+            }
+            if (*descriptor) {
+              if (when == epoch)
+                ++counts_.current;
+              else
+                ++counts_.history;
+              return (*descriptor)->at(when);
+            }
+          }
+        }
+      }
+      return net::TrajectorySegment::between(lo->anchor, (*hi)->anchor)
+          ->at(when);
+    };
+    // Past the run endpoint, the latest received TAIS report can still be
+    // older than the position already reconstructed from the archive.
+    const auto displayTime = std::min(epoch, match->points.last()->anchor.timeMs);
+    FusionTrack display{sample(displayTime).value_or(*r.location), {}};
+    constexpr qint64 historyInterval = 4500;
+    const auto historyEpoch =
+        epoch - (epoch - track.firstMrtMs) % historyInterval;
+    auto& trail = trails_[r.number];
+    trail.generation = track.firstMrtMs;
+    trail.address = r.address;
+    for (int i = 1; i <= historyCount; ++i) {
+      const auto stamp = historyEpoch - i * historyInterval;
+      if (trail.dots.contains(stamp)) continue;
+      if (auto dot = sample(stamp)) trail.dots.insert(stamp, *dot);
+    }
+    while (trail.dots.size() > historyCount) trail.dots.erase(trail.dots.begin());
+    display.history = history(r.number);
+    displayed_.insert(r.number, display);
+  }
+  if (assisted_ && epoch % 10000 == 0 &&
+      qEnvironmentVariableIsSet("STARS_FUSION_STATS"))
+    qInfo() << "Fusion subscriptions/current/history/segment accepts/rejects"
+            << counts_.subscriptions << counts_.current << counts_.history
+            << counts_.accepted << counts_.rejected << counts_.rejectedByReason;
+  return true;
+}
+}  // namespace stars

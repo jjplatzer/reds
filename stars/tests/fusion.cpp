@@ -1,0 +1,541 @@
+#include "fusion.h"
+
+#include <QDateTime>
+#include <QLineF>
+#include <QTemporaryDir>
+#include <QtTest>
+#include <numbers>
+
+#include "net/archive.h"
+#include "net/tests/adsbfixture.h"
+
+using namespace stars;
+namespace {
+constexpr qint64 base = 1800000000000;
+QPointF point(int second) { return {-74. + second * .001, 40.}; }
+net::Delivery measured(int second, int delay = 8, QString flags = {},
+                       QString address = "000000", QString number = "7") {
+  const auto stamp =
+      QDateTime::fromMSecsSinceEpoch(base + second * 1000, Qt::UTC)
+          .toString(Qt::ISODateWithMs);
+  net::Delivery d;
+  d.receivedNs = (base + (second + delay) * 1000) * 1000000;
+  d.facility = "N90";
+  d.body =
+      QString(
+          "<TATrackAndFlightPlan><src>N90</src><record><track><trackNum>%1</"
+          "trackNum><acAddress>%2</acAddress><mrtTime>%3</mrtTime><lat>40</"
+          "lat><lon>%4</lon>%5</track></record></TATrackAndFlightPlan>")
+          .arg(number, address, stamp,
+               QString::number(point(second).x(), 'f', 6), flags)
+          .toUtf8();
+  return d;
+}
+net::TaisCache::Snapshots window(QList<net::Delivery> rows) {
+  auto data = std::make_shared<net::TaisWindow>();
+  data->events = std::move(rows);
+  data->parts.insert("synthetic");
+  return {{base / 1000, data}};
+}
+net::RadarTrack track(int second = 0, QString number = "7") {
+  net::RadarTrack t;
+  t.report = net::parseTrackReports(
+                 measured(second, 8, {}, "000000", number).body, "N90")
+                 .first();
+  t.firstMrtMs = base;
+  return t;
+}
+}  // namespace
+class FusionTest : public QObject {
+  Q_OBJECT
+ private slots:
+  void assistance() {
+    using namespace net::adsb;
+    using namespace net::adsb::test;
+    QTemporaryDir dir;
+    Options options;
+    options.disk.root = dir.path();
+    options.disk.days = 100000;
+    options.offline = true;
+    const auto day =
+        QDateTime::fromMSecsSinceEpoch(base, QTimeZone::utc()).date();
+    QJsonArray rows;
+    for (int s : {0, 5, 10, 15})
+      rows.append(QJsonArray{s, 40. + (s == 10 ? .0002 : 0), point(s).x(), 0, 0,
+                             0, 0, 0, 0, "adsb_icao"});
+    auto identified = rows[1].toArray();
+    identified[8] = QJsonObject{{"flight", " tst123  "}};
+    rows[1] = identified;
+    auto gz = encoded({{"timestamp", base / 1000},
+                       {"icao", "abc123"},
+                       {"r", "N123AB"},
+                       {"trace", rows}},
+                      true);
+    auto compressed =
+        encoded(indexObject({gz.size()}, {entry("abc123", 0, gz.size())}, day));
+    auto index = decodeIndex(compressed, day);
+    QVERIFY(options.disk.store(indexKey(day), day, compressed));
+    QVERIFY(options.disk.store(index.traceKey(index.entries.front()), day, gz));
+    Service service(options);
+    QObject owner;
+    Fusion fusion;
+    auto windows =
+        window({measured(0, 0, {}, "abc123"), measured(5, 1, {}, "abc123"),
+                measured(15, 1, {}, "abc123")});
+    auto target = track(5);
+    target.report.address = "abc123";
+    QMap<QString, net::RadarTrack> raw{{"7", target}};
+    auto update = [&](bool changed = false) {
+      fusion.update(windows, raw, base + 10000, 3, changed);
+    };
+    fusion.setAssistance(true, &service, &owner);
+    update();
+    QCOMPARE(service.statistics().jobs, 0);
+    fusion.setMode(ReconstructionMode::Hz2);
+    QTRY_VERIFY((update(), fusion.display("7") &&
+                               fusion.display("7")->position.y() > 40.00009));
+    QCOMPARE(fusion.counts().subscriptions, 1);
+    QCOMPARE(fusion.readoutIdentity(target, base + 4999), "N123AB");
+    QCOMPARE(fusion.readoutIdentity(target, base + 10000), "TST123");
+    QVERIFY(fusion.readoutIdentity(target, base + 46000).isEmpty());
+    QCOMPARE(fusion.display("7")->history.size(), 2);
+    auto reads = service.statistics().diskHits;
+    fusion.setMode(ReconstructionMode::Hz1);
+    update();
+    QCOMPARE(service.statistics().diskHits, reads);
+    auto other = target;
+    other.report.number = "8";
+    raw["8"] = other;
+    update(true);
+    QCOMPARE(fusion.counts().subscriptions, 0);
+    QVERIFY(fusion.readoutIdentity(target, base + 10000).isEmpty());
+    QCOMPARE(fusion.display("7")->position.y(), 40.);
+    raw.remove("8");
+    update(true);
+    QTRY_VERIFY((update(), fusion.display("7")->position.y() > 40.00009));
+    fusion.setAssistance(false, nullptr, nullptr);
+    update();
+    QCOMPARE(fusion.display("7")->position.y(), 40.);
+    QCOMPARE(service.statistics().requests, 0);
+    QCOMPARE(raw["7"].report.location, target.report.location);
+  }
+  void subscriptionLimits() {
+    QTemporaryDir dir;
+    net::adsb::Options options;
+    options.offline = true;
+    options.disk.root = dir.path();
+    net::adsb::Service service(options);
+    QObject owner;
+    Fusion f;
+    QMap<QString, net::RadarTrack> tracks;
+    auto target = track();
+    for (int i = 1; i <= 300; ++i) {
+      target.report.address = QString("%1").arg(i, 6, 16, QChar('0'));
+      target.report.number = QString::number(i);
+      tracks[target.report.number] = target;
+    }
+    auto update = [&] { f.update({}, tracks, base, 2, true); };
+    f.setMode(ReconstructionMode::Hz1);
+    update();
+    QCOMPARE(f.counts().subscriptions, 0);
+    f.setAssistance(true, &service, &owner);
+    update();
+    QCOMPARE(f.counts().subscriptions, 256);
+    f.setMode(ReconstructionMode::Original);
+    update();
+    QCOMPARE(f.counts().subscriptions, 0);
+    options.maxConsumers = 1;
+    net::adsb::Service limited(options);
+    auto held = limited.subscribe();
+    f.setAssistance(true, &limited, &owner);
+    f.setMode(ReconstructionMode::Hz2);
+    update();
+    QCOMPARE(f.counts().subscriptions, 0);
+    limited.release(held);
+    QTRY_VERIFY_WITH_TIMEOUT((update(), f.counts().subscriptions == 1), 8000);
+    tracks.clear();
+    update();
+    QCOMPARE(f.counts().subscriptions, 0);
+    QCOMPARE(limited.statistics().requests, 0);
+  }
+  void clockAndHistory() {
+    auto snapshots = window(
+        {measured(0), measured(4), measured(9), measured(13), measured(18)});
+    const QMap<QString, net::RadarTrack> raw{{"7", track(4)}};
+    Fusion fusion;
+    auto sample = [&](int ms, bool changed = false) {
+      return fusion.update(snapshots, raw, base + ms, 3, changed);
+    };
+    sample(12345, true);
+    QVERIFY(!fusion.display("7"));
+    fusion.setMode(ReconstructionMode::Hz2);
+    QTRY_VERIFY((sample(12345), fusion.display("7")));
+    const auto view = *fusion.display("7");
+    QVERIFY(QLineF(view.position, point(12)).length() < 1e-10);
+    QCOMPARE(view.history.size(), 2);
+    QVERIFY(QLineF(view.history[0], (point(4) + point(5)) / 2).length() <
+            1e-10);
+    QVERIFY(QLineF(view.history[1], point(0)).length() < 1e-10);
+    QVERIFY(!sample(12345));
+    QVERIFY(!sample(12499));
+    QVERIFY(sample(12500));
+    QVERIFY(QLineF(fusion.display("7")->position, (point(12) + point(13)) / 2)
+                .length() < 1e-10);
+    QCOMPARE(fusion.display("7")->history, view.history);
+    fusion.setMode(ReconstructionMode::Hz1);
+    sample(12500);
+    QCOMPARE(fusion.display("7")->position, view.position);
+    sample(13000);
+    QCOMPARE(fusion.display("7")->history, view.history);
+    sample(14000);
+    QCOMPARE(fusion.display("7")->history.size(), 3);
+    QCOMPARE(fusion.display("7")->history[1], view.history[0]);
+    fusion.setMode(ReconstructionMode::Original);
+    sample(12500);
+    QVERIFY(!fusion.display("7"));
+    QCOMPARE(raw["7"].report.mrtMs, base + 4000);
+    QVERIFY(raw["7"].history.isEmpty());
+  }
+  void delayedReceiptAtEndOfRun() {
+    const auto snapshots =
+        window({measured(0), measured(11, 10), measured(38, 10)});
+    for (auto mode : {ReconstructionMode::Hz1, ReconstructionMode::Hz2}) {
+      Fusion fusion;
+      fusion.setMode(mode);
+      QMap<QString, net::RadarTrack> raw{{"7", track(0)}};
+      auto tick = [&](int ms) {
+        fusion.update(snapshots, raw, base + ms, 5, true);
+      };
+      QTRY_VERIFY((tick(10000), fusion.display("7")));
+      QCOMPARE(fusion.display("7")->position, point(10));
+      tick(12000);
+      QCOMPARE(fusion.display("7")->position, point(11));
+      tick(20000);
+      QCOMPARE(fusion.display("7")->position, point(11));
+      QVERIFY(!fusion.history("7").contains(point(11)));
+      raw["7"] = track(11);
+      tick(21000);
+      QCOMPARE(fusion.display("7")->position, point(11));
+    }
+  }
+  void curvedHistory() {
+    auto snapshots = window({measured(0, 0, "<vx>165</vx><vy>40</vy>"),
+                             measured(15, 8, "<vx>165</vx><vy>-40</vy>")});
+    const QMap<QString, net::RadarTrack> raw{{"7", track()}};
+    Fusion fusion;
+    fusion.setMode(ReconstructionMode::Hz2);
+    QTRY_VERIFY((fusion.update(snapshots, raw, base + 14000, 4, false),
+                 fusion.display("7")));
+    auto expectedLatitude = [](double second) {
+      const double u = second / 15.;
+      return 40. + 40. * 15. * u * (1 - u) / (3600. * 60.);
+    };
+    const auto& view = *fusion.display("7");
+    QCOMPARE(view.history.size(), 3);
+    QVERIFY(std::abs(view.position.y() - expectedLatitude(14)) < 1e-10);
+    for (int i = 0; i < view.history.size(); ++i)
+      QVERIFY(std::abs(view.history[i].y() -
+                       expectedLatitude(13.5 - 4.5 * (i + 1))) < 1e-10);
+  }
+  void discontinuities_data() {
+    QTest::addColumn<QString>("flags");
+    QTest::addColumn<QString>("address");
+    QTest::newRow("drop") << "<status>drop</status>" << "000000";
+    QTest::newRow("new") << "<new>true</new>" << "000000";
+    QTest::newRow("address") << "" << "123456";
+    QTest::newRow("coast") << "<status>coast</status>" << "000000";
+    QTest::newRow("frozen") << "<frozen>true</frozen>" << "000000";
+  }
+  void discontinuities() {
+    QFETCH(QString, flags);
+    QFETCH(QString, address);
+    auto snapshots = window(
+        {measured(0), measured(4), measured(9, 8, flags, address),
+         measured(13, 8, {}, address), measured(14, 8, {}, "000000", "8")});
+    auto witness = measured(0, 0, {}, "000000", "9");
+    auto rows = snapshots.first()->events;
+    rows.prepend(witness);
+    snapshots = window(rows);
+    const QMap<QString, net::RadarTrack> raw{{"7", track(4)},
+                                             {"9", track(0, "9")}};
+    Fusion fusion;
+    fusion.setMode(ReconstructionMode::Hz2);
+    QTRY_VERIFY((fusion.update(snapshots, raw, base + 12000, 5, false),
+                 fusion.display("9")));
+    QVERIFY(!fusion.display("7"));
+    QVERIFY(!fusion.display("8"));
+  }
+  void archiveRefreshKeepsPositions() {
+    for (auto mode : {ReconstructionMode::Hz1, ReconstructionMode::Hz2}) {
+      auto snapshots = window({measured(0), measured(4), measured(15),
+                               measured(0, 0, {}, "000000", "8"),
+                               measured(15, 8, {}, "000000", "8")});
+      const QMap<QString, net::RadarTrack> raw{{"7", track(4)}, {"8", track(0, "8")}};
+      Fusion fusion;
+      fusion.setMode(mode);
+      const auto tick = [&](int second) {
+        fusion.update(snapshots, raw, base + second * 1000, 2, false);
+      };
+      QTRY_VERIFY((tick(12), fusion.display("7") && fusion.display("8")));
+      snapshots.insert(base / 1000 + net::windowSeconds, nullptr);
+      tick(13);  // The worker cannot publish until the next call.
+      for (const auto& id : raw.keys()) {
+        QVERIFY(fusion.display(id));
+        QVERIFY(QLineF(fusion.display(id)->position, point(13)).length() < 1e-9);
+        QCOMPARE(fusion.display(id)->history.size(), 2);
+      }
+    }
+  }
+  void archiveBoundary() {
+    auto left = window({measured(-10, 1), measured(-6, 1)});
+    auto right = window({measured(2, 4), measured(7, 4)});
+    const auto previous = base / 1000 - net::windowSeconds;
+    auto snapshots = right;
+    snapshots.insert(previous, left.first());
+    auto target = track(-6);
+    target.firstMrtMs = base - 10000;
+    const QMap<QString, net::RadarTrack> raw{{"7", target}};
+    Fusion f;
+    f.setMode(ReconstructionMode::Hz2);
+    const auto update = [&] {
+      return f.update(snapshots, raw, base + 1000, 3, false);
+    };
+    QTRY_VERIFY((update(), f.display("7")));
+    QVERIFY(QLineF(f.display("7")->position, point(1)).length() < 1e-9);
+    QCOMPARE(f.display("7")->history.size(), 2);
+    const auto trail = f.history("7");
+    // The right snapshot is now unavailable. Nothing may bridge the hole.
+    snapshots[base / 1000].reset();
+    update();
+    QVERIFY(!f.display("7"));
+    QCOMPARE(f.history("7"), trail);
+    QTRY_VERIFY((update(), f.display("7") && f.display("7")->position ==
+                                                 *target.report.location));
+    QCOMPARE(f.history("7"), trail);
+    snapshots[base / 1000] = std::make_shared<const net::TaisWindow>();
+    QTRY_VERIFY((update(), f.display("7")));
+    QCOMPARE(f.display("7")->position, *target.report.location);
+  }
+
+  void orderingAndIdentity() {
+    auto snapshots = window({measured(0), measured(4), measured(2, 12),
+                             measured(15), measured(0, 0, {}, "000000", "8"),
+                             measured(15, 8, {}, "000000", "8")});
+    auto second = track(0, "8");
+    const QMap<QString, net::RadarTrack> raw{{"7", track(4)}, {"8", second}};
+    Fusion f;
+    f.setMode(ReconstructionMode::Hz1);
+    const auto update = [&] {
+      return f.update(snapshots, raw, base + 14000, 2, false);
+    };
+    QTRY_VERIFY((update(), f.display("7") && f.display("8")));
+    QVERIFY(QLineF(f.display("7")->position, point(14)).length() < 1e-9);
+    auto repeat = window({measured(0), measured(4), measured(4, 9), measured(15)});
+    QTRY_VERIFY((f.update(repeat, raw, base + 14000, 2, false), !f.display("8")));
+    QVERIFY(f.display("7"));
+    QVERIFY(QLineF(f.display("7")->position, point(14)).length() < 1e-9);
+    // Replace a same-MRT observation. Its ambiguous identity must fail closed.
+    snapshots =
+        window({measured(0), measured(4), measured(4, 9, "<vx>60</vx><vy>0</vy>"), measured(15)});
+    update();
+    QTRY_VERIFY((update(), !f.display("8")));
+    // Include a distinct track as a publication witness.
+    auto d = measured(0, 0, {}, "000000", "8");
+    snapshots =
+        window({d, measured(0), measured(4), measured(4, 9, "<vx>60</vx><vy>0</vy>"), measured(15)});
+    QTRY_VERIFY((update(), f.display("8")));
+    QVERIFY(!f.display("7"));
+    snapshots = window(
+        {d, measured(0), measured(4), measured(5, 31), measured(15, 22)});
+    QTRY_VERIFY((update(), f.display("8")));
+    QVERIFY(!f.display("7"));
+  }
+
+  void localRecording() {
+    const auto directory = qEnvironmentVariable("STARS_FUSION_TEST_DIR");
+    const auto at = QDateTime::fromString(
+        qEnvironmentVariable("STARS_FUSION_TEST_AT"), Qt::ISODate);
+    if (directory.isEmpty() || !at.isValid())
+      QSKIP("Optional local N90 archive");
+    const auto ms = at.toMSecsSinceEpoch();
+    net::TaisCache cache("N90", {directory, {}});
+    cache.prepare(ms / 1000, net::Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY_WITH_TIMEOUT(cache.ready(), 60000);
+    net::Traffic traffic;
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (traffic.advance(cache, ms), traffic.initialized()), 60000);
+    QVERIFY(!traffic.tracks().isEmpty());
+    Fusion fusion;
+    fusion.setMode(ReconstructionMode::Hz2);
+    const auto snapshots = cache.snapshots();
+    auto moved = [&] {
+      int n = 0;
+      for (const auto& target : traffic.tracks()) {
+        const auto* view = fusion.display(target.report.number);
+        if (view && !view->history.isEmpty() &&
+            view->position != *target.report.location)
+          ++n;
+      }
+      return n;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (fusion.update(snapshots, traffic.tracks(), ms, 5, false), moved() > 0),
+        60000);
+    const int reconstructed = moved();
+    QElapsedTimer timer;
+    timer.start();
+    // Exercise the display sampler independently of network and frame output.
+    for (int i = 0; i < 100; ++i)
+      fusion.update(snapshots, traffic.tracks(), ms + (i % 2) * 500, 5, false);
+    qInfo() << "Local N90 active tracks" << traffic.tracks().size()
+            << "reconstructed with history" << reconstructed
+            << "100 cached display epochs (ms)" << timer.elapsed();
+    fusion.reset();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        (fusion.update(snapshots, traffic.tracks(), ms, 5, false),
+         moved() == reconstructed),
+        60000);
+    const int seconds =
+        qEnvironmentVariableIntValue("STARS_FUSION_TEST_SECONDS");
+    if (seconds <= 0) return;
+    int activeEpochs = 0;
+    for (qint64 elapsed = 0; elapsed < qint64(seconds) * 1000; elapsed += 500) {
+      const auto epoch = ms + elapsed;
+      cache.prepare(epoch / 1000, net::Traffic::ownershipLookbehindSeconds);
+      QTRY_VERIFY_WITH_TIMEOUT(cache.ready(), 60000);
+      bool changed = traffic.advance(cache, epoch);
+      QThreadPool::globalInstance()->waitForDone();
+      changed |= traffic.advance(cache, epoch);
+      const auto windows = cache.snapshots();
+      QVERIFY(windows.size() <= 4);
+      fusion.update(windows, traffic.tracks(), epoch, 5, changed);
+      QThreadPool::globalInstance()->waitForDone();
+      fusion.update(windows, traffic.tracks(), epoch, 5, false);
+      if (moved() > 0) ++activeEpochs;
+    }
+    qInfo() << activeEpochs << "epochs with reconstructed traffic out of"
+            << seconds * 2;
+    QVERIFY(activeEpochs > seconds);
+  }
+  void localAssistance() {
+    const auto directory = qEnvironmentVariable("STARS_FUSION_TEST_DIR"),
+               disk = qEnvironmentVariable("STARS_FUSION_ADSB_CACHE");
+    if (directory.isEmpty() || disk.isEmpty())
+      QSKIP("Optional offline N90 recording and matched trace cache");
+    const auto start =
+        QDateTime::fromString(qEnvironmentVariable("STARS_FUSION_TEST_AT"),
+                              Qt::ISODate)
+            .toMSecsSinceEpoch();
+    const auto seconds =
+        qEnvironmentVariableIntValue("STARS_FUSION_TEST_SECONDS");
+    QVERIFY(start > 0 && seconds > 0);
+    net::adsb::Options opts;
+    opts.offline = true;
+    opts.disk.root = disk;
+    net::adsb::Service service(opts);
+    for (auto mode : {ReconstructionMode::Hz1, ReconstructionMode::Hz2}) {
+      net::TaisCache cache("N90", {directory, {}});
+      net::Traffic traffic;
+      Fusion enhanced, baseline;
+      enhanced.setAssistance(true, &service, this);
+      enhanced.setMode(mode);
+      baseline.setMode(mode);
+      qint64 active = 0, eligible = 0, influenced = 0;
+      struct Motion {
+        qint64 generation, epoch;
+        QPointF baseline, enhanced;
+      };
+      QMap<QString, Motion> previous;
+      int sharedHolds = 0, enhancementHolds = 0, rawHolds = 0;
+      std::vector<double> corrections;
+      for (int elapsed = 0; elapsed < seconds * 1000;
+           elapsed += mode == ReconstructionMode::Hz1 ? 1000 : 500) {
+        auto epoch = start + elapsed;
+        cache.prepare(epoch / 1000, net::Traffic::ownershipLookbehindSeconds);
+        QTRY_VERIFY_WITH_TIMEOUT(cache.ready(), 60000);
+        bool changed = traffic.advance(cache, epoch);
+        QThreadPool::globalInstance()->waitForDone();
+        changed |= traffic.advance(cache, epoch);
+        auto windows = cache.snapshots();
+        baseline.update(windows, traffic.tracks(), epoch, 5, changed);
+        enhanced.update(windows, traffic.tracks(), epoch, 5, changed);
+        QThreadPool::globalInstance()->waitForDone();
+        QCoreApplication::processEvents();
+        baseline.update(windows, traffic.tracks(), epoch, 5, false);
+        enhanced.update(windows, traffic.tracks(), epoch, 5, false);
+        active += traffic.tracks().size();
+        eligible += enhanced.counts().current;
+        for (const auto& target : traffic.tracks()) {
+          auto a = baseline.display(target.report.number),
+               b = enhanced.display(target.report.number);
+          const auto& r = target.report;
+          if (r.location && r.speed > 60 && !r.frozen && !r.status.startsWith("coast")) {
+            Motion now{target.firstMrtMs, epoch, a ? a->position : *r.location,
+                       b ? b->position : *r.location};
+            const auto last = previous.constFind(r.number);
+            if (last != previous.cend() && last->generation == now.generation &&
+                epoch - last->epoch == (mode == ReconstructionMode::Hz1 ? 1000 : 500) &&
+                now.enhanced == last->enhanced) {
+              if (now.baseline == last->baseline) {
+                ++sharedHolds;
+                if (now.baseline == *r.location) ++rawHolds;
+              } else {
+                ++enhancementHolds;
+              }
+            }
+            previous.insert(r.number, now);
+          }
+          if (!a || !b) continue;
+          auto d = b->position - a->position;
+          double m = std::hypot(d.x() * std::cos(a->position.y() *
+                                                 std::numbers::pi / 180),
+                                d.y()) *
+                     60 * 1852;
+          if (m > .001) {
+            ++influenced;
+            corrections.push_back(m);
+          }
+        }
+      }
+      qInfo() << "mode/shared stationary steps/at raw report/enhancement-only stationary steps"
+              << int(mode) << sharedHolds << rawHolds << enhancementHolds;
+      QVERIFY(influenced > 0);
+      std::ranges::sort(corrections);
+      qInfo() << "mode/active track epochs/assisted current samples/changed "
+                 "over 1mm/median and p95 correction metres"
+              << int(mode) << active << eligible << influenced
+              << corrections[corrections.size() / 2]
+              << corrections[corrections.size() * 95 / 100];
+      QCOMPARE(service.statistics().requests, 0);
+    }
+  }
+  void snapshotReplacementAndSeek() {
+    auto original = window({measured(0), measured(4), measured(14)});
+    auto revised =
+        window({measured(0), measured(4), measured(14, 8, "<new>true</new>")});
+    const QMap<QString, net::RadarTrack> raw{{"7", track(4)}};
+    Fusion f;
+    f.setMode(ReconstructionMode::Hz2);
+    f.update(original, raw, base + 12000, 3, true);
+    f.reset();
+    QTRY_VERIFY(
+        (f.update(revised, raw, base + 12000, 3, false), f.display("7")));
+    QCOMPARE(f.display("7")->position, *raw["7"].report.location);
+    QTRY_VERIFY(
+        (f.update(original, raw, base + 12000, 3, false),
+         f.display("7") &&
+             QLineF(f.display("7")->position, point(12)).length() < 1e-10));
+    f.update({}, {}, base + 10000000, 3, true);
+    QVERIFY(!f.display("7"));
+    f.reset();
+    QTRY_VERIFY(
+        (f.update(original, raw, base + 12000, 3, false), f.display("7")));
+    QVERIFY(QLineF(f.display("7")->position, point(12)).length() < 1e-10);
+    Fusion other;
+    other.setMode(ReconstructionMode::Hz1);
+    other.update(original, {}, base, 3, true);
+    QVERIFY(!other.display("7"));  // Destruction is safe while indexing.
+  }
+};
+QTEST_GUILESS_MAIN(FusionTest)
+#include "fusion.moc"

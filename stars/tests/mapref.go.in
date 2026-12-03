@@ -1,0 +1,63 @@
+package stars
+import (
+ "testing"
+ "os"
+ "encoding/json"
+ "encoding/binary"
+ "crypto/sha256"
+ "fmt"
+ "math"
+ "reflect"
+ "github.com/klauspost/compress/zstd"
+ "github.com/juliusplatzer/reds/radar"
+ m "github.com/juliusplatzer/reds/math"
+ "github.com/juliusplatzer/reds/renderer"
+)
+func TestMapReference(t *testing.T) {
+ dec,_:=zstd.NewReader(nil);defer dec.Close()
+ result:=map[string]any{}
+ sources:=map[string]string{}
+ for _,path:=range []string{"stars/videomap.go","radar/latlon.go","radar/tiles.go"} {
+  b,err:=os.ReadFile("../"+path);if err!=nil{t.Fatal(err)};sources[path]=fmt.Sprintf("%x",sha256.Sum256(b))
+ }
+ result["sources"]=sources
+ maps:=map[string]any{}
+ for _,facility:=range []string{"N90","SCT","A11"} {
+  compressed,err:=os.ReadFile("@ROOT@/resources/videomaps/"+facility+".json.zst");if err!=nil{t.Fatal(err)}
+  raw,err:=dec.DecodeAll(compressed,nil);if err!=nil{t.Fatal(err)}
+  var bundle struct{VideoMaps []struct{ID string `json:"id"`; GeoJSON json.RawMessage `json:"geojson"`} `json:"videoMaps"`}
+  if err:=json.Unmarshal(raw,&bundle);err!=nil{t.Fatal(err)}
+  var entries []map[string]any
+  for _,entry:=range bundle.VideoMaps {
+   cb,err:=buildSTARSVideoMapCommands(entry.GeoJSON);if err!=nil{t.Fatal(err)}
+   hash:=sha256.New();npoints,nindices:=0,0
+   if cb!=nil {
+    value:=reflect.ValueOf(cb).Elem();points:=value.FieldByName("points");indices:=value.FieldByName("indices")
+    npoints,nindices=points.Len(),indices.Len()
+    // JSON parsers differ on preserving -0. Canonicalize signed zero; it
+    // denotes the same geographic coordinate and produces the same lines.
+    for i:=0;i<npoints;i++ {p:=points.Index(i);for _,axis:=range []string{"X","Y"} {v:=float32(p.FieldByName(axis).Float());if v==0 {v=0};binary.Write(hash,binary.LittleEndian,v)}}
+    for i:=0;i<nindices;i++ {binary.Write(hash,binary.LittleEndian,uint32(indices.Index(i).Uint()))}
+    renderer.ReturnCmdBuffer(cb)
+   }
+   entries=append(entries,map[string]any{"id":entry.ID,"points":npoints,"indices":nindices,"sha256":fmt.Sprintf("%x",hash.Sum(nil))})
+  }
+  maps[facility]=entries
+ }
+ result["maps"]=maps
+ var transforms []map[string]any
+ for _,center:=range [][2]float64{{40,-74},{61.2,-149.9},{34,-118},{17.5,-66}} {
+  rotation,err:=radar.MagneticVariationAt(center[0],center[1]);if err!=nil{t.Fatal(err)}
+  scale:=radar.LongitudeScaleFactorForLat(center[0])
+  for _,size:=range [][2]float32{{1280,776},{700,1100}} {
+   tr:=radar.GetLatLonTransformations(m.RectFromSize(size[0],size[1]),center[0],center[1],scale,50,rotation)
+   llLat,llLon:=tr.LatLonFromWindow(m.Vec2{X:300,Y:200})
+   pixel:=tr.WindowFromLatLon(center[0]+.1,center[1]+.1)
+   if math.IsNaN(llLat){t.Fatal("invalid reference")}
+   transforms=append(transforms,map[string]any{"center":[]float64{center[1],center[0]},"size":size,"geographic":[]float64{llLon,llLat},"pixel":[]float32{pixel.X,pixel.Y}})
+  }
+ }
+ result["transforms"]=transforms
+ out,err:=json.MarshalIndent(result,"","  ");if err!=nil{t.Fatal(err)}
+ if err:=os.WriteFile("@OUTPUT@",out,0644);err!=nil{t.Fatal(err)}
+}

@@ -1,0 +1,43 @@
+{
+  "source": "../reds",
+  "description": "REDS drawDCB rendered through its native macOS OpenGL backend. N90 TCP 2A maps, default preferences, no selected area (range 50). Additional hover, pressed, selected-button and horizontally scrolled narrow-window cases.",
+  "logical_size": [
+    1600,
+    100
+  ],
+  "crop_height": 72,
+  "scales": [
+    1,
+    2
+  ],
+  "line_width_range": [
+    1,
+    1
+  ],
+  "sha256": {
+    "stars/dcb.go": "b28aefb99288ca612f916037e34a75d54eac89544c7a999e800fc08906d5608e",
+    "stars/font.go": "12dde24b266f86d545632c26b3854727094bfe127c42eaf9a596bc8f65f8daa3",
+    "stars/assets/font.go": "d284b317973fd1b1420584f747a7ed423e1e4dc8c11d152a962a6511a236271d",
+    "stars/prefs.go": "0df5cd344e4c10711c8dd42632bf65a8ab4041c2aad9b2cfbc8c39b62e3802ae",
+    "stars/stars.go": "09dc5a7431a309abc14499a82fb14ccb7dc720ffe40368ad2ef4f4e099d2c2f7",
+    "renderer/builders.go": "89a3b296f5e50365ba1047ec1b083c6add8c9b11da2c57fe70e15e79c87d4366",
+    "renderer/font.go": "5c853dca76e7c09a759ba5ada6b8e2e48d84bbe893d8934040c6c18542a661f7"
+  },
+  "configuration_sha256": "44c5be25d99846a1552f47dbc5c075ead72dbd2fa5248797919df17fab310ee6",
+  "scenarios": [
+    "main",
+    "aux",
+    "maps",
+    "brite",
+    "char",
+    "pref",
+    "ssa",
+    "gi",
+    "tpa",
+    "hover",
+    "pressed",
+    "selected",
+    "narrow"
+  ],
+  "narrow_width": 700
+}
