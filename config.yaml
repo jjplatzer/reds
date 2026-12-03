@@ -1,0 +1,68 @@
+retention_days: 7
+buffer_minutes: 10
+swim:
+  tais:
+    facilities:
+      - A11
+      - A80
+      - A90
+      - C90
+      - D01
+      - D10
+      - D21
+      - F11
+      - I90
+      - L30
+      - M03
+      - M98
+      - MIA
+      - N90
+      - NCT
+      - P31
+      - P50
+      - P80
+      - PBI
+      - PCT
+      - R90
+      - S46
+      - S56
+      - SCT
+      - T75
+      - U90
+      - Y90
+  itws:
+    facilities:
+      - ATL
+      - F90
+      - BNA
+      - C90
+      - CLE
+      - CLT
+      - CMH
+      - CVG
+      - D01
+      - D10
+      - DTW
+      - I90
+      - ICT
+      - IND
+      - LAS
+      - M98
+      - MCI
+      - MCO
+      - MEM
+      - MIA
+      - MSY
+      - N90
+      - NCT
+      - OKC
+      - PCT
+      - PHL
+      - PHX 
+      - PIT
+      - RDU
+      - SDF
+      - SJU
+      - SLC
+      - T75
+      - TUL

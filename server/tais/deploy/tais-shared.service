@@ -1,0 +1,17 @@
+[Unit]
+Description=STARS shared TAIS recorder
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=stars-tais
+EnvironmentFile=/etc/stars/tais-shared.env
+Environment=AWS_PAGER=
+ExecStart=/usr/bin/java -Xms64m -Xmx512m -XX:+ExitOnOutOfMemoryError -jar /opt/stars/tais-shared.jar --queues /etc/stars/tais-queues.json
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
