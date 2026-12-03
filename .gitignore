@@ -4,7 +4,7 @@
 
 # Local editor state and temporary files
 /.agents/
-/AGENTS.md
+*.[mM][dD]
 .idea/
 *.swp
 *.swo
