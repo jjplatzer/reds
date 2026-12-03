@@ -365,7 +365,7 @@ void Adaptation::open() {
   choice("order", "List Order", {"Top-Down", "Bottom-Up"});
   choice("include", "Include Flights",
          {"All VFR", "Arrivals", "Departures", "Pending", "Tracked"});
-  for (const QString key : {QStringLiteral("x"), QStringLiteral("y")}) {
+  for (const QString& key : {QStringLiteral("x"), QStringLiteral("y")}) {
     auto* coordinate = new QSpinBox;
     coordinate->setRange(0, 100);
     coordinate->setSuffix("%");
