@@ -1,0 +1,78 @@
+name: Update CIFP resources
+
+on:
+  schedule:
+    # Weekly, late on Thursday; CIFP effective cycles are 28 days apart.
+    - cron: '17 21 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cifp-resources
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update CIFP data
+    # Manual runs must also use the default branch's converter and resources.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Test CIFP converters
+        run: go test ./cmd/cifp2stars
+
+      - name: Update CIFP
+        id: cifp
+        run: go run ./cmd/cifp2stars
+
+      - name: Summarize CIFP data
+        env:
+          EFFECTIVE_DATE: ${{ steps.cifp.outputs.effective_date }}
+          CHANGED: ${{ steps.cifp.outputs.changed }}
+          RECORD_COUNT: ${{ steps.cifp.outputs.record_count }}
+        run: |
+          printf '### CIFP\n\nEffective date: %s\n\nChanged: %s\n\nRecords: %s\n' \
+            "$EFFECTIVE_DATE" "$CHANGED" "$RECORD_COUNT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit changed CIFP resources
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          # Extend this list alongside each new product's conversion step.
+          resources=(
+            resources/cfp/cifp.zst
+          )
+
+          git add -- "${resources[@]}"
+          if git diff --cached --quiet; then
+            echo 'CIFP resources are unchanged; no commit needed.'
+            exit 0
+          fi
+
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m 'Update CIFP resources'
+
+          # A normal push refuses to overwrite concurrent default-branch work.
+          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
