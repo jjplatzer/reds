@@ -1,0 +1,12 @@
+DCB pointer data in dcb.bin.zst is converted from the supplied default_arrow.cur.
+
+STARS cursor data in keyboard.bin.zst is converted from
+REDS stars/assets/cursors.go.
+
+That source identifies VICE stars/cursor-bitmaps.go (STARS PCF-derived
+cursor glyphs) and VICE's foreground/mask compositing logic. The former REDS DCB
+pointer was generated from the basic and basic_m glyphs in olcursor.bdf
+(Sun OPEN LOOK), as documented in the REDS source.
+
+Original source notices and licenses continue to apply to the asset data.
+Converter and binary layout implementation: cmd/reds2stars/bitmap.go.
