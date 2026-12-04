@@ -53,11 +53,11 @@ std::optional<QString> normalizeIcao(QStringView input) {
   if (!hex(s) || s == "000000" || s == "ffffff") return {};
   return s;
 }
-QUrl indexUrl(QDate date, bool legacy) {
+QUrl indexUrl(QDate date) {
   if (!date.isValid()) return {};
-  return QUrl(QString("https://github.com/jjplatzer/%1/releases/download/"
-                      "adsb-index-%2/index.json.zst")
-                  .arg(legacy ? "stars" : "reds", date.toString(Qt::ISODate)));
+  return QUrl(QString("https://github.com/jjplatzer/reds/releases/download/"
+                      "adsb-index-%1/index.json.zst")
+                  .arg(date.toString(Qt::ISODate)));
 }
 Index decodeIndex(const QByteArray& data, QDate date) {
   const auto doc = QJsonDocument::fromJson(unpack(data));

@@ -699,23 +699,6 @@ class AdsbTest : public QObject {
     }
     QCOMPARE(t.aborted, 2);
   }
-  void legacyIndexFallback() {
-    Archive archive;
-    QTemporaryDir dir;
-    Options opts;
-    opts.disk.root = dir.path();
-    Transport transport;
-    transport.serve = [&](const QNetworkRequest& req) {
-      return req.url() == indexUrl(today(), true)
-                 ? Answer{200, archive.compressed}
-                 : Answer{404};
-    };
-    Service service(opts, &transport);
-    auto consumer = service.subscribe();
-    QVERIFY(service.requestIndex(consumer, today()));
-    QTRY_VERIFY(service.index(today()));
-    QCOMPARE(transport.calls.size(), 2);
-  }
   void midnightAndFailures() {
     QTemporaryDir dir;
     Transport t;
@@ -729,7 +712,10 @@ class AdsbTest : public QObject {
     QCOMPARE(s.status(c, today().addDays(-1)), Availability::IndexUnavailable);
     for (int i = 0; i < 10; ++i)
       s.request(c, u"abc001", midnight() - 500, midnight() + 500);
-    QCOMPARE(t.calls.size(), 4);
+    QCOMPARE(t.calls.size(), 2);
+    for (const auto& request : t.calls)
+      QVERIFY(request.url().path().startsWith(
+          "/jjplatzer/reds/releases/download/"));
   }
 };
 QTEST_GUILESS_MAIN(AdsbTest)
