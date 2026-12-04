@@ -4,6 +4,7 @@
 
 #include <memory>
 
+#include "colorlut.h"
 #include "frame.h"
 
 namespace stars::renderer {
@@ -41,6 +42,14 @@ class Gpu {
   void encode(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
               SDL_GPUTextureFormat format, int width, int height,
               const Frame& frame);
+
+  // Prepare all format-specific resources before enabling the presentation
+  // path.
+  void setColorLut(const ColorLut& lut, SDL_GPUTextureFormat presentation);
+  void clearColorLut();
+  bool colorManaged() const;
+  void encodeColor(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
+                   int width, int height, const Frame& radar);
 
  private:
   ThinLines thinLines_ = ThinLines::Expand;

@@ -1,6 +1,7 @@
 find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Svg Network Concurrent)
 
 add_library(stars_ui OBJECT
+    displaysettings.cpp displaysettings.h
     adaptation.cpp adaptation.h
     palette.cpp palette.h
     playback.cpp playback.h
@@ -103,7 +104,7 @@ if(BUILD_TESTING)
     add_test(NAME stars_ui COMMAND ${CMAKE_COMMAND} -E env
         --unset=STARS_TEST_PANE --unset=STARS_TEST_N90_TARGETS --unset=STARS_TEST_NCT_WEATHER
         $<TARGET_FILE:stars_ui_tests> -platform offscreen)
-    add_test(NAME stars_ui_native COMMAND stars_ui_tests cursorTransitions itwsMenu displayControls
+    add_test(NAME stars_ui_native COMMAND stars_ui_tests referenceDisplay cursorTransitions itwsMenu displayControls
         targetRecording weatherRecording openRadarPane)
     set_tests_properties(stars_ui stars_ui_native PROPERTIES ENVIRONMENT "STARS_RESOURCES=${PROJECT_SOURCE_DIR}/resources")
 endif()

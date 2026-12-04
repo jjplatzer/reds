@@ -35,7 +35,7 @@ PointVertex Window::pixels() const {
   return {float(w), float(h)};
 }
 template <class Buffer>
-bool Window::present(const Buffer& buffer, bool wait) {
+bool Window::present(const Buffer& buffer, bool wait, const CmdBuffer* chrome) {
   stats_ = {};
   auto* commands = SDL_AcquireGPUCommandBuffer(device_);
   check(commands, "acquire presentation commands");
@@ -58,10 +58,18 @@ bool Window::present(const Buffer& buffer, bool wait) {
   // image. Submit on error as well so that image is released for presentation.
   try {
     auto frame = gpu_.prepare(buffer, int(width), int(height));
-    gpu_.encode(commands, swapchain,
-                SDL_GetGPUSwapchainTextureFormat(device_, window_), int(width),
-                int(height), frame);
+    auto format = SDL_GetGPUSwapchainTextureFormat(device_, window_);
+    if (chrome && gpu_.colorManaged())
+      gpu_.encodeColor(commands, swapchain, width, height, frame);
+    else
+      gpu_.encode(commands, swapchain, format, width, height, frame);
     stats_ = frame.stats;
+    if (chrome) {
+      auto overlay = gpu_.prepare(*chrome, width, height);
+      gpu_.encode(commands, swapchain, format, width, height, overlay);
+      stats_ += overlay.stats;
+      if (gpu_.colorManaged()) ++stats_.gpuDrawCalls;
+    }
   } catch (...) {
     SDL_SubmitGPUCommandBuffer(commands);
     throw;
@@ -72,4 +80,7 @@ bool Window::present(const Buffer& buffer, bool wait) {
 bool Window::draw(const CmdBuffer& buffer) { return present(buffer, true); }
 bool Window::draw(const ZCmdBuffer& buffer) { return present(buffer, true); }
 bool Window::tryDraw(const CmdBuffer& buffer) { return present(buffer, false); }
+bool Window::tryDraw(const CmdBuffer& radar, const CmdBuffer& chrome) {
+  return present(radar, false, &chrome);
+}
 }  // namespace stars::renderer

@@ -1,0 +1,111 @@
+Reference display emulation
+
+Open Display Settings… in the radar window's burger menu. Enable reference
+display emulation and choose Apply. Older profiles and Restore Defaults start
+with emulation off. Cancel discards dialog edits. Preferences are saved in
+the REDS profile's menu_settings.display object and apply across PREF sets.
+Local custom reference and monitor file paths can be saved with the profile.
+Moving a profile to another computer can require selecting those files again.
+REDS processes ICC data locally. It never installs profiles, uploads monitor
+data, changes the backlight, or alters system calibration.
+
+Reference signal and characterization
+
+The raw RGB inputs come from stars/colors.h and the active adaptation and
+brightness settings. TI 6191.409 Rev. 30, Appendix B, Table B-1 describes the
+workstation palette. The correction consumes the completed composite, including
+the DCB, text, stippling, and weather. Qt chrome, playback controls, the recorder
+banner and native SDL/OS cursors retain their own colors.
+
+Barco lists 7500 K typical and 150 cd/m² calibrated in the MDP-471/CH brochure:
+https://www.manualslib.com/manual/213790/Barco-Mdp-471-Ch.html?page=8
+
+The experimental profile approximates that white with D75 (0.29902, 0.31485).
+Rec.709 RGB primaries, a pure 2.2 power law, and ideal black are modeling
+assumptions. The luminance tag records the nominal specification. Actual
+brightness depends on the physical monitor and its calibration. This synthetic
+profile has no FAA or Barco certification.
+
+DOT/FAA/TC-08/15 measured MDP-471 display colors at two software brightness
+settings. Its recommended terminal colors draw on several different monitors;
+for example, the recommended weather coordinates use TDW and Flexscan results.
+Those recommendations and contrast comparisons do not supply a complete set
+of drive ramps for independently characterizing the Barco primaries and TRCs.
+https://rosap.ntl.bts.gov/view/dot/71713/dot_71713_DS1.pdf
+
+resources/profiles/barco471.icc is embedded in the application resources.
+To regenerate with the same LittleCMS version (2.20 for the committed file):
+  c++ -std=c++20 cmd/barco/main.cpp $(pkg-config --cflags --libs lcms2) -o /tmp/barco
+  /tmp/barco resources/profiles/barco471.icc
+The generator fixes the ICC creation timestamp. Replace this characterization
+with measured RGB display data, or select a custom reference in the dialog.
+Standard sRGB uses its native piecewise TRC. LittleCMS is MIT-licensed;
+resources/profiles/LCMS-LICENSE.txt carries the notice. CMake prefers an
+installed library, with a SHA-256-pinned 2.17 source fallback. Select the
+fallback explicitly with -DSTARS_BUNDLED_LCMS=ON.
+
+Presentation and color math
+
+SDL identifies the display associated with each radar window. SDL's Cocoa
+backend queries that NSWindow's NSScreen color space and copies its ICC bytes.
+Refresh Display Profile, monitor changes, reconnection, and ICC change events
+repeat detection. The dialog reports the local profile description and any
+sRGB fallback. Manual .icc and .icm files are limited to 16 MiB. Display names
+and detected ICC bytes are never stored in the profile.
+
+The SDL SDR swapchain accepts encoded sRGB. In the pinned SDL 3.2.20 Metal
+backend the CAMetalLayer is explicitly tagged kCGColorSpaceSRGB. ColorSync
+owns the final display conversion. The output LUT therefore targets sRGB even
+when a physical display or custom monitor ICC is selected for reporting.
+SPIR-V backends also receive the declared SDR sRGB signal. Physical monitor
+conversion there depends on compositor configuration; REDS does not have a
+verified direct-device output mode. No renderer path writes arbitrary device
+RGB to the sRGB swapchain. See:
+https://wiki.libsdl.org/SDL3/SDL_GPUSwapchainComposition
+https://wiki.libsdl.org/SDL3/SDL_GetWindowICCProfile
+
+LittleCMS processes ICC v2/v4 profiles via XYZ and the ICC D50 PCS. Preserve
+Reference Display White Point uses absolute colorimetric intent and adaptation
+state zero on a private context. Adapted white uses relative colorimetric intent
+with full adaptation. Black-point compensation is off. A uniform XYZ luminance
+factor, at most one, fits the absolute source white in the presentation gamut.
+A 24-step search evaluates the destination TRC when fitting is necessary.
+Individual color excursions are clipped in encoded RGB. This model preserves
+ideal black and never tries to set the user's photometric luminance.
+
+On the test sRGB destination, recovered xy was (0.299047, 0.314876) for
+preserved white and (0.312727, 0.329021) for adapted white. Tests exercise
+these numerically, the gamma ramp, sRGB identity and profile validation.
+
+Performance and verification
+
+An enabled window owns one framebuffer-sized RGBA8 intermediate and one
+33-cubed RGBA16F LUT (287,496 bytes). At 2048 square the intermediate takes
+16 MiB. Only a resize replaces the intermediate. LUT vertices use 561.5 KiB
+of CPU RGBA floats during generation, plus 421.2 KiB for the RGB working array
+and a temporary GPU upload buffer. Disabling releases the additional GPU
+resources. Frames sample the cached LUT with trilinear filtering and normalized
+texel-center coordinates. Alpha passes through. No readback occurs during
+presentation. Pane::snapshot() continues to return the raw STARS composite
+with application chrome. Pane::snapshot(true) uses the active reference transform for the radar and
+tags the returned image as sRGB. Chrome retains its original colors in both.
+
+renderer_gpu compared Metal RGBA8 readback to direct LittleCMS floating-point
+results over a 16-cubed grid and TCW, TDW, and DoD palette entries at 0, 5, 20,
+50 and 100 percent brightness. For 5,626 samples, channel error in 8-bit levels
+was 0.238 mean and 1.041 maximum. Inputs with every channel at most 64 yielded
+0.193 mean and 1.041 maximum. Peak CIEDE2000 was 0.642. Regression limits of
+2 channel levels and 1.5 CIEDE2000 allow small backend quantization variation
+while detecting incorrect transfer curves and LUT sampling. These figures
+characterize the bundled Barco-to-sRGB transform. A highly nonlinear custom
+profile may have greater interpolation error.
+
+On the development Mac with Metal validation enabled, median elapsed time per
+2048-square offscreen frame was 0.245 ms raw and 0.425 ms managed (five batches
+of 25 frames, GPU idle at batch end). The test scene is a clear and a quad.
+These measurements include submission and exclude display pacing. They do
+not predict the FPS of a complete busy radar scene.
+
+Run ./build.sh --build-only for the application. renderer_color runs without
+Qt or a GPU. Enable STARS_GPU_TESTS for pixel comparisons and presentation
+checks. STARS_TEST_PANE=1 enables native Qt/SDL profile dialog tests.

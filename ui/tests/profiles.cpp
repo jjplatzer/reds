@@ -3,6 +3,7 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QColorSpace>
 #include <QComboBox>
 #include <QDateTimeEdit>
 #include <QDialogButtonBox>
@@ -193,6 +194,93 @@ class ProfileUiTest : public QObject {
       QCOMPARE(SDL_GetCursor(), crosshair);
     }
 #endif
+  }
+  void referenceDisplay() {
+    if (!qEnvironmentVariableIsSet("STARS_TEST_PANE"))
+      QSKIP("Requires native SDL GPU access");
+    Pane pane("Reference Display");
+    QJsonObject saved;
+    pane.configureMenu({}, [&](const QString& key, const QJsonValue& value) {
+      saved.insert(key, value);
+    });
+    int count{};
+    auto** windows = SDL_GetWindows(&count);
+    QCOMPARE(count, 1);
+    auto id = SDL_GetWindowID(windows[0]);
+    SDL_free(windows);
+    auto click = [&](float x, float y) {
+      SDL_Event event{};
+      event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+      event.button.windowID = id;
+      event.button.button = SDL_BUTTON_LEFT;
+      event.button.x = x;
+      event.button.y = y;
+      SDL_PushEvent(&event);
+      event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+      SDL_PushEvent(&event);
+      QTest::qWait(70);
+    };
+    auto open = [&] {
+      click(14, 12);
+      click(80, 381);
+      for (auto* w : QApplication::topLevelWidgets())
+        if (w->windowTitle() == "Display Settings" && w->isVisible())
+          return qobject_cast<QDialog*>(w);
+      return static_cast<QDialog*>(nullptr);
+    };
+    auto* dialog = open();
+    QVERIFY(dialog);
+    auto* enabled = dialog->findChild<QCheckBox*>();
+    auto* buttons = dialog->findChild<QDialogButtonBox*>();
+    QVERIFY(enabled && buttons);
+    QVERIFY(!enabled->isChecked());
+    enabled->setChecked(true);
+    buttons->button(QDialogButtonBox::Cancel)->click();
+    QVERIFY(saved.isEmpty());
+    QCOMPARE(open(), dialog);
+    QVERIFY(!enabled->isChecked());
+    enabled->setChecked(true);
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QVERIFY(saved["display"].toObject()["enabled"].toBool());
+    QVERIFY(saved["display"].toObject()["preserveWhitePoint"].toBool());
+    auto raw = pane.snapshot(), simulated = pane.snapshot(true);
+    QCOMPARE(simulated.colorSpace(), QColorSpace(QColorSpace::SRgb));
+    QCOMPARE(raw.size(), simulated.size());
+    size_t radarDifferences = 0;
+    for (int y = 0; y < raw.height(); ++y)
+      for (int x = 0; x < raw.width(); ++x) {
+        if (y < 24)
+          QCOMPARE(simulated.pixel(x, y), raw.pixel(x, y));
+        else if (simulated.pixel(x, y) != raw.pixel(x, y))
+          ++radarDifferences;
+      }
+    QVERIFY(radarDifferences > 0);
+    {
+      Pane other("Independent display settings");
+      auto baseline = other.snapshot(), untouched = other.snapshot(true);
+      QVERIFY(baseline.sizeInBytes() == untouched.sizeInBytes());
+      QVERIFY(std::equal(baseline.constBits(),
+                         baseline.constBits() + baseline.sizeInBytes(),
+                         untouched.constBits()));
+      SDL_Event change{};
+      change.type = SDL_EVENT_WINDOW_ICCPROF_CHANGED;
+      change.window.windowID = id;
+      QVERIFY(SDL_PushEvent(&change));
+      QTest::qWait(70);
+      QCOMPARE(pane.snapshot(true).pixelColor(0, 0),
+               simulated.pixelColor(0, 0));
+    }
+    QCOMPARE(open(), dialog);
+    auto* reference = dialog->findChildren<QComboBox*>().first();
+    reference->setCurrentIndex(reference->findData("custom"));
+    dialog->findChildren<QLineEdit*>().first()->setText(
+        "/missing/reds-display-test.icc");
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QVERIFY(dialog->isVisible());
+    QCOMPARE(saved["display"].toObject()["reference"].toString(), "barco471");
+    buttons->button(QDialogButtonBox::RestoreDefaults)->click();
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QVERIFY(!saved["display"].toObject()["enabled"].toBool());
   }
   void itwsMenu() {
     if (!qEnvironmentVariableIsSet("STARS_TEST_PANE"))
@@ -1770,6 +1858,14 @@ class ProfileUiTest : public QObject {
     store.setMenuSetting("legacy", "positionHz", 2);
     QCOMPARE(ProfileStore(path).load().first().menuSettings,
              (QJsonObject{{"adsb", true}, {"positionHz", 2}}));
+    const QJsonObject display{{"enabled", true},
+                              {"reference", "barco471"},
+                              {"preserveWhitePoint", false}};
+    store.setMenuSetting("legacy", "display", display);
+    QCOMPARE(
+        ProfileStore(path).load().first().menuSettings["display"].toObject(),
+        display);
+    QCOMPARE(ProfileStore(path).load().first().prefSets, sets);
     QVERIFY(store.load().last().menuSettings.isEmpty());
     store.setAtpaDirections("legacy", {{"AAA36", "N,NE,E"}});
     QCOMPARE(store.load().first().atpaDirections.value("AAA36").toString(),

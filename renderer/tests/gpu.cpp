@@ -2,14 +2,18 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
+#include <lcms2.h>
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 
+#include "../../stars/colors.h"
 #include "builders.h"
 #include "cursor.h"
 #include "font.h"
@@ -52,11 +56,16 @@ struct Target {
     SDL_ReleaseGPUTransferBuffer(device, transfer);
     SDL_ReleaseGPUTexture(device, texture);
   }
-  std::array<std::uint8_t, 64 * 64 * 4> draw(Gpu& gpu, const auto& cb) {
+  std::array<std::uint8_t, 64 * 64 * 4> draw(Gpu& gpu, const auto& cb,
+                                             bool managed = false) {
     auto* command = SDL_AcquireGPUCommandBuffer(device);
     require(command, "acquire commands");
     try {
-      gpu.encode(command, texture, format, 64, 64, gpu.prepare(cb, 64, 64));
+      auto frame = gpu.prepare(cb, 64, 64);
+      if (managed)
+        gpu.encodeColor(command, texture, 64, 64, frame);
+      else
+        gpu.encode(command, texture, format, 64, 64, frame);
     } catch (...) {
       SDL_CancelGPUCommandBuffer(command);
       throw;
@@ -104,9 +113,139 @@ void quad(CmdBuffer& cb, float x0, float y0, float x1, float y1,
   b.addQuad({x0, y0}, {x1, y0}, {x1, y1}, {x0, y1});
   b.generateCommands(cb, mode);
 }
+void colorAccuracy(Gpu& gpu, Target& target) {
+  constexpr int count = 64 * 64;
+  std::vector<RGB> samples;
+  for (const auto& palette :
+       {stars::colors::tcw, stars::colors::tdw, stars::colors::dod}) {
+    // All members, including nested array elements, are RGB triples.
+    auto entries =
+        std::bit_cast<std::array<RGB, sizeof(palette) / sizeof(RGB)>>(palette);
+    for (auto color : entries)
+      for (int brightness : {0, 5, 20, 50, 100})
+        samples.push_back(stars::colors::brightness(color, brightness));
+  }
+  for (int b = 0; b < 16; ++b)
+    for (int g = 0; g < 16; ++g)
+      for (int r = 0; r < 16; ++r)
+        samples.push_back(rgb8(r * 17, g * 17, b * 17));
+  std::ifstream in(
+      std::filesystem::path(STARS_RESOURCES) / "profiles/barco471.icc",
+      std::ios::binary);
+  std::vector<uint8_t> profile{std::istreambuf_iterator<char>(in), {}};
+  require(!profile.empty(), "load reference");
+  gpu.setColorLut(makeColorLut(profile, {}, true), target.format);
+  double sum = 0, worst = 0, darkSum = 0, darkWorst = 0, maxDelta = 0;
+  size_t darkCount = 0;
+  auto srgb = cmsCreate_sRGBProfile();
+  auto lab = cmsCreateLab4Profile(nullptr);
+  auto toLab = cmsCreateTransform(srgb, TYPE_RGB_FLT, lab, TYPE_Lab_DBL,
+                                  INTENT_RELATIVE_COLORIMETRIC, 0);
+  require(toLab, "create Lab reference");
+  for (size_t offset = 0; offset < samples.size(); offset += count) {
+    std::vector<uint8_t> raw(count * 4, 255);
+    auto n = std::min<size_t>(count, samples.size() - offset);
+    std::vector<RGB> direct(n);
+    for (size_t i = 0; i < n; ++i) {
+      auto c = samples[i + offset];
+      int k = 0;
+      for (float v : {c.r, c.g, c.b}) raw[4 * i + k++] = std::lround(255 * v);
+      direct[i] = rgb8(raw[4 * i], raw[4 * i + 1], raw[4 * i + 2]);
+    }
+    transformColors(profile, {}, true, direct);
+    auto texture = gpu.texture(64, 64, target.format, raw);
+    CmdBuffer cb;
+    cb.clearRGB({});
+    cb.loadProjectionMatrix(screenOrtho(64, 64));
+    cb.setRGB({1, 1, 1});
+    TexturedTrianglesBuilder quad;
+    quad.addQuad({0, 0}, {0, 0}, {64, 0}, {1, 0}, {64, 64}, {1, 1}, {0, 64},
+                 {0, 1});
+    quad.generateCommands(cb, texture);
+    auto actual = target.draw(gpu, cb, true);
+    gpu.remove(texture);
+    for (size_t i = 0; i < n; ++i) {
+      auto expected = direct[i];
+      auto measured = rgb8(actual[i * 4], actual[i * 4 + 1], actual[i * 4 + 2]);
+      cmsCIELab a{}, b{};
+      cmsDoTransform(toLab, &expected, &a, 1);
+      cmsDoTransform(toLab, &measured, &b, 1);
+      maxDelta = std::max(maxDelta, cmsCIE2000DeltaE(&a, &b, 1, 1, 1));
+      bool dark = std::max({raw[4 * i], raw[4 * i + 1], raw[4 * i + 2]}) <= 64;
+      for (auto err : {expected.r - measured.r, expected.g - measured.g,
+                       expected.b - measured.b}) {
+        double e = 255. * std::abs(err);
+        sum += e;
+        worst = std::max(worst, e);
+        if (dark) {
+          ++darkCount;
+          darkSum += e;
+          darkWorst = std::max(darkWorst, e);
+        }
+      }
+    }
+  }
+  cmsDeleteTransform(toLab);
+  cmsCloseProfile(srgb);
+  cmsCloseProfile(lab);
+  std::cout << "Color samples " << samples.size() << ", 8-bit channel mean/max "
+            << sum / (3 * samples.size()) << "/" << worst << ", dark mean/max "
+            << darkSum / darkCount << "/" << darkWorst << ", peak CIEDE2000 "
+            << maxDelta << "\n";
+  require(worst <= 2 && maxDelta <= 1.5, "Barco LUT accuracy");
+  gpu.clearColorLut();
+}
+void colorCost(SDL_GPUDevice* device, Gpu& gpu) {
+  constexpr int size = 2048;
+  SDL_GPUTextureCreateInfo desc{};
+  desc.type = SDL_GPU_TEXTURETYPE_2D;
+  desc.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+  desc.width = desc.height = size;
+  desc.layer_count_or_depth = desc.num_levels = 1;
+  desc.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+  auto* dst = SDL_CreateGPUTexture(device, &desc);
+  require(dst, "benchmark target");
+  CmdBuffer cb;
+  cb.clearRGB({0, .15f, .25f});
+  cb.loadProjectionMatrix(screenOrtho(size, size));
+  cb.setRGB({1, 1, 1});
+  quad(cb, 100, 100, 800, 400);
+  auto frame = gpu.prepare(cb, size, size);
+  auto batch = [&](bool enabled, int frames) {
+    auto start = SDL_GetTicksNS();
+    for (int i = 0; i < frames; ++i) {
+      auto* cmds = SDL_AcquireGPUCommandBuffer(device);
+      require(cmds, "benchmark commands");
+      if (enabled)
+        gpu.encodeColor(cmds, dst, size, size, frame);
+      else
+        gpu.encode(cmds, dst, desc.format, size, size, frame);
+      require(SDL_SubmitGPUCommandBuffer(cmds), "benchmark submit");
+    }
+    require(SDL_WaitForGPUIdle(device), "benchmark wait");
+    return double(SDL_GetTicksNS() - start) / 1e6 / frames;
+  };
+  auto lut = makeColorLut({}, {}, true);
+  gpu.setColorLut(lut, desc.format);
+  batch(false, 5);
+  batch(true, 5);
+  std::array<double, 5> raw{}, managed{};
+  for (int i = 0; i < 5; ++i) {
+    raw[i] = batch(false, 25);
+    managed[i] = batch(true, 25);
+  }
+  std::ranges::sort(raw);
+  std::ranges::sort(managed);
+  std::cout << "2048-square offscreen ms/frame, median of 5 batches: raw "
+            << raw[2] << ", managed " << managed[2] << "\n";
+  gpu.clearColorLut();
+  SDL_ReleaseGPUTexture(device, dst);
+}
 void test(SDL_GPUDevice* device) {
   Gpu gpu(device);
   Target target(device);
+  colorAccuracy(gpu, target);
+  colorCost(device, gpu);
   CmdBuffer cb;
   cb.clear({1, 0, 0, 1});
   cb.loadProjectionMatrix(screenOrtho(64, 64));
@@ -127,6 +266,20 @@ void test(SDL_GPUDevice* device) {
       if (x >= 8 && x < 16 && y >= 48 && y < 56) expected = {0, 0, 255, 255};
       pixel(image, x, y, expected);
     }
+  // A deliberate RGB channel rotation detects a flipped screen, swizzled
+  // volume axes, and a missing postprocess even on an sRGB display.
+  auto lut = makeColorLut({}, {}, true);
+  for (auto& c : lut.texels) c = {c.b, c.r, c.g, 1};
+  gpu.setColorLut(lut, target.format);
+  auto corrected = target.draw(gpu, cb, true);
+  for (int y = 0; y < 64; ++y)
+    for (int x = 0; x < 64; ++x) {
+      auto i = (y * 64 + x) * 4;
+      pixel(corrected, x, y,
+            {image[i + 2], image[i], image[i + 1], image[i + 3]}, 1);
+    }
+  gpu.clearColorLut();
+  require(image == target.draw(gpu, cb), "disable color correction");
   // The production readback returns OpenGL-style bottom-up rows. A cropped,
   // unaligned-width rectangle also checks transfer row padding and origin.
   auto bottomUp = gpu.read(target.texture, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
@@ -467,6 +620,25 @@ void presentation(SDL_GPUDevice* device) {
                   output.stats().gpuDrawCalls == 2,
               "window frame statistics");
     }
+    CmdBuffer radar, chrome;
+    radar.clearRGB({1, .25f, .5f});
+    auto lut = makeColorLut({}, {}, true);
+    for (int i = 0; i < 4; ++i) {
+      output.setColorLut(lut);
+      require(SDL_SetWindowSize(window, 350 + i * 10, 240 + i * 10),
+              "resize managed window");
+      require(SDL_SyncWindow(window), "sync managed resize");
+      require(SDL_WaitForGPUIdle(device), "idle before resize presentation");
+      require(output.tryDraw(radar, chrome), "present managed window");
+      output.gpu().clearColorLut();
+    }
+    output.setColorLut(lut);
+    require(SDL_MinimizeWindow(window), "minimize managed window");
+    SDL_SyncWindow(window);
+    output.tryDraw(radar, chrome);
+    require(SDL_RestoreWindow(window), "restore managed window");
+    SDL_SyncWindow(window);
+    output.gpu().clearColorLut();
     CmdBuffer rapid;
     rapid.clearRGB({0, 0, 0});
     output.useTimerPacing();

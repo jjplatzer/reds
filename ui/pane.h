@@ -40,7 +40,7 @@ class Pane final : public QObject {
   QString title() const;
   const net::TaisCache& traffic() const;
   void raise();
-  QImage snapshot();
+  QImage snapshot(bool simulated = false);
  signals:
   void switchProfileRequested();
   void playRequested();

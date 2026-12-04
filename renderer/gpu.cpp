@@ -1,5 +1,6 @@
 #include "gpu.h"
 
+#include <cmath>
 #include <cstring>
 #include <limits>
 #include <map>
@@ -7,6 +8,10 @@
 #include <string>
 #include <tuple>
 
+#include "color_frag.msl.h"
+#include "color_frag.spirv.h"
+#include "color_vert.msl.h"
+#include "color_vert.spirv.h"
 #include "frag.msl.h"
 #include "frag.spirv.h"
 #include "vert.msl.h"
@@ -26,6 +31,17 @@ struct Gpu::Impl {
   SDL_GPUBuffer* vertices{};
   SDL_GPUTransferBuffer* transfer{};
   Uint32 capacity{};
+  SDL_GPUTexture *lut{}, *radar{};
+  SDL_GPUGraphicsPipeline* correction{};
+  int radarWidth{}, radarHeight{};
+  void clearColor() {
+    if (lut) SDL_ReleaseGPUTexture(device, lut);
+    if (radar) SDL_ReleaseGPUTexture(device, radar);
+    if (correction) SDL_ReleaseGPUGraphicsPipeline(device, correction);
+    lut = nullptr;
+    radar = nullptr;
+    correction = nullptr;
+  }
   struct Texture {
     SDL_GPUTexture* handle;
     bool linear;
@@ -38,6 +54,7 @@ struct Gpu::Impl {
 
   explicit Impl(SDL_GPUDevice* d) : device(d) {}
   ~Impl() {
+    clearColor();
     for (auto [key, p] : pipelines) SDL_ReleaseGPUGraphicsPipeline(device, p);
     for (auto [id, t] : textures) SDL_ReleaseGPUTexture(device, t.handle);
     if (vertices) SDL_ReleaseGPUBuffer(device, vertices);
@@ -47,7 +64,7 @@ struct Gpu::Impl {
     if (vertex) SDL_ReleaseGPUShader(device, vertex);
     if (fragment) SDL_ReleaseGPUShader(device, fragment);
   }
-  SDL_GPUShader* shader(bool frag) {
+  SDL_GPUShader* shader(bool frag, bool color = false) {
     const bool msl =
         (SDL_GetGPUShaderFormats(device) & SDL_GPU_SHADERFORMAT_MSL) != 0;
     if (!msl && !(SDL_GetGPUShaderFormats(device) & SDL_GPU_SHADERFORMAT_SPIRV))
@@ -57,12 +74,19 @@ struct Gpu::Impl {
         msl ? (frag ? frag_msl : vert_msl) : (frag ? frag_spirv : vert_spirv);
     info.code_size = msl ? (frag ? frag_msl_size : vert_msl_size)
                          : (frag ? frag_spirv_size : vert_spirv_size);
+    if (color) {
+      info.code = msl ? (frag ? color_frag_msl : color_vert_msl)
+                      : (frag ? color_frag_spirv : color_vert_spirv);
+      info.code_size =
+          msl ? (frag ? color_frag_msl_size : color_vert_msl_size)
+              : (frag ? color_frag_spirv_size : color_vert_spirv_size);
+    }
     info.entrypoint = msl ? "main0" : "main";
     info.format = msl ? SDL_GPU_SHADERFORMAT_MSL : SDL_GPU_SHADERFORMAT_SPIRV;
     info.stage =
         frag ? SDL_GPU_SHADERSTAGE_FRAGMENT : SDL_GPU_SHADERSTAGE_VERTEX;
-    info.num_samplers = frag ? 1 : 0;
-    info.num_uniform_buffers = frag ? 1 : 0;
+    info.num_samplers = frag ? (color ? 2 : 1) : 0;
+    info.num_uniform_buffers = frag && !color ? 1 : 0;
     auto* result = SDL_CreateGPUShader(device, &info);
     check(result, "create shader");
     return result;
@@ -239,6 +263,131 @@ TextureID Gpu::texture(int width, int height, SDL_GPUTextureFormat format,
   SDL_ReleaseGPUTransferBuffer(p.device, transfer);
   return p.next++;
 }
+bool Gpu::colorManaged() const { return impl_->lut != nullptr; }
+void Gpu::clearColorLut() { impl_->clearColor(); }
+
+void Gpu::setColorLut(const ColorLut& lut, SDL_GPUTextureFormat presentation) {
+  constexpr Uint32 n = ColorLut::side;
+  if (lut.texels.size() != n * n * n)
+    throw std::invalid_argument("invalid LUT size");
+  auto& p = *impl_;
+  SDL_GPUTextureCreateInfo ti{};
+  ti.type = SDL_GPU_TEXTURETYPE_3D;
+  ti.format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+  ti.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+  ti.width = ti.height = ti.layer_count_or_depth = n;
+  ti.num_levels = 1;
+  auto* texture = SDL_CreateGPUTexture(p.device, &ti);
+  check(texture, "create color LUT");
+  SDL_GPUShader *vert = nullptr, *frag = nullptr;
+  SDL_GPUGraphicsPipeline* pipeline = nullptr;
+  SDL_GPUTransferBuffer* transfer = nullptr;
+  SDL_GPUCommandBuffer* command = nullptr;
+  try {
+    vert = p.shader(false, true);
+    frag = p.shader(true, true);
+    SDL_GPUColorTargetDescription dst{};
+    dst.format = presentation;
+    SDL_GPUGraphicsPipelineCreateInfo pi{};
+    pi.vertex_shader = vert;
+    pi.fragment_shader = frag;
+    pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pi.target_info.color_target_descriptions = &dst;
+    pi.target_info.num_color_targets = 1;
+    pipeline = SDL_CreateGPUGraphicsPipeline(p.device, &pi);
+    check(pipeline, "create color pipeline");
+    SDL_GPUTransferBufferCreateInfo upload{};
+    upload.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    upload.size = n * n * n * 8;
+    transfer = SDL_CreateGPUTransferBuffer(p.device, &upload);
+    check(transfer, "create LUT upload");
+    auto* out = static_cast<uint16_t*>(
+        SDL_MapGPUTransferBuffer(p.device, transfer, false));
+    check(out, "map LUT upload");
+    // All LUT channels are finite, nonnegative and at most one.
+    for (auto c : lut.texels)
+      for (float v : {c.r, c.g, c.b, c.a}) {
+        int exponent{};
+        const float mantissa = std::frexp(v, &exponent);
+        *out++ = v < 0x1p-14f ? uint16_t(std::lround(v * 0x1p24f))
+                              : uint16_t((exponent + 13) * 1024 +
+                                         std::lround(mantissa * 2048));
+      }
+    SDL_UnmapGPUTransferBuffer(p.device, transfer);
+    command = SDL_AcquireGPUCommandBuffer(p.device);
+    check(command, "acquire LUT upload commands");
+    auto* pass = SDL_BeginGPUCopyPass(command);
+    check(pass, "begin LUT upload");
+    SDL_GPUTextureTransferInfo source{};
+    source.transfer_buffer = transfer;
+    SDL_GPUTextureRegion region{};
+    region.texture = texture;
+    region.w = region.h = n;
+    region.d = 1;
+    // SDL 3.2.20 Metal includes the copy depth in sourceBytesPerImage.
+    // Upload individual depth slices to keep its source stride correct.
+    for (Uint32 z = 0; z < n; ++z) {
+      source.offset = z * n * n * 8;
+      region.z = z;
+      SDL_UploadToGPUTexture(pass, &source, &region, false);
+    }
+    SDL_EndGPUCopyPass(pass);
+    auto* submitted = command;
+    command = nullptr;
+    check(SDL_SubmitGPUCommandBuffer(submitted), "submit LUT upload");
+  } catch (...) {
+    if (command) SDL_CancelGPUCommandBuffer(command);
+    if (transfer) SDL_ReleaseGPUTransferBuffer(p.device, transfer);
+    if (pipeline) SDL_ReleaseGPUGraphicsPipeline(p.device, pipeline);
+    if (vert) SDL_ReleaseGPUShader(p.device, vert);
+    if (frag) SDL_ReleaseGPUShader(p.device, frag);
+    SDL_ReleaseGPUTexture(p.device, texture);
+    throw;
+  }
+  SDL_ReleaseGPUTransferBuffer(p.device, transfer);
+  SDL_ReleaseGPUShader(p.device, vert);
+  SDL_ReleaseGPUShader(p.device, frag);
+  if (p.lut) SDL_ReleaseGPUTexture(p.device, p.lut);
+  if (p.correction) SDL_ReleaseGPUGraphicsPipeline(p.device, p.correction);
+  p.lut = texture;
+  p.correction = pipeline;
+}
+
+void Gpu::encodeColor(SDL_GPUCommandBuffer* command, SDL_GPUTexture* target,
+                      int width, int height, const Frame& frame) {
+  auto& p = *impl_;
+  constexpr auto format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+  if (!p.radar || width != p.radarWidth || height != p.radarHeight) {
+    SDL_GPUTextureCreateInfo info{};
+    info.type = SDL_GPU_TEXTURETYPE_2D;
+    info.format = format;
+    info.usage =
+        SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    info.width = width;
+    info.height = height;
+    info.num_levels = info.layer_count_or_depth = 1;
+    auto* next = SDL_CreateGPUTexture(p.device, &info);
+    check(next, "create radar intermediate");
+    if (p.radar) SDL_ReleaseGPUTexture(p.device, p.radar);
+    p.radar = next;
+    p.radarWidth = width;
+    p.radarHeight = height;
+  }
+  encode(command, p.radar, format, width, height, frame);
+  SDL_GPUColorTargetInfo dst{};
+  dst.texture = target;
+  dst.load_op = SDL_GPU_LOADOP_DONT_CARE;
+  dst.store_op = SDL_GPU_STOREOP_STORE;
+  auto* pass = SDL_BeginGPURenderPass(command, &dst, 1, nullptr);
+  check(pass, "begin color presentation");
+  SDL_BindGPUGraphicsPipeline(pass, p.correction);
+  SDL_GPUTextureSamplerBinding bindings[] = {{p.radar, p.nearest},
+                                             {p.lut, p.linear}};
+  SDL_BindGPUFragmentSamplers(pass, 0, bindings, 2);
+  SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+  SDL_EndGPURenderPass(pass);
+}
+
 void Gpu::update(TextureID id, int width, int height,
                  SDL_GPUTextureFormat format,
                  std::span<const std::uint8_t> pixels, bool linear) {
