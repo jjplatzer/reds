@@ -255,6 +255,21 @@ class ProfileUiTest : public QObject {
           ++radarDifferences;
       }
     QVERIFY(radarDifferences > 0);
+    {
+      Pane other("Independent display settings");
+      auto baseline = other.snapshot(), untouched = other.snapshot(true);
+      QVERIFY(baseline.sizeInBytes() == untouched.sizeInBytes());
+      QVERIFY(std::equal(baseline.constBits(),
+                         baseline.constBits() + baseline.sizeInBytes(),
+                         untouched.constBits()));
+      SDL_Event change{};
+      change.type = SDL_EVENT_WINDOW_ICCPROF_CHANGED;
+      change.window.windowID = id;
+      QVERIFY(SDL_PushEvent(&change));
+      QTest::qWait(70);
+      QCOMPARE(pane.snapshot(true).pixelColor(0, 0),
+               simulated.pixelColor(0, 0));
+    }
     QCOMPARE(open(), dialog);
     auto* reference = dialog->findChildren<QComboBox*>().first();
     reference->setCurrentIndex(reference->findData("custom"));

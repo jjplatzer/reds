@@ -6,6 +6,12 @@ set_target_properties(stars_renderer PROPERTIES CXX_EXTENSIONS OFF)
 target_include_directories(stars_renderer PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 
 if(BUILD_TESTING)
+    add_executable(barco_profile ../cmd/barco/main.cpp)
+    target_compile_features(barco_profile PRIVATE cxx_std_20)
+    target_link_libraries(barco_profile PRIVATE stars_lcms)
+    add_test(NAME renderer_profile COMMAND "${CMAKE_COMMAND}"
+        "-DGENERATOR=$<TARGET_FILE:barco_profile>" "-DOUT=${CMAKE_CURRENT_BINARY_DIR}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/profile.cmake")
     add_executable(renderer_color tests/color.cpp)
     target_link_libraries(renderer_color PRIVATE stars_renderer stars_lcms)
     target_compile_definitions(renderer_color PRIVATE BARCO_PROFILE="${PROJECT_SOURCE_DIR}/resources/profiles/barco471.icc")

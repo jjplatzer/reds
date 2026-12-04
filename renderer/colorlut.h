@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -10,7 +11,7 @@
 namespace stars::renderer {
 // Empty profile bytes select built-in sRGB. All transforms are local.
 using ProfileBytes = std::span<const std::uint8_t>;
-inline constexpr size_t maxProfileBytes = 16 * 1024 * 1024;
+inline constexpr std::size_t maxProfileBytes = 16 * 1024 * 1024;
 std::string displayProfileName(ProfileBytes profile);
 
 struct ColorLut {

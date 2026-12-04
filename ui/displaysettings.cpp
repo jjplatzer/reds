@@ -88,7 +88,10 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
                            QDialogButtonBox::RestoreDefaults);
   auto* refreshButton = buttons->addButton(tr("Refresh Display Profile"),
                                            QDialogButtonBox::ActionRole);
-  connect(refreshButton, &QPushButton::clicked, this, [this] { refresh(); });
+  connect(refreshButton, &QPushButton::clicked, this, [this] {
+    refresh();
+    configure(saved_);
+  });
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   connect(buttons->button(QDialogButtonBox::RestoreDefaults),
           &QPushButton::clicked, this, [this] { populate({}); });
@@ -146,7 +149,11 @@ void DisplaySettings::refresh() {
   } catch (const std::exception& e) {
     detected_ = tr("sRGB fallback (%1)").arg(QString::fromUtf8(e.what()));
   }
-  if (!apply(saved_)) fail(status_);
+  // The effective output profile remains sRGB when the window moves. Only
+  // refresh monitor metadata here; manual refresh also reloads custom files.
+  if (saved_["destination"].toString("auto") == "auto")
+    destinationName_ = detected_;
+  report();
 }
 void DisplaySettings::report() {
   info_->setText(tr("Display: %1\nDetected ICC: %2\nDestination: "
