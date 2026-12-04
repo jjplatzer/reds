@@ -1885,7 +1885,7 @@ class ProfileUiTest : public QObject {
     store.setFontSetB("legacy", false);
     store.setColors("legacy", {{"BackgroundCeiling", QColor(80, 40, 20)},
                                {"WX6", Qt::magenta}});
-    store.rename("legacy", "Renamed");
+    store.edit("legacy", "Renamed", "N90/position-id", {});
     const auto saved = ProfileStore(path).load();
     QVERIFY(!saved.first().fontSetB && saved.last().fontSetB);
     QCOMPARE(saved.first().subsetSymbols, QStringList{"2A"});
@@ -1908,14 +1908,17 @@ class ProfileUiTest : public QObject {
     QVERIFY(directory.isValid());
     const auto path = directory.filePath("profiles.json");
     ProfileStore store(path);
+    const auto positions =
+        ProfileCatalog::load().positions(System::Tcw, "ZNY", "N90");
+    QVERIFY(positions.size() >= 2);
     const auto original =
-        store.create({{}, "Original", "TCW", "ZNY", "N90", "N90/position-id"})
+        store.create({{}, "Original", "TCW", "ZNY", "N90", positions.last().id})
             .first();
     ProfileWindow window(nullptr, path);
     window.show();
     QTest::mouseClick(window.findChild<QPushButton*>("renameProfile"),
                       Qt::LeftButton);
-    auto* editor = window.findChild<QLineEdit*>("inlineProfileName");
+    auto* editor = window.findChild<QLineEdit*>("profileNameInput");
     QVERIFY(editor->isVisible());
     const auto screenshotPath = qEnvironmentVariable("STARS_UI_SCREENSHOT");
     if (!screenshotPath.isEmpty()) {
@@ -1924,17 +1927,23 @@ class ProfileUiTest : public QObject {
     }
     QVERIFY(!QApplication::activeModalWidget());
     editor->setText("Cancelled");
-    QTest::keyClick(editor, Qt::Key_Escape);
+    QTest::mouseClick(window.findChild<QPushButton*>("backToProfiles"),
+                      Qt::LeftButton);
     QCOMPARE(store.load().first().name, "Original");
     QVERIFY(!editor->isVisible());
     QTest::mouseClick(window.findChild<QPushButton*>("renameProfile"),
                       Qt::LeftButton);
+    auto* selector = window.findChild<SearchSelect*>("positionSelect");
+    QCOMPARE(selector->selectedId(), original.position);
+    QVERIFY(!window.findChild<SearchSelect*>("facilitySelect")->isVisible());
+    const auto chosen = selector->options().first().id;
+    selector->select(chosen);
     editor->setText("  Renamed  ");
     QTest::keyClick(editor, Qt::Key_Return);
     QCOMPARE(store.load().first().name, "Renamed");
     QCOMPARE(store.load().first().id, original.id);
     QCOMPARE(store.load().first().createdDate, original.createdDate);
-    QCOMPARE(store.load().first().position, original.position);
+    QCOMPARE(store.load().first().position, chosen);
     QCOMPARE(
         window.findChild<QListWidget*>("profiles")
             ->itemWidget(window.findChild<QListWidget*>("profiles")->item(0))
@@ -1942,7 +1951,7 @@ class ProfileUiTest : public QObject {
             ->text(),
         "Renamed");
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
-                             store.rename(original.id, "   "));
+                             store.edit(original.id, "   ", chosen, {}));
     QCOMPARE(store.load().first().name, "Renamed");
     QTimer::singleShot(0, [] {
       auto* dialog =

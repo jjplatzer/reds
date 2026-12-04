@@ -38,7 +38,8 @@ class ProfileStore {
   explicit ProfileStore(const QString& path = {});
   QList<Profile> load() const;
   QList<Profile> create(Profile profile) const;
-  QList<Profile> rename(const QString& id, const QString& name) const;
+  QList<Profile> edit(const QString& id, const QString& name,
+                      const QString& position, const QString& tcp) const;
   void setPrefSets(const QString& id, const QJsonObject& previous,
                    const QJsonObject& updated) const;
   void setMenuSetting(const QString& id, const QString& key,
