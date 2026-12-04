@@ -161,11 +161,7 @@ func cursorFiles(root string) ([]outputFile, error) {
 	if err := data.decode("StarsCursors", &cursors); err != nil {
 		return nil, err
 	}
-	pointer, err := dcbCursor()
-	if err != nil {
-		return nil, fmt.Errorf("default_arrow.cur: %w", err)
-	}
-	dcb, err := encodeCursors([]*cursorBitmap{pointer})
+	dcb, err := encodeCursors([]*cursorBitmap{dcbCursor()})
 	if err != nil {
 		return nil, err
 	}

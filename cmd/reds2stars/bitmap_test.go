@@ -127,8 +127,12 @@ func TestExportFormatAndPixels(t *testing.T) {
 		}
 		offset := 16
 		if tc.name == "dcb" {
-			if u32(data, 20) != 32 || u32(data, 24) != 32 || u32(data, 28) != 10 || u32(data, 32) != 10 || len(data) != 44+32*32*4 {
-				t.Fatal("wrong default arrow geometry")
+			if u32(data, 20) != 10 || u32(data, 24) != 16 || u32(data, 28) != 1 || u32(data, 32) != 1 || len(data) != 44+10*16*4 {
+				t.Fatal("wrong left_ptr geometry")
+			}
+			pixels := data[44:]
+			if !bytes.Equal(pixels[:4], []byte{0, 0, 0, 255}) || !bytes.Equal(pixels[8:12], []byte{0, 0, 0, 0}) || !bytes.Equal(pixels[44:48], []byte{255, 255, 255, 255}) {
+				t.Fatal("expected black outline, transparent background and white tip")
 			}
 			continue
 		}

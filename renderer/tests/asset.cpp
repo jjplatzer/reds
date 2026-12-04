@@ -84,9 +84,9 @@ int main() {
     std::uint8_t invalid[] = {1, 2, 3, 4};
     rejects([&] { unpack(invalid); });
     auto dcb = Cursors::load(root / "cur/dcb.bin.zst");
-    check(dcb.sizes.size() == 1 && dcb.at(5).width == 32 &&
-          dcb.at(0).height == 32 && dcb.at(0).hotspotX == 10 &&
-          dcb.at(0).hotspotY == 10);
+    check(dcb.sizes.size() == 1 && dcb.at(5).width == 10 &&
+          dcb.at(0).height == 16 && dcb.at(0).hotspotX == 1 &&
+          dcb.at(0).hotspotY == 1);
     auto keyboard = Cursors::load(root / "cur/keyboard.bin.zst");
     check(keyboard.sizes.size() == 5 && keyboard.at(5).width == 23 &&
           keyboard.at(-1).width == 11);

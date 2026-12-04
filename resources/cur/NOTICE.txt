@@ -1,4 +1,8 @@
-DCB pointer data in dcb.bin.zst is converted from the supplied default_arrow.cur.
+DCB pointer data in dcb.bin.zst uses left_ptr and left_ptr_mask from the X11
+cursor font, distributed in Debian xfonts-base 1:1.0.5, font-cursor-misc/cursor.bdf.
+The foreground is white and the outline is black. The source notice reads
+"These ""glyphs"" are unencumbered".
+https://sources.debian.org/src/xfonts-base/1%3A1.0.5/font-cursor-misc/cursor.bdf/
 
 STARS cursor data in keyboard.bin.zst is converted from
 REDS stars/assets/cursors.go.
