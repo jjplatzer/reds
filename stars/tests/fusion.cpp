@@ -70,6 +70,7 @@ class FusionTest : public QObject {
     auto gz = encoded({{"timestamp", base / 1000},
                        {"icao", "abc123"},
                        {"r", "N123AB"},
+                       {"t", "C172"},
                        {"trace", rows}},
                       true);
     auto compressed =
@@ -96,6 +97,7 @@ class FusionTest : public QObject {
     QTRY_VERIFY((update(), fusion.display("7") &&
                                fusion.display("7")->position.y() > 40.00009));
     QCOMPARE(fusion.counts().subscriptions, 1);
+    QCOMPARE(fusion.aircraftType(target, base + 10000), "C172");
     QCOMPARE(fusion.readoutIdentity(target, base + 4999), "N123AB");
     QCOMPARE(fusion.readoutIdentity(target, base + 10000), "TST123");
     QVERIFY(fusion.readoutIdentity(target, base + 46000).isEmpty());
@@ -109,6 +111,7 @@ class FusionTest : public QObject {
     raw["8"] = other;
     update(true);
     QCOMPARE(fusion.counts().subscriptions, 0);
+    QVERIFY(fusion.aircraftType(target, base + 10000).isEmpty());
     QVERIFY(fusion.readoutIdentity(target, base + 10000).isEmpty());
     QCOMPARE(fusion.display("7")->position.y(), 40.);
     raw.remove("8");

@@ -271,8 +271,9 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
       const float x = west ? end.x - 4 - width * font.charSize().x : end.x + 4;
       const float y = end.y + (i - 2.5f) * font.lineHeight;
       if (mark) {
-        const auto glyph =
-            d.adsMark == Datablock::AdsMark::Filled ? "\x07" : "\x09";
+        const auto glyph = d.adsMark == Datablock::AdsMark::Filled
+                               ? "\x07"
+                               : fonts.hollowAdsGlyph;
         text.addText(font, glyph, {x, y}, {d.color.rgba()});
       }
       if (i == 4 && d.fieldLength) {

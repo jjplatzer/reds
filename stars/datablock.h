@@ -12,6 +12,7 @@ QString specialCondition(const QString& beacon);
 struct SlewDisplay {
   QString adaptedBeaconSymbol;
   QString readoutIdentity;
+  QString traceAircraftType;
   std::optional<bool> beacon;
   bool temporaryBeacon = false;
   bool quickLook = false, acknowledged = false, dwelled = false;

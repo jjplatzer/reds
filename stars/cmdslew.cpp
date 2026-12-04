@@ -57,6 +57,8 @@ Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
   }
   if (!report.plan && (beaconReadout_ || display.temporaryBeacon))
     display.readoutIdentity = fusion_.readoutIdentity(track, trafficMs_);
+  if (report.plan && report.plan->aircraftType.isEmpty())
+    display.traceAircraftType = fusion_.aircraftType(track, trafficMs_);
   return datablock(track, tcp_, localTCPs_, prefs_, palette_,
                    vfrSymbolOverride_.value_or(vfrSymbol_), beaconReadout_,
                    requested, trafficMs_, atpa_.display(track, prefs_), display,

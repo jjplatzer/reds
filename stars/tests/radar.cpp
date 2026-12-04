@@ -1524,6 +1524,17 @@ class RadarTest : public QObject {
     d = block(500);
     QCOMPARE(d.direction, 5);
     QCOMPARE(d.color.r, .8f);
+    SlewDisplay enriched;
+    enriched.traceAircraftType = "C172";
+    auto typePhase = [&] {
+      return datablock(t, "2A", locals, prefs, colors::tcw, true, false, false,
+                       2000, {}, enriched)
+          .rows[3];
+    };
+    QVERIFY(typePhase().endsWith("A320^"));
+    f.aircraftType.clear();
+    QVERIFY(typePhase().endsWith("C172^"));
+    f.aircraftType = "A320";
     QCOMPARE(d.rows[2], "TEST01");
     QCOMPARE(d.rows[3], "059 17 C ");
     QCOMPARE(d.rows[4], "     A100");
