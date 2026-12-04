@@ -16,6 +16,8 @@ class ProfileWindow final : public QWidget {
 
  private:
   void refreshProfiles(QListWidget* list);
+  QString editingId_;
+  std::function<void(const Profile&)> editProfile_;
   ProfileCatalog catalog_;
   ProfileStore store_;
 };

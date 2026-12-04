@@ -23,22 +23,6 @@
 namespace stars::ui {
 namespace {
 
-class ProfileNameEditor final : public QLineEdit {
- public:
-  using QLineEdit::QLineEdit;
-  std::function<void()> cancel;
-
- protected:
-  void keyPressEvent(QKeyEvent* event) override {
-    if (event->key() == Qt::Key_Escape) {
-      event->accept();
-      if (cancel) cancel();
-      return;
-    }
-    QLineEdit::keyPressEvent(event);
-  }
-};
-
 class ProfileAction final : public QPushButton {
  public:
   ProfileAction(QChar symbol, const QColor& hoverColor, QWidget* parent)
@@ -83,7 +67,7 @@ QString positionCode(const Profile& profile, const ProfileCatalog& catalog) {
 
 void addProfile(QListWidget* list, const Profile& profile,
                 const ProfileCatalog& catalog,
-                const std::function<void(const QString&)>& rename,
+                const std::function<void()>& edit,
                 const std::function<void()>& remove) {
   auto* item = new QListWidgetItem(list);
   item->setSizeHint(QSize(0, 66));
@@ -115,49 +99,19 @@ void addProfile(QListWidget* list, const Profile& profile,
                    : QStringLiteral("Unknown Date")),
       row);
   detail->setObjectName(QStringLiteral("profileDetail"));
-  auto* namePages = new QStackedWidget(text);
-  auto* editor = new ProfileNameEditor(profile.name, namePages);
-  editor->setObjectName("inlineProfileName");
-  editor->setAccessibleName("Profile Name");
-  editor->setMaxLength(120);
-  editor->setMinimumWidth(0);
-  namePages->addWidget(title);
-  namePages->addWidget(editor);
-  // The hidden editor's minimum size must not stretch only the first line.
-  // Center the two natural-height labels as one block inside the row.
-  title->ensurePolished();
-  detail->ensurePolished();
-  namePages->setFixedHeight(title->sizeHint().height());
-  detail->setFixedHeight(detail->sizeHint().height());
-  layout->addWidget(namePages);
+  layout->addWidget(title);
   layout->addWidget(detail);
   auto* renameButton = new ProfileAction(QChar(0xE3C9), QColor("#000000"), row);
   renameButton->setObjectName("renameProfile");
-  renameButton->setAccessibleName("Rename Profile");
-  renameButton->setToolTip("Rename Profile");
+  renameButton->setAccessibleName("Edit Profile");
+  renameButton->setToolTip("Edit Profile");
   auto* deleteButton = new ProfileAction(QChar(0xE872), QColor("#CD5C5C"), row);
   deleteButton->setObjectName("deleteProfile");
   deleteButton->setAccessibleName("Delete Profile");
   deleteButton->setToolTip("Delete Profile");
   rowLayout->addWidget(renameButton);
   rowLayout->addWidget(deleteButton);
-  QObject::connect(renameButton, &QPushButton::clicked, editor,
-                   [editor, title, namePages] {
-                     editor->setText(title->text());
-                     namePages->setFixedHeight(editor->sizeHint().height());
-                     namePages->setCurrentWidget(editor);
-                     editor->setFocus();
-                     editor->selectAll();
-                   });
-  QObject::connect(editor, &QLineEdit::returnPressed, list, [editor, rename] {
-    if (!editor->text().trimmed().isEmpty()) rename(editor->text());
-  });
-  editor->cancel = [editor, title, namePages, renameButton] {
-    editor->setText(title->text());
-    namePages->setCurrentWidget(title);
-    namePages->setFixedHeight(title->sizeHint().height());
-    renameButton->setFocus();
-  };
+  QObject::connect(renameButton, &QPushButton::clicked, list, edit);
   QObject::connect(deleteButton, &QPushButton::clicked, list, remove);
   list->setItemWidget(item, row);
 }
@@ -169,16 +123,7 @@ void ProfileWindow::refreshProfiles(QListWidget* list) {
   list->clear();
   for (const auto& profile : profiles) {
     addProfile(
-        list, profile, catalog_,
-        [this, list, profile](const QString& name) {
-          try {
-            store_.rename(profile.id, name);
-            refreshProfiles(list);
-          } catch (const std::exception& error) {
-            QMessageBox::critical(this, tr("Could Not Rename Profile"),
-                                  QString::fromUtf8(error.what()));
-          }
-        },
+        list, profile, catalog_, [this, profile] { editProfile_(profile); },
         [this, list, profile] {
           QMessageBox dialog(QMessageBox::NoIcon, tr("Delete Profile"),
                              tr("Delete \"%1\"?").arg(profile.name),
@@ -346,17 +291,20 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
   fields->setSpacing(0);
   const auto addField = [form, fields](const QString& label, const QString& id,
                                        const QString& placeholder) {
-    auto* caption = new QLabel(label, form);
+    auto* group = new QWidget(form);
+    auto* column = new QVBoxLayout(group);
+    column->setContentsMargins(0, 0, 0, 18);
+    column->setSpacing(6);
+    auto* caption = new QLabel(label, group);
     caption->setObjectName("fieldLabel");
-    auto* select = new SearchSelect(placeholder, form);
+    auto* select = new SearchSelect(placeholder, group);
     select->setSearchEnabled(id == "positionSelect");
     select->setObjectName(id);
     select->setAccessibleName(label);
     caption->setBuddy(select);
-    fields->addWidget(caption);
-    fields->addSpacing(6);
-    fields->addWidget(select);
-    fields->addSpacing(18);
+    column->addWidget(caption);
+    column->addWidget(select);
+    fields->addWidget(group);
     return select;
   };
   auto* system = addField(tr("System"), "systemSelect", tr("Select System"));
@@ -366,7 +314,9 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
   auto* position = addField(tr("Controller Position"), "positionSelect",
                             tr("Select Controller Position"));
 
-  auto* nameLayout = new QVBoxLayout;
+  auto* nameGroup = new QWidget(form);
+  auto* nameLayout = new QVBoxLayout(nameGroup);
+  nameLayout->setContentsMargins(0, 0, 0, 0);
   nameLayout->setSpacing(6);
   auto* nameCaption = new QLabel(tr("Profile Name"), form);
   auto* name = new QLineEdit(form);
@@ -378,7 +328,7 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
   nameCaption->setBuddy(name);
   nameLayout->addWidget(nameCaption);
   nameLayout->addWidget(name);
-  fields->addLayout(nameLayout);
+  fields->addWidget(nameGroup);
   fields->addStretch(1);
   scroll->setWidget(form);
   formLayout->addWidget(scroll, 1);
@@ -444,20 +394,54 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
                           facility->selectedId(),
                           position->selectedId()};
           profile.tcp = positionCode(profile, catalog_);
-          store_.create(profile);
+          if (editingId_.isEmpty())
+            store_.create(profile);
+          else
+            store_.edit(editingId_, profile.name, profile.position,
+                        profile.tcp);
           refreshProfiles(profiles);
-          profiles->setCurrentRow(profiles->count() - 1);
+          if (editingId_.isEmpty())
+            profiles->setCurrentRow(profiles->count() - 1);
+          else
+            for (int i = 0; i < profiles->count(); ++i)
+              if (profiles->item(i)->data(Qt::UserRole).toString() ==
+                  editingId_)
+                profiles->setCurrentRow(i);
           pages->setCurrentWidget(home);
           profiles->setFocus(Qt::OtherFocusReason);
         } catch (const std::exception& error) {
-          QMessageBox::critical(this, tr("Could not create profile"),
+          QMessageBox::critical(this, tr("Could Not Save Profile"),
                                 QString::fromUtf8(error.what()));
         }
       });
   connect(name, &QLineEdit::returnPressed, save, &QPushButton::click);
 
+  const auto configureForm = [=](bool editing) {
+    for (auto* select : {system, artcc, facility})
+      select->parentWidget()->setVisible(!editing);
+    fields->removeWidget(nameGroup);
+    fields->insertWidget(editing ? 0 : fields->count() - 1, nameGroup);
+    nameLayout->setContentsMargins(0, 0, 0, editing ? 18 : 0);
+    save->setText(editing ? tr("Save") : tr("Create"));
+  };
+  editProfile_ = [=, this](const Profile& profile) {
+    editingId_ = profile.id;
+    configureForm(true);
+    system->select(profile.system);
+    artcc->setOptions(catalog_.artccs(selectedSystem()));
+    artcc->select(profile.artcc);
+    updateFacilities();
+    facility->select(profile.facility);
+    position->select(profile.position);
+    name->setText(profile.name);
+    pages->setCurrentWidget(formPage);
+    name->setFocus();
+  };
   connect(create, &QPushButton::clicked, this,
-          [this, pages, formPage, system, artcc, updateFacilities, name] {
+          [this, pages, formPage, system, artcc, updateFacilities, name,
+           configureForm] {
+            editingId_.clear();
+            configureForm(false);
             name->clear();
             system->select("TCW");
             artcc->setOptions(catalog_.artccs(System::Tcw));

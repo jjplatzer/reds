@@ -95,8 +95,9 @@ QList<Profile> ProfileStore::create(Profile profile) const {
   return update([&](QList<Profile>& profiles) { profiles.append(profile); });
 }
 
-QList<Profile> ProfileStore::rename(const QString& id,
-                                    const QString& name) const {
+QList<Profile> ProfileStore::edit(const QString& id, const QString& name,
+                                  const QString& position,
+                                  const QString& tcp) const {
   if (name.trimmed().isEmpty() || name.trimmed().size() > 120)
     throw std::runtime_error(
         "Enter a profile name between 1 and 120 characters");
@@ -104,6 +105,8 @@ QList<Profile> ProfileStore::rename(const QString& id,
     for (auto& profile : profiles)
       if (profile.id == id) {
         profile.name = name.trimmed();
+        profile.position = position;
+        profile.tcp = tcp;
         return;
       }
     throw std::runtime_error("Profile no longer exists");
