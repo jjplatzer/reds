@@ -9,7 +9,6 @@ namespace {
 constexpr double kMetresPerDegree = 1852.0 * 60;
 constexpr double kKnotToMetresPerSecond = 1852.0 / 3600;
 constexpr double kMaxSpeed = 800 * kKnotToMetresPerSecond;
-constexpr qint64 kMaxGapMs = 20000;
 
 bool validPosition(QPointF p) {
   return std::abs(p.x()) <= 180 && std::abs(p.y()) <= 90;
@@ -20,8 +19,8 @@ double length(QPointF p) { return std::hypot(p.x(), p.y()); }
 std::optional<TrajectorySegment> TrajectorySegment::between(
     const TrajectoryAnchor& first, const TrajectoryAnchor& last) {
   if (first.timeMs < 0 || last.timeMs <= first.timeMs ||
-      last.timeMs - first.timeMs > kMaxGapMs ||
-      !validPosition(first.position) || !validPosition(last.position))
+      last.timeMs - first.timeMs > maxGapMs || !validPosition(first.position) ||
+      !validPosition(last.position))
     return {};
 
   TrajectorySegment segment;

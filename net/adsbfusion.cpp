@@ -4,11 +4,109 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+
+#include "track.h"
 namespace stars::net {
 namespace {
 constexpr double degree = 1852. * 60, maxSpeed = 800. * 1852 / 3600;
 double norm(QPointF p) { return std::hypot(p.x(), p.y()); }
+QPointF metres(QPointF from, QPointF to, double east) {
+  return {std::remainder(to.x() - from.x(), 360.) * east,
+          (to.y() - from.y()) * degree};
+}
+using Iterator = std::vector<adsb::Observation>::const_iterator;
+std::optional<std::pair<Iterator, Iterator>> bracket(const adsb::Slice& slice,
+                                                     qint64 begin, qint64 end,
+                                                     double east,
+                                                     const char*& reason) {
+  auto reject = [&](const char* why) {
+    reason = why;
+    return std::nullopt;
+  };
+  const auto& pts = slice.points;
+  auto left =
+      std::ranges::upper_bound(pts, begin, {}, &adsb::Observation::timeMs);
+  auto right =
+      std::ranges::lower_bound(pts, end, {}, &adsb::Observation::timeMs);
+  if (left == pts.begin() || right == pts.end())
+    return reject("missing bracket");
+  --left;
+  if (right - left > 128 || left->timeMs / 86400000 != begin / 86400000 ||
+      right->timeMs / 86400000 != end / 86400000)
+    return reject("chain extent");
+  if ((left != pts.begin() && (left - 1)->timeMs == left->timeMs) ||
+      (right + 1 != pts.end() && (right + 1)->timeMs == right->timeMs))
+    return reject("duplicate timestamp");
+  for (auto i = left; i <= right; ++i) {
+    if (i->ambiguous || !i->hasPosition || (i->flags & 1) ||
+        !(std::abs(i->position.x()) <= 180 &&
+          std::abs(i->position.y()) <= 90) ||
+        (i->source != adsb::Source::Adsb && i->source != adsb::Source::Adsr))
+      return reject("observation quality or source");
+    if (i == left) continue;
+    const auto dt = i->timeMs - (i - 1)->timeMs;
+    if (i->breakBefore || (i->flags & 2) || dt <= 0 || dt > 20000 ||
+        norm(metres((i - 1)->position, i->position, east)) >
+            maxSpeed * dt / 1000.)
+      return reject("edge discontinuity, gap or speed");
+  }
+  return std::pair{left, right};
+}
+QPointF blend(QPointF a, QPointF b, double u) {
+  return {std::remainder(a.x() + std::remainder(b.x() - a.x(), 360.) * u, 360.),
+          a.y() + (b.y() - a.y()) * u};
+}
 }  // namespace
+std::optional<RecoveryPath> RecoveryPath::between(const TrajectoryAnchor& a,
+                                                  const TrajectoryAnchor& b,
+                                                  qint64 receipt,
+                                                  const adsb::Slice& slice) {
+  const auto end = std::max(b.timeMs, receipt);
+  if (b.timeMs <= a.timeMs || end - a.timeMs > TrackRecovery::maxDurationMs ||
+      a.timeMs / 86400000 != end / 86400000 ||
+      slice.date !=
+          QDateTime::fromMSecsSinceEpoch(a.timeMs, QTimeZone::utc()).date())
+    return {};
+  const double east = degree * std::cos((a.position.y() + b.position.y()) *
+                                        std::numbers::pi / 360);
+  const char* reason = nullptr;
+  auto chain = bracket(slice, a.timeMs, end, east, reason);
+  if (!chain) return {};
+  RecoveryPath result;
+  auto [left, right] = *chain;
+  for (auto it = left; it <= right; ++it)
+    result.points_.insert(it->timeMs, it->position);
+  // Real turns can depart considerably from a straight TAIS chord. Confirm
+  // identity spatially at both MRTs, then follow the measured ADS-B turn.
+  const auto firstOffset = metres(result.at(a.timeMs), a.position, east);
+  const auto lastOffset = metres(result.at(b.timeMs), b.position, east);
+  if (!(norm(firstOffset) <= 100 && norm(lastOffset) <= 100 && east > 1))
+    return {};
+  result.points_.insert(a.timeMs, result.at(a.timeMs));
+  result.points_.insert(b.timeMs, result.at(b.timeMs));
+  for (auto it = result.points_.begin(); it != result.points_.end(); ++it) {
+    double u =
+        std::clamp(double(it.key() - a.timeMs) / (b.timeMs - a.timeMs), 0., 1.);
+    auto offset = firstOffset * (1 - u) + lastOffset * u;
+    it.value() += QPointF(offset.x() / east, offset.y() / degree);
+    it->setX(std::remainder(it->x(), 360.));
+    if (std::abs(it->y()) > 90) return {};
+    if (it != result.points_.begin()) {
+      auto previous = std::prev(it);
+      if (norm(metres(previous.value(), it.value(), east)) >
+          maxSpeed * (it.key() - previous.key()) / 1000.)
+        return {};
+    }
+  }
+  return result;
+}
+QPointF RecoveryPath::at(qint64 when) const {
+  auto hi = points_.lowerBound(when);
+  if (hi.key() == when) return hi.value();
+  auto lo = std::prev(hi);
+  return blend(lo.value(), hi.value(),
+               double(when - lo.key()) / (hi.key() - lo.key()));
+}
 QPointF AssistedSegment::metric(QPointF p) const {
   return {std::remainder(p.x() - origin_.x(), 360.) * east_,
           (p.y() - origin_.y()) * degree};
@@ -32,33 +130,10 @@ std::optional<AssistedSegment> AssistedSegment::between(
                                             std::numbers::pi / 360)};
   auto chord = segment.metric(b.position);
   if (norm(chord) < 1) return reject("stationary chord");
-  const auto& pts = slice.points;
-  auto left =
-      std::ranges::upper_bound(pts, a.timeMs, {}, &adsb::Observation::timeMs);
-  auto right =
-      std::ranges::lower_bound(pts, b.timeMs, {}, &adsb::Observation::timeMs);
-  if (left == pts.begin() || right == pts.end())
-    return reject("missing bracket");
-  --left;
-  if (right - left > 128 || left->timeMs / 86400000 != a.timeMs / 86400000 ||
-      right->timeMs / 86400000 != b.timeMs / 86400000)
-    return reject("chain extent");
-  if ((left != pts.begin() && (left - 1)->timeMs == left->timeMs) ||
-      (right + 1 != pts.end() && (right + 1)->timeMs == right->timeMs))
-    return reject("duplicate timestamp");
-  for (auto i = left; i <= right; ++i) {
-    if (i->ambiguous || !i->hasPosition || (i->flags & 1) ||
-        !(std::abs(i->position.x()) <= 180 &&
-          std::abs(i->position.y()) <= 90) ||
-        (i->source != adsb::Source::Adsb && i->source != adsb::Source::Adsr))
-      return reject("observation quality or source");
-    if (i == left) continue;
-    const auto dt = i->timeMs - (i - 1)->timeMs;
-    if (i->breakBefore || (i->flags & 2) || dt <= 0 || dt > 20000 ||
-        norm(segment.metric(i->position) - segment.metric((i - 1)->position)) >
-            maxSpeed * dt / 1000.)
-      return reject("edge discontinuity, gap or speed");
-  }
+  const char* reason = nullptr;
+  auto chain = bracket(slice, a.timeMs, b.timeMs, segment.east_, reason);
+  if (!chain) return reject(reason);
+  auto [left, right] = *chain;
   auto interpolate = [&](auto lo, auto hi, qint64 t) {
     auto p = segment.metric(lo->position);
     return p + (segment.metric(hi->position) - p) *

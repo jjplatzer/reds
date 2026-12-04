@@ -8,6 +8,7 @@
 
 #include "net/archive.h"
 #include "net/tests/adsbfixture.h"
+#include "net/tests/window.h"
 
 using namespace stars;
 namespace {
@@ -118,6 +119,87 @@ class FusionTest : public QObject {
     QCOMPARE(fusion.display("7")->position.y(), 40.);
     QCOMPARE(service.statistics().requests, 0);
     QCOMPARE(raw["7"].report.location, target.report.location);
+  }
+  void recoverDelayedTrack_data() {
+    QTest::addColumn<bool>("seek");
+    QTest::newRow("playing") << false;
+    QTest::newRow("seek into gap") << true;
+  }
+  void recoverDelayedTrack() {
+    QFETCH(bool, seek);
+    using namespace net::adsb;
+    using namespace net::adsb::test;
+    QTemporaryDir dir;
+    Options options;
+    options.disk.root = dir.path();
+    options.disk.days = 100000;
+    options.offline = true;
+    const auto day =
+        QDateTime::fromMSecsSinceEpoch(base, QTimeZone::utc()).date();
+    QJsonArray rows;
+    for (int s = 0; s <= 54; s += 3)
+      rows.append(
+          QJsonArray{s, 40., point(s).x(), 0, 0, 0, 0, 0, 0, "adsb_icao"});
+    auto gz = encoded(
+        {{"timestamp", base / 1000}, {"icao", "abc123"}, {"trace", rows}},
+        true);
+    auto packed =
+        encoded(indexObject({gz.size()}, {entry("abc123", 0, gz.size())}, day));
+    auto index = decodeIndex(packed, day);
+    QVERIFY(options.disk.store(indexKey(day), day, packed));
+    QVERIFY(options.disk.store(index.traceKey(index.entries.front()), day, gz));
+
+    QByteArray records;
+    for (const auto& d :
+         {measured(6, 10, {}, "abc123"), measured(12, 10, {}, "abc123"),
+          measured(34, 11, {}, "abc123"), measured(44, 10, {}, "abc123"),
+          measured(50, 10, {}, "abc123")}) {
+      auto time = QDateTime::fromMSecsSinceEpoch(d.receivedNs / 1000000,
+                                                 QTimeZone::utc());
+      records += QJsonDocument(
+                     QJsonObject{{"version", 1},
+                                 {"facility", "N90"},
+                                 {"writer", "test"},
+                                 {"sequence", time.toMSecsSinceEpoch()},
+                                 {"receivedAt",
+                                  time.toString("yyyy-MM-ddTHH:mm:ss.zzz'Z'")},
+                                 {"encoding", "text"},
+                                 {"queue", "N90"},
+                                 {"root", "TATrackAndFlightPlan"},
+                                 {"body", QString::fromUtf8(d.body)}})
+                     .toJson(QJsonDocument::Compact) +
+                 '\n';
+    }
+    net::test::part(dir, base / 1000, 1, records);
+    net::TaisCache cache("N90", {dir.path(), {}});
+    cache.prepare(base / 1000 + 44, net::Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY(cache.ready());
+    Service service(options);
+    QObject owner;
+    Fusion f;
+    f.setMode(ReconstructionMode::Hz1);
+    f.setAssistance(true, &service, &owner);
+    net::Traffic t;
+    auto tick = [&](int sec) {
+      auto ms = base + sec * 1000;
+      bool changed = t.advance(cache, ms, &f.recoveries());
+      f.update(cache.snapshots(), t.fusionCandidates(), ms, 4, changed);
+    };
+    if (!seek) {
+      QTRY_VERIFY((tick(25), f.recoveries().contains("7")));
+      QVERIFY(t.tracks().contains("7"));
+    }
+    QTRY_VERIFY(
+        (tick(44),
+         t.tracks().contains("7") && f.display("7") &&
+             QLineF(f.display("7")->position, point(44)).length() < 1e-8));
+    QCOMPARE(t.tracks()["7"].report.mrtMs, base + 12000);
+    QCOMPARE(t.tracks()["7"].firstMrtMs, base + 6000);
+    QVERIFY(!f.history("7").isEmpty());
+    auto dots = f.history("7");
+    QTRY_VERIFY((tick(46), t.tracks().value("7").report.mrtMs == base + 34000));
+    QCOMPARE(t.tracks()["7"].firstMrtMs, base + 6000);
+    QVERIFY(f.history("7").contains(dots.front()));
   }
   void subscriptionLimits() {
     QTemporaryDir dir;

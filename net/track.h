@@ -3,6 +3,7 @@
 #include <QList>
 #include <QMap>
 #include <QPointF>
+#include <QSet>
 #include <QString>
 #include <optional>
 
@@ -60,12 +61,23 @@ struct ListedPlan {
 };
 struct Delivery;
 class TaisCache;
+// A trace validated against two consecutive archived TAIS observations.
+struct TrackRecovery {
+  static constexpr qint64 maxDurationMs = 60000;
+  QString address;
+  qint64 firstMrt{}, nextMrt{}, receipt{};
+  bool matches(const TrackReport& report) const {
+    return firstMrt == report.mrtMs && address == report.address;
+  }
+};
+using TrackRecoveries = QMap<QString, TrackRecovery>;
 class Traffic {
  public:
   ~Traffic();
   void reset();
   bool acknowledgeHandoff(const QString& number, const QString& tcp);
-  bool advance(const TaisCache& cache, qint64 ms);
+  bool advance(const TaisCache& cache, qint64 ms,
+               const TrackRecoveries* recoveries = nullptr);
   bool receiving(qint64 ms) const {
     return lastReceipt_ && *lastReceipt_ <= ms &&
            ms - *lastReceipt_ < coastSeconds * 1000;
@@ -74,18 +86,23 @@ class Traffic {
     return deletedPlans_.contains(key);
   }
   bool initialized() const { return cursor_.has_value(); }
-  const QMap<QString, RadarTrack>& tracks() const { return tracks_; }
+  const QMap<QString, RadarTrack>& tracks() const {
+    return hidden_.isEmpty() ? tracks_ : visible_;
+  }
+  const QMap<QString, RadarTrack>& fusionCandidates() const { return tracks_; }
   const QMap<QString, ListedPlan>& flightPlans() const { return plans_; }
   static constexpr int coastSeconds = 30;
   static constexpr int ownershipLookbehindSeconds = 300;
 
  private:
-  void apply(const TrackReport& report, qint64 receiptMs, bool history);
+  void apply(const TrackReport& report, qint64 receiptMs, bool history,
+             const TrackRecoveries& recoveries);
   void updatePlan(const TrackReport& report, qint64 receiptMs);
   QMap<QString, ListedPlan> plans_;
   QMap<QString, qint64> deletedPlans_;
   QMap<QString, QString> trackPlans_;
-  QMap<QString, RadarTrack> tracks_;
+  QMap<QString, RadarTrack> tracks_, visible_;
+  QSet<QString> hidden_;
   QMap<QString, qint64> dropped_;
   std::optional<qint64> cursor_, lastReceipt_;
   quint64 revision_{};

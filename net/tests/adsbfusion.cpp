@@ -67,6 +67,20 @@ class AssistedTest : public QObject {
     right.timeMs = a.timeMs + 20001;
     QVERIFY(!AssistedSegment::between(a, right, slice()));
   }
+  void recoveryBoundaries() {
+    auto chain = slice();
+    const auto mid = TrajectoryAnchor{6000, chain.points[2].position, {}};
+    QVERIFY(RecoveryPath::between(a, mid, 11000, chain));
+    QVERIFY(!RecoveryPath::between(a, mid, 11001, chain));
+    auto mismatch = mid;
+    mismatch.position.ry() += .002;
+    QVERIFY(!RecoveryPath::between(a, mismatch, 11000, chain));
+    chain.points[3].source = adsb::Source::Mlat;
+    QVERIFY(!RecoveryPath::between(a, mid, 11000, chain));
+    chain.points[3].source = adsb::Source::Adsb;
+    chain.points[3].breakBefore = true;
+    QVERIFY(!RecoveryPath::between(a, mid, 11000, chain));
+  }
   void reject() {
     auto check = [](auto mutate) {
       auto s = slice();

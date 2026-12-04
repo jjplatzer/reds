@@ -146,6 +146,8 @@ void Traffic::reset() {
   if (pending_) pending_->work.cancel();
   pending_.reset();
   tracks_.clear();
+  visible_.clear();
+  hidden_.clear();
   dropped_.clear();
   plans_.clear();
   deletedPlans_.clear();
@@ -155,9 +157,11 @@ void Traffic::reset() {
 }
 bool Traffic::acknowledgeHandoff(const QString& number, const QString& tcp) {
   auto it = tracks_.find(number);
-  if (tcp.isEmpty() || it == tracks_.end() || it->formerOwner != tcp)
+  if (hidden_.contains(number) || tcp.isEmpty() || it == tracks_.end() ||
+      it->formerOwner != tcp)
     return false;
   it->formerOwner.clear();
+  if (!hidden_.isEmpty()) visible_[number] = *it;
   if (auto plan = plans_.find(trackPlans_.value(number)); plan != plans_.end())
     plan->formerOwner.clear();
   return true;
@@ -254,7 +258,8 @@ bool startsGeneration(qint64 previousMrt, const QString& previousAddress,
            address != previousAddress));
 }
 
-void Traffic::apply(const TrackReport& r, qint64 receipt, bool history) {
+void Traffic::apply(const TrackReport& r, qint64 receipt, bool history,
+                    const TrackRecoveries& recoveries) {
   QString key = r.number;
   if (key.isEmpty()) {
     updatePlan(r, receipt);
@@ -277,8 +282,13 @@ void Traffic::apply(const TrackReport& r, qint64 receipt, bool history) {
     if (!r.location || r.mrtMs + coastSeconds * 1000 < receipt) return;
     updatePlan(r, receipt);
     auto& t = tracks_[key];
-    if (startsGeneration(t.report.mrtMs, t.report.address, receipt, r.mrtMs,
-                         r.address, r.newTrack))
+    const auto proof = recoveries.constFind(key);
+    const bool recovered =
+        proof != recoveries.cend() && proof->matches(t.report) &&
+        proof->nextMrt == r.mrtMs && proof->receipt == receipt &&
+        proof->address == r.address && !r.newTrack;
+    if (!recovered && startsGeneration(t.report.mrtMs, t.report.address,
+                                       receipt, r.mrtMs, r.address, r.newTrack))
       t = {};
     if (history && t.report.location && r.mrtMs > t.report.mrtMs) {
       t.history.append({t.report.mrtMs, *t.report.location, t.report.altitude});
@@ -330,7 +340,10 @@ void Traffic::apply(const TrackReport& r, qint64 receipt, bool history) {
   }
 }
 
-bool Traffic::advance(const TaisCache& cache, qint64 ms) {
+bool Traffic::advance(const TaisCache& cache, qint64 ms,
+                      const TrackRecoveries* recovery) {
+  static const TrackRecoveries empty;
+  const auto& recoveries = recovery ? *recovery : empty;
   const qint64 through = ms * 1000000 + 1;
   bool changed = false;
   const auto latest = pending_ ? std::optional(pending_->through) : cursor_;
@@ -346,17 +359,37 @@ bool Traffic::advance(const TaisCache& cache, qint64 ms) {
     for (const auto& batch : pending_->work.takeResult()) {
       for (const auto& report : batch.reports) {
         if (!report.number.isEmpty()) lastReceipt_ = batch.receivedMs;
-        apply(report, batch.receivedMs, !pending_->seed);
+        apply(report, batch.receivedMs, !pending_->seed, recoveries);
       }
     }
     cursor_ = pending_->through;
     pending_.reset();
     changed = true;
   }
-  if (!changed && cursor_ && through == *cursor_) return false;
-  const auto expired = tracks_.removeIf([ms](auto it) {
-    return it.value().report.mrtMs + coastSeconds * 1000 <= ms;
+  QSet<QString> hidden;
+  const auto expired = tracks_.removeIf([&](auto it) {
+    const auto& r = it.value().report;
+    if (r.mrtMs + coastSeconds * 1000 > ms) return false;
+    if (!recovery || r.address.isEmpty() || r.frozen || r.pseudo ||
+        r.status.startsWith("coast") ||
+        ms - r.mrtMs > TrackRecovery::maxDurationMs)
+      return true;
+    const auto proof = recoveries.constFind(it.key());
+    // Retain a confirmed track while its successor is queued for decoding.
+    if (proof == recoveries.cend() || !proof->matches(r) ||
+        (ms > proof->receipt && cursor_ && *cursor_ / 1000000 > proof->receipt))
+      hidden.insert(it.key());
+    return false;
   });
+  changed |= hidden != hidden_;
+  hidden_ = std::move(hidden);
+  if (changed || expired) {
+    visible_.clear();
+    if (!hidden_.isEmpty()) {
+      visible_ = tracks_;
+      for (const auto& number : hidden_) visible_.remove(number);
+    }
+  }
   dropped_.removeIf(
       [ms](auto it) { return it.value() + coastSeconds * 1000 <= ms; });
   changed = changed || expired;
