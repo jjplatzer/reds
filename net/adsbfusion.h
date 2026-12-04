@@ -1,7 +1,21 @@
 #pragma once
+#include <QMap>
+
 #include "adsbtrace.h"
 #include "trajectory.h"
 namespace stars::net {
+class RecoveryPath {
+ public:
+  static std::optional<RecoveryPath> between(const TrajectoryAnchor& first,
+                                             const TrajectoryAnchor& next,
+                                             qint64 receipt,
+                                             const adsb::Slice& slice);
+  // Valid from the first measurement through the successor's receipt.
+  QPointF at(qint64 when) const;
+
+ private:
+  QMap<qint64, QPointF> points_;
+};
 class AssistedSegment {
  public:
   static std::optional<AssistedSegment> between(

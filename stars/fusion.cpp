@@ -15,6 +15,7 @@ void Fusion::clearInterests() {
   if (service_)
     for (const auto& interest : interests_) service_->release(interest.id);
   interests_.clear();
+  recoveries_.clear();
   counts_ = {};
   retry_ = QDeadlineTimer(QDeadlineTimer::Forever);
 }
@@ -24,6 +25,7 @@ void Fusion::setAssistance(bool enabled, net::adsb::Service* service,
   service_ = service;
   owner_ = owner;
   if (assisted_ != enabled) qCInfo(fusionLog) << "ADS-B assistance" << enabled;
+  for (auto& trail : trails_) trail.recoveredMs = 0;
   assisted_ = enabled;
   dirty_ = true;
 }
@@ -177,14 +179,14 @@ void Fusion::index(QPromise<Index>& work,
         if (!d.root.isEmpty() && d.root != "TATrackAndFlightPlan") continue;
         for (const auto& r : net::parseTrackReports(d.body, d.facility)) {
           if (r.number.isEmpty()) continue;
-          rows->append(
-              {r.number,
-               r.address,
-               {r.mrtMs, r.location.value_or(QPointF{}), r.velocity},
-               d.receivedNs,
-               r.location && !r.frozen && !r.status.startsWith("coast"),
-               r.status == "drop",
-               r.newTrack});
+          rows->append({r.number,
+                        r.address,
+                        {r.mrtMs, r.location.value_or(QPointF{}), r.velocity},
+                        d.receivedNs,
+                        r.location && !r.pseudo && !r.frozen &&
+                            !r.status.startsWith("coast"),
+                        r.status == "drop",
+                        r.newTrack});
         }
       }
       parsed = {window.value(), rows};
@@ -231,6 +233,13 @@ void Fusion::index(QPromise<Index>& work,
                    runs.last().points.last()->anchor, m.anchor)
                    .has_value();
       if (!join) {
+        if (state.continuous && !m.acquisition && !m.address.isEmpty() &&
+            state.address == m.address && time > state.lastMrt &&
+            (time - state.lastMrt > net::TrajectorySegment::maxGapMs ||
+             receipt - state.lastMrt > net::Traffic::coastSeconds * 1000) &&
+            receipt >= time &&
+            receipt - state.lastMrt <= net::TrackRecovery::maxDurationMs)
+          runs.last().recoveryEnd = &m;
         endRun();
         runs.append(Run{});
       }
@@ -314,6 +323,7 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
   epoch_ = epoch;
   historyCount_ = historyCount;
   displayed_.clear();
+  recoveries_.clear();
   counts_.current = counts_.history = 0;
   for (const auto& track : tracks) {
     const auto& r = track.report;
@@ -348,10 +358,32 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
       }
       match = &run;
     }
-    if (!match || (match->discontinuity && epoch >= *match->discontinuity))
+    if (!match) continue;
+    const auto* last = match->points.last();
+    const auto* next = match->recoveryEnd;
+    std::optional<net::RecoveryPath> recovery;
+    if (assisted_ && next && last->anchor.timeMs == r.mrtMs) {
+      auto key = net::adsb::normalizeIcao(r.address);
+      auto interest = key ? interests_.constFind(*key) : interests_.cend();
+      if (interest != interests_.cend()) {
+        auto day =
+            QDateTime::fromMSecsSinceEpoch(r.mrtMs, QTimeZone::utc()).date();
+        if (auto slice = interest->slices.value(day)) {
+          const auto receipt = next->receiptNs / 1000000;
+          recovery = net::RecoveryPath::between(last->anchor, next->anchor,
+                                                receipt, *slice);
+          if (recovery)
+            recoveries_.insert(
+                r.number, {r.address, r.mrtMs, next->anchor.timeMs, receipt});
+        }
+      }
+    }
+    if (!recovery && match->discontinuity && epoch >= *match->discontinuity)
       continue;
     const auto sample = [&](qint64 when) -> std::optional<QPointF> {
       const auto& points = match->points;
+      if (recovery && when >= r.mrtMs && when <= next->receiptNs / 1000000)
+        return recovery->at(when);
       if (when < track.firstMrtMs || when > points.last()->anchor.timeMs)
         return {};
       const auto hi = std::ranges::lower_bound(
@@ -399,13 +431,22 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     };
     // Past the run endpoint, the latest received TAIS report can still be
     // older than the position already reconstructed from the archive.
-    const auto displayTime =
-        std::min(epoch, match->points.last()->anchor.timeMs);
+    const auto displayTime = std::min(
+        epoch, recovery ? next->receiptNs / 1000000 : last->anchor.timeMs);
     FusionTrack display{sample(displayTime).value_or(*r.location), {}};
     constexpr qint64 historyInterval = 4500;
     const auto historyEpoch =
         epoch - (epoch - track.firstMrtMs) % historyInterval;
     auto& trail = trails_[r.number];
+    if (recovery) {
+      trail.recoveredMs = displayTime;
+      trail.recoveredPosition = display.position;
+    } else if (assisted_ && trail.recoveredMs > displayTime &&
+               epoch >= trail.recoveredMs) {
+      // The next report has arrived, but a later bracket might still be
+      // loading. Keep the position already shown through receipt latency.
+      display.position = trail.recoveredPosition;
+    }
     trail.generation = track.firstMrtMs;
     trail.address = r.address;
     for (int i = 1; i <= historyCount; ++i) {

@@ -18,6 +18,7 @@ enum class TrajectoryMethod { Linear, Hermite };
 
 class TrajectorySegment {
  public:
+  static constexpr qint64 maxGapMs = 20000;
   // The caller must establish lifecycle continuity before joining two anchors.
   static std::optional<TrajectorySegment> between(const TrajectoryAnchor& first,
                                                   const TrajectoryAnchor& last);

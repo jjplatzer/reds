@@ -32,6 +32,7 @@ class Fusion {
     QMap<QString, quint64> rejectedByReason;
     int subscriptions{}, accepted{}, rejected{}, current{}, history{};
   };
+  const net::TrackRecoveries& recoveries() const { return recoveries_; }
   Counts counts() const { return counts_; }
   bool update(const net::TaisCache::Snapshots& snapshots,
               const QMap<QString, net::RadarTrack>& tracks, qint64 playbackMs,
@@ -58,6 +59,7 @@ class Fusion {
     QList<const Measurement*> points;
     // First epoch at which this run can no longer supply even a history trail.
     std::optional<qint64> discontinuity;
+    const Measurement* recoveryEnd{};
   };
   using Runs = QMap<QString, QList<Run>>;
   struct Index {
@@ -84,6 +86,7 @@ class Fusion {
 
   QDeadlineTimer retry_{QDeadlineTimer::Forever};
   Counts counts_;
+  net::TrackRecoveries recoveries_;
   quint64 revision_{};
   bool assisted_{};
   QFuture<Index> pending_;
@@ -98,6 +101,8 @@ class Fusion {
     qint64 generation{};
     QString address;
     QMap<qint64, QPointF> dots;
+    qint64 recoveredMs{};
+    QPointF recoveredPosition;
   };
   QMap<QString, Trail> trails_;
   QMap<QString, FusionTrack> displayed_;

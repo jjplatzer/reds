@@ -66,18 +66,22 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
     selections_.clear();
   }
   trafficMs_ = ms;
-  const bool changed = traffic_.advance(cache, ms);
+  const bool changed = traffic_.advance(
+      cache, ms,
+      fusion_.assisted() && fusion_.mode() != ReconstructionMode::Original
+          ? &fusion_.recoveries()
+          : nullptr);
   const bool wasAvailable = archiveAvailable_;
   archiveAvailable_ = cache.availableAt(ms / 1000) && traffic_.initialized();
   if (automaticConsolidation_ && (changed || wasAvailable != archiveAvailable_))
     updateConsolidation();
   atpa_.update(traffic_.tracks(), changed);
   updateMsaw(changed);
-  const bool displayChanged =
-      fusion_.update(fusion_.mode() == ReconstructionMode::Original
-                         ? net::TaisCache::Snapshots{}
-                         : cache.snapshots(),
-                     traffic_.tracks(), ms, prefs_.historyCount, changed);
+  const bool displayChanged = fusion_.update(
+      fusion_.mode() == ReconstructionMode::Original
+          ? net::TaisCache::Snapshots{}
+          : cache.snapshots(),
+      traffic_.fusionCandidates(), ms, prefs_.historyCount, changed);
   const auto revision =
       planTraces_.isEmpty() ? 0 : net::adsb::Service::shared().revision();
   if (changed || ms / 1000 != listSecond_ || revision != planTraceRevision_) {
