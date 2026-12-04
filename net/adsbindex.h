@@ -8,7 +8,7 @@ namespace stars::net::adsb {
 constexpr qint64 kMiB = 1024 * 1024;
 constexpr qint64 kCompressedLimit = 16 * kMiB;
 std::optional<QString> normalizeIcao(QStringView address);
-QUrl indexUrl(QDate date, bool legacy = false);
+QUrl indexUrl(QDate date);
 
 struct Part {
   QUrl url;

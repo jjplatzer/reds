@@ -35,7 +35,6 @@ struct Job {
   qint64 begin{}, end{}, size{};
   std::vector<Span> spans;
   size_t next{};
-  bool legacyIndex = false;
   QByteArray body;
   QPointer<Transfer> transfer;
   QElapsedTimer clock;
@@ -298,7 +297,7 @@ struct Service::Impl {
   }
   void fetch(const std::shared_ptr<Job>& j) {
     std::optional<Span> span;
-    QUrl url = indexUrl(j->day, j->legacyIndex);
+    QUrl url = indexUrl(j->day);
     if (!j->spans.empty()) {
       span = j->spans.at(j->next);
       url = span->part.url;
@@ -306,8 +305,7 @@ struct Service::Impl {
         return fail(j, Availability::TemporaryFailure, 300);
       ++stats.ranges;
     }
-    if (j->next == 0 && !j->legacyIndex)
-      j->deadline = QDeadlineTimer(opts.http.deadlineMs);
+    if (j->next == 0) j->deadline = QDeadlineTimer(opts.http.deadlineMs);
     if (j->deadline.hasExpired())
       return fail(j, Availability::TemporaryFailure);
     auto timeout = opts.http;
@@ -324,10 +322,6 @@ struct Service::Impl {
           if (!r.error.isEmpty()) {
             qCDebug(adsbLog)
                 << "HTTP failure" << url.host() << r.status << j->day;
-            if (r.status == 404 && j->address.isEmpty() && !j->legacyIndex) {
-              j->legacyIndex = true;
-              return fetch(j);
-            }
             if (r.status == 404)
               return fail(j,
                           j->address.isEmpty() ? Availability::IndexUnavailable
