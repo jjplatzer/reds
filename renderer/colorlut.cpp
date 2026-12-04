@@ -44,8 +44,15 @@ auto profile(cmsContext ctx, ProfileBytes bytes) {
 }
 }  // namespace
 
-std::string displayProfileName(ProfileBytes bytes) {
+std::string displayProfileName(ProfileBytes bytes, ProfileUse use) {
   auto p = profile(nullptr, bytes);
+  // RGB/display headers alone do not guarantee usable colorant/TRC or LUT tags.
+  auto xyz = own<cmsCloseProfile>(cmsCreateXYZProfile());
+  const bool source = use == ProfileUse::Reference;
+  auto probe = own<cmsDeleteTransform>(cmsCreateTransform(
+      source ? p.get() : xyz.get(), source ? TYPE_RGB_FLT : TYPE_XYZ_FLT,
+      source ? xyz.get() : p.get(), source ? TYPE_XYZ_FLT : TYPE_RGB_FLT,
+      INTENT_RELATIVE_COLORIMETRIC, cmsFLAGS_NOCACHE | cmsFLAGS_NOOPTIMIZE));
   char text[512]{};
   cmsGetProfileInfoASCII(p.get(), cmsInfoDescription, "en", "US", text,
                          sizeof(text));

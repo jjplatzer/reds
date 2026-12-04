@@ -27,7 +27,6 @@ QByteArray readProfile(const QString& path) {
   auto data = in.read(renderer::maxProfileBytes + 1);
   if (data.isEmpty() || !in.atEnd())
     throw std::runtime_error("Empty or oversized ICC file");
-  renderer::displayProfileName(bytes(data));
   return data;
 }
 }  // namespace
@@ -186,17 +185,19 @@ bool DisplaySettings::apply(const QJsonObject& s) {
             ? QStringLiteral("sRGB")
             : QString::fromStdString(renderer::displayProfileName(
                   bytes(readProfile(s["destinationProfilePath"].toString()))));
+    auto ref = s["reference"].toString("barco471");
+    QByteArray source;
+    if (ref == "custom") {
+      source = readProfile(s["referenceProfilePath"].toString());
+      renderer::displayProfileName(bytes(source),
+                                   renderer::ProfileUse::Reference);
+    }
     if (!s["enabled"].toBool()) {
       fail(tr("Emulation disabled"));
       return true;
     }
-    auto ref = s["reference"].toString("barco471");
-    QByteArray source;
-    if (ref != "srgb")
-      source = readProfile(
-          ref == "custom"
-              ? s["referenceProfilePath"].toString()
-              : QStringLiteral(":/resources/profiles/barco471.icc"));
+    if (ref == "barco471")
+      source = readProfile(QStringLiteral(":/resources/profiles/barco471.icc"));
     bool preserve = s["preserveWhitePoint"].toBool(true);
     if (!output_.gpu().colorManaged() || source != lastSource_ ||
         preserve != lastPreserve_) {
