@@ -42,6 +42,7 @@ Environment:
 
 Requires CMake, a C++20 compiler, zlib, and Qt 6.5+ with Widgets, Svg, Network, Concurrent, and ShaderTools.
 SDL3 and Zstandard are fetched automatically if not installed.
+Display emulation uses LittleCMS 2 (installed library or pinned source fallback).
 On macOS, CMake also produces the stars.app bundle in the build directory.
 EOF
             exit 0

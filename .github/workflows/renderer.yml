@@ -8,6 +8,8 @@ on:
       - 'CMakeLists.txt'
       - 'resources/bmp/**'
       - 'resources/cur/**'
+      - 'resources/profiles/**'
+      - 'cmd/barco/**'
       - '.github/workflows/renderer.yml'
   pull_request:
     paths:
@@ -16,6 +18,8 @@ on:
       - 'CMakeLists.txt'
       - 'resources/bmp/**'
       - 'resources/cur/**'
+      - 'resources/profiles/**'
+      - 'cmd/barco/**'
       - '.github/workflows/renderer.yml'
   workflow_dispatch:
 
@@ -58,7 +62,7 @@ jobs:
           modules: qtshadertools
           cache: true
       - name: Configure
-        run: cmake -S . -B build -DSTARS_UI=OFF -DSTARS_BUNDLED_ZSTD=ON -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build -DSTARS_UI=OFF -DSTARS_BUNDLED_ZSTD=ON -DSTARS_BUNDLED_LCMS=ON -DCMAKE_BUILD_TYPE=Release
       - name: Build C++20 renderer and shaders
         run: cmake --build build --config Release --parallel 4
       - name: Test command replay and assets

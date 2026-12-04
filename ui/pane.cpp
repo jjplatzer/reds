@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <QApplication>
+#include <QColorSpace>
 #include <QDateTimeEdit>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -27,6 +28,7 @@
 #include "../stars/stars.h"
 #include "adaptation.h"
 #include "alertaudio.h"
+#include "displaysettings.h"
 #include "itws.h"
 #include "metar.h"
 #include "native.h"
@@ -60,6 +62,7 @@ enum TitleButton {
   hz1Button,
   hz2Button,
   adsbButton,
+  displayButton,
   popupBackground
 };
 struct MenuAction {
@@ -94,13 +97,15 @@ constexpr MenuAction menuActions[]{
      QT_TRANSLATE_NOOP("stars::ui::Pane", "Reconstructed Positions: 2 Hz"),
      Qt::Key_unknown},
     {adsbButton, QT_TRANSLATE_NOOP("stars::ui::Pane", "Use ADS-B Enhancement"),
+     Qt::Key_unknown},
+    {displayButton, QT_TRANSLATE_NOOP("stars::ui::Pane", "Display Settings…"),
      Qt::Key_unknown}};
 constexpr int titleStart = 4 * menuWidth;
 constexpr int sectionHeading = 20, separatorHeight = 9, actionHeight = 30,
               sectionGap = 14;
 constexpr int sectionHeight = sectionHeading + separatorHeight + actionHeight;
 constexpr int basePopupHeight =
-    2 * sectionHeight + sectionGap + 7 * actionHeight;
+    2 * sectionHeight + sectionGap + 8 * actionHeight;
 int sectionTop(int action) {
   return barHeight +
          (action == settingsButton ? 0 : sectionHeight + sectionGap);
@@ -146,6 +151,7 @@ struct Pane::Impl {
   renderer::TextureID texture{};
   std::unique_ptr<STARSPane> scope;
   Adaptation adaptation;
+  std::unique_ptr<DisplaySettings> display;
   Playback playback;
   net::TaisCache tais;
   std::unique_ptr<Weather> weather;
@@ -259,6 +265,7 @@ struct Pane::Impl {
     }
     cursors.reset();
     if (window) windows.erase(SDL_GetWindowID(window));
+    display.reset();
     output.reset();
     if (device) SDL_DestroyGPUDevice(device);
     if (window) SDL_DestroyWindow(window);
@@ -447,7 +454,10 @@ struct Pane::Impl {
       QCoreApplication::quit();
     } else if (e.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED) {
       fitCurrentDisplay();
+      if (display) display->refresh();
       dirty = true;
+    } else if (e.type == SDL_EVENT_WINDOW_ICCPROF_CHANGED) {
+      if (display) display->refresh();
     } else if (e.type == SDL_EVENT_KEY_UP &&
                (e.key.key == SDLK_F1 || e.key.key == SDLK_LCTRL ||
                 e.key.key == SDLK_RCTRL))
@@ -621,6 +631,10 @@ struct Pane::Impl {
       if (b == pressed) {
         if (b == Menu) setMenuOpen(!menuOpen);
         if (b == settingsButton) openSettings();
+        if (b == displayButton) {
+          setMenuOpen(false);
+          display->edit();
+        }
         if (b >= originalButton && b <= hz2Button &&
             persist("positionHz", b - originalButton)) {
           scope->setReconstructionMode(
@@ -807,7 +821,7 @@ struct Pane::Impl {
     }
     return image;
   }
-  renderer::CmdBuffer commands() {
+  renderer::CmdBuffer commands(renderer::CmdBuffer* chrome = nullptr) {
     int w, h, pw, ph;
     require(SDL_GetWindowSize(window, &w, &h));
     require(SDL_GetWindowSizeInPixels(window, &pw, &ph));
@@ -865,23 +879,24 @@ struct Pane::Impl {
       dirty = true;
     }
     scope->draw(cb, useFontB ? fontB : fontA, w, h, pw, ph, barHeight);
+    auto& overlay = chrome ? *chrome : cb;
     if (!playback.selected()) {
       // VICE's pause overlay sits 95–125 logical pixels below the pane top.
       const float center = w * 0.5f;
       constexpr float top = barHeight + 95.f;
-      cb.loadProjectionMatrix(renderer::screenOrtho(float(w), float(h)));
+      overlay.loadProjectionMatrix(renderer::screenOrtho(float(w), float(h)));
       renderer::ColoredTrianglesBuilder background;
       background.addQuad({center - 180, top}, {center + 180, top},
                          {center + 180, top + 30}, {center - 180, top + 30},
                          {1, 0, 0});
-      background.generateCommands(cb);
+      background.generateCommands(overlay);
       constexpr std::string_view label = "NO RECORDER LINK";
       const auto& font = fontA.sizes[3];
       const auto bounds = font.measure(label);
       renderer::TextBuilder text;
       text.addText(font, label,
                    {center - bounds.x / 2, top + 15 - bounds.y / 2});
-      text.generateCommands(cb, fontA.textures[3]);
+      text.generateCommands(overlay, fontA.textures[3]);
     }
     if (dirty || lastSize != QSize(pw, ph)) {
       auto image = toolbar(w, pw);
@@ -897,14 +912,14 @@ struct Pane::Impl {
       lastSize = {pw, ph};
       dirty = false;
     }
-    cb.loadProjectionMatrix(renderer::screenOrtho(float(pw), float(ph)));
-    cb.setRGB({1, 1, 1});
+    overlay.loadProjectionMatrix(renderer::screenOrtho(float(pw), float(ph)));
+    overlay.setRGB({1, 1, 1});
     const float bottom = float(std::lround(
         double(barHeight + (menuOpen ? popupHeight() : 0)) * pw / w));
     renderer::TexturedTrianglesBuilder b;
     b.addQuad({0, 0}, {0, 0}, {float(pw), 0}, {1, 0}, {float(pw), bottom},
               {1, 1}, {0, bottom}, {0, 1});
-    b.generateCommands(cb, texture);
+    b.generateCommands(overlay, texture);
     return cb;
   }
   void tick() {
@@ -913,13 +928,27 @@ struct Pane::Impl {
       if (e.type == SDL_EVENT_QUIT) {
         QCoreApplication::quit();
         return;
+      } else if (e.type == SDL_EVENT_DISPLAY_ADDED ||
+                 e.type == SDL_EVENT_DISPLAY_REMOVED) {
+        for (auto [id, pane] : windows)
+          if (pane->display) pane->display->refresh();
       } else if (auto* window = SDL_GetWindowFromEvent(&e)) {
         if (auto it = windows.find(SDL_GetWindowID(window));
             it != windows.end())
           it->second->event(e);
       }
     }
-    if (!closing) output->tryDraw(commands());
+    if (closing) return;
+    if (output->gpu().colorManaged()) {
+      renderer::CmdBuffer chrome;
+      auto radar = commands(&chrome);
+      try {
+        output->tryDraw(radar, chrome);
+      } catch (const std::exception& e) {
+        display->fail(QString::fromUtf8(e.what()));
+      }
+    } else
+      output->tryDraw(commands());
   }
 };
 std::map<SDL_WindowID, Pane::Impl*> Pane::Impl::windows;
@@ -1004,6 +1033,9 @@ Pane::Pane(const QString& title, QObject* parent, const QString& position,
   qCInfo(rendererLog) << "Radar GPU backend"
                       << SDL_GetGPUDeviceDriver(p.device);
   p.output = std::make_unique<renderer::Window>(p.device, p.window);
+  p.display = std::make_unique<DisplaySettings>(
+      p.window, *p.output,
+      [&p](const QJsonObject& value) { return p.persist("display", value); });
   p.output->useTimerPacing();
   p.fontB.upload(p.output->gpu());
   p.fontA.upload(p.output->gpu());
@@ -1066,6 +1098,7 @@ void Pane::configureMenu(const QJsonObject& settings, SaveMenuSetting save) {
   if (settings.value("itws").toBool() != bool(p.itws)) p.toggleItws();
   p.dirty = true;
   p.saveMenu = std::move(save);
+  p.display->configure(settings.value("display").toObject());
 }
 void Pane::configurePrefSets(const QJsonObject& sets, SavePrefSets save) {
   impl_->scope->configurePrefSets(sets, std::move(save));
@@ -1147,13 +1180,16 @@ void Pane::raise() {
   impl_->fitCurrentDisplay();
   SDL_RaiseWindow(impl_->window);
 }
-QImage Pane::snapshot() {
+QImage Pane::snapshot(bool simulated) {
   auto& p = *impl_;
-  auto cb = p.commands();
+  bool managed = simulated && p.output->gpu().colorManaged();
+  renderer::CmdBuffer chrome;
+  auto cb = p.commands(managed ? &chrome : nullptr);
   auto size = p.output->pixels();
   SDL_GPUTextureCreateInfo info{};
   info.type = SDL_GPU_TEXTURETYPE_2D;
-  info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+  info.format = managed ? SDL_GetGPUSwapchainTextureFormat(p.device, p.window)
+                        : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
   info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
   info.width = Uint32(size.x);
   info.height = Uint32(size.y);
@@ -1165,9 +1201,14 @@ QImage Pane::snapshot() {
   try {
     command = SDL_AcquireGPUCommandBuffer(p.device);
     require(command);
-    p.output->gpu().encode(
-        command, texture, info.format, info.width, info.height,
-        p.output->gpu().prepare(cb, info.width, info.height));
+    if (managed)
+      p.output->gpu().encodeColor(
+          command, texture, info.width, info.height,
+          p.output->gpu().prepare(cb, info.width, info.height));
+    p.output->gpu().encode(command, texture, info.format, info.width,
+                           info.height,
+                           p.output->gpu().prepare(managed ? chrome : cb,
+                                                   info.width, info.height));
     auto* submitted = command;
     command = nullptr;
     require(SDL_SubmitGPUCommandBuffer(submitted));
@@ -1178,6 +1219,7 @@ QImage Pane::snapshot() {
                   QImage::Format_RGBA8888);
     auto copy = result.mirrored(false, true);
     SDL_ReleaseGPUTexture(p.device, texture);
+    if (simulated) copy.setColorSpace(QColorSpace::SRgb);
     return copy;
   } catch (...) {
     if (command) SDL_CancelGPUCommandBuffer(command);

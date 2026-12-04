@@ -23,12 +23,17 @@ class Window {
   // Skip a frame when SDL reports too many frames in flight.
   // No pending command buffer or geometry is retained on a skipped frame.
   bool tryDraw(const CmdBuffer& buffer);
+  bool tryDraw(const CmdBuffer& radar, const CmdBuffer& chrome);
+  void setColorLut(const ColorLut& lut) {
+    gpu_.setColorLut(lut, SDL_GetGPUSwapchainTextureFormat(device_, window_));
+  }
   PointVertex pixels() const;
   const Stats& stats() const { return stats_; }
 
  private:
   template <class Buffer>
-  bool present(const Buffer& buffer, bool wait);
+  bool present(const Buffer& buffer, bool wait,
+               const CmdBuffer* chrome = nullptr);
   SDL_GPUDevice* device_;
   SDL_Window* window_;
   Gpu gpu_;

@@ -1,6 +1,7 @@
 find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Svg Network Concurrent)
 
 add_library(stars_ui OBJECT
+    displaysettings.cpp displaysettings.h
     adaptation.cpp adaptation.h
     palette.cpp palette.h
     playback.cpp playback.h
