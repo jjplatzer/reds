@@ -114,3 +114,11 @@ The separate FAA 2008 Fitted entry keeps D75 and gamma 2.2, fits native
 primaries and offers finite LCD black, contrast and ambient veil. It uses
 a 49³ signed interpolation LUT; other entries keep the original 33³ LUT.
 See docs/barco/report.txt for the evidence, validation and reproduction steps.
+
+Barco ISIS MDP-471 (FAA Constrained) is a third comparison option. It shares
+the FAA Fitted tone curve, white point, LCD contrast, ambient veil and LUT.
+Its matrix minimizes distance to the original Rec.709-primary matrix subject
+to the FAA intervals. This is a regularization preference, not new evidence
+about the monitor. See docs/barco/constrained/report.txt and palette.png for
+the reopened ICC checks and the comparison at default workstation brightness.
+Generate the bundled ICC with the same cmd/barco generator using --constrained.

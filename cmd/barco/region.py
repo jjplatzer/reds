@@ -39,12 +39,12 @@ def axes(drive):
 
 
 class Region:
-    def __init__(self, gamma):
+    def __init__(self, gamma, margin=0):
         self.gamma = gamma
         self.drive = K + (1 - K) * rgb**gamma
         self.y = np.array([axes(d)[1] for d in self.drive])
         a = []
-        for d, lo, hi in zip(self.drive, low, high):
+        for d, lo, hi in zip(self.drive, low + margin, high - margin):
             xyz = axes(d)
             total = xyz.sum(axis=0)
             for i in range(2):
@@ -106,6 +106,48 @@ def write_csv(path, rows):
         writer = csv.DictWriter(f, fieldnames=rows[0], lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
+
+
+def choose(g, kind, w=1, samples=None, margin=0):
+    r = Region(g, margin)
+    if kind == "inner gamut":
+        # Nonnegative barycentric coordinates in a conservative physical triangle.
+        r.a = np.vstack([r.a, *[-np.linalg.solve(WIDE, axes(d)) for d in np.eye(3)]])
+    seed = r.solve(UNIT)
+    if seed is None:
+        return
+
+    def loss(v):
+        m = v.reshape(3, 3)
+        diff = m - BASE
+        if kind == "matrix":
+            return np.sum(diff**2)
+        if kind == "red":
+            return np.sum((m[:2, 0] / m[:, 0].sum() - original[:2]) ** 2)
+        if kind == "palette":
+            return np.mean(((K + (1 - K) * samples**g) @ diff.T) ** 2)
+        ratio_res = (r.y[3:] - ratios[1:, None] * r.y[2]) @ v
+        return (
+            np.sum(diff**2) * 0.1
+            + w * np.sum((ratio_res / 0.175) ** 2)
+            + (g - 2.2) ** 2 * 0.1
+        )
+
+    opt = minimize(
+        loss,
+        seed.x,
+        method="SLSQP",
+        bounds=[(0, None)] * 9,
+        constraints=[
+            dict(type="eq", fun=lambda v: E @ v - white, jac=lambda v: E),
+            dict(type="ineq", fun=lambda v: -r.a @ v, jac=lambda v: -r.a),
+        ],
+        options={"ftol": 1e-12, "maxiter": 300},
+    )
+    if not opt.success:
+        raise RuntimeError(opt.message)
+    assert np.max(r.a @ opt.x) < 1e-8 and np.max(abs(E @ opt.x - white)) < 1e-8
+    return opt.fun, opt.x.reshape(3, 3)
 
 
 def main(out):
@@ -189,51 +231,8 @@ def main(out):
         [s for s in samples if not np.any(np.all(np.isclose(s, rgb), axis=1))]
     )
 
-    def choose(g, kind, w=1):
-        r = Region(g)
-        if kind == "inner gamut":
-            # Nonnegative barycentric coordinates in a conservative physical triangle.
-            r.a = np.vstack(
-                [r.a, *[-np.linalg.solve(WIDE, axes(d)) for d in np.eye(3)]]
-            )
-        seed = r.solve(UNIT)
-        if seed is None:
-            return
-
-        def loss(v):
-            m = v.reshape(3, 3)
-            diff = m - BASE
-            if kind == "matrix":
-                return np.sum(diff**2)
-            if kind == "red":
-                return np.sum((m[:2, 0] / m[:, 0].sum() - original[:2]) ** 2)
-            if kind == "palette":
-                return np.mean(((K + (1 - K) * samples**g) @ diff.T) ** 2)
-            ratio_res = (r.y[3:] - ratios[1:, None] * r.y[2]) @ v
-            return (
-                np.sum(diff**2) * 0.1
-                + w * np.sum((ratio_res / 0.175) ** 2)
-                + (g - 2.2) ** 2 * 0.1
-            )
-
-        opt = minimize(
-            loss,
-            seed.x,
-            method="SLSQP",
-            bounds=[(0, None)] * 9,
-            constraints=[
-                dict(type="eq", fun=lambda v: E @ v - white, jac=lambda v: E),
-                dict(type="ineq", fun=lambda v: -r.a @ v, jac=lambda v: -r.a),
-            ],
-            options={"ftol": 1e-12, "maxiter": 300},
-        )
-        if not opt.success:
-            raise RuntimeError(opt.message)
-        assert np.max(r.a @ opt.x) < 1e-8 and np.max(abs(E @ opt.x - white)) < 1e-8
-        return opt.fun, opt.x.reshape(3, 3)
-
     for name in ["matrix", "red", "palette"]:
-        candidates[name] = (2.2, choose(2.2, name)[1])
+        candidates[name] = (2.2, choose(2.2, name, samples=samples)[1])
     for kind, w in [("soft", 0.1), ("soft", 1), ("soft", 10), ("inner gamut", 1)]:
         trials = [
             (val[0], g, val[1])

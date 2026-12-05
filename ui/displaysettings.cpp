@@ -17,6 +17,9 @@
 
 namespace stars::ui {
 namespace {
+bool fittedReference(const QString& ref) {
+  return ref == "barco471fitted" || ref == "barco471constrained";
+}
 renderer::ProfileBytes bytes(const QByteArray& data) {
   return {reinterpret_cast<const uint8_t*>(data.constData()),
           size_t(data.size())};
@@ -43,6 +46,8 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
                       "barco471");
   reference_->addItem(tr("Barco ISIS MDP-471 (FAA 2008 Fitted)"),
                       "barco471fitted");
+  reference_->addItem(tr("Barco ISIS MDP-471 (FAA Constrained)"),
+                      "barco471constrained");
   reference_->addItem(tr("Standard sRGB"), "srgb");
   reference_->addItem(tr("Custom RGB ICC Profile"), "custom");
   layout->addRow(tr("Reference Display"), reference_);
@@ -94,7 +99,7 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
   ambient_->setSuffix(tr(" cd/m²"));
   fields->addRow(tr("Ambient Veiling Luminance"), ambient_);
   auto update = [=, this] {
-    model->setVisible(reference_->currentData() == "barco471fitted");
+    model->setVisible(fittedReference(reference_->currentData().toString()));
     contrast_->setEnabled(finite_->isChecked());
     black->setText(
         tr("%1 cd/m² at 150 cd/m² white")
@@ -107,7 +112,9 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
   auto* note = new QLabel(
       tr("This experimental fit uses published FAA recommendations for green "
          "and mixed colors. The full Barco measurements are unavailable. "
-         "Nominal black uses the manufacturer’s contrast specification."));
+         "The constrained profile favors proximity to Rec.709 as a modeling "
+         "preference. Nominal black uses the manufacturer’s contrast "
+         "specification."));
   note->setWordWrap(true);
   fields->addRow(note);
   layout->addRow(model);
@@ -239,10 +246,10 @@ bool DisplaySettings::apply(const QJsonObject& s) {
     if (ref == "barco471")
       source = readProfile(QStringLiteral(":/resources/profiles/barco471.icc"));
     float black = 0;
-    const bool fitted = ref == "barco471fitted";
+    const bool fitted = fittedReference(ref);
     if (fitted) {
-      source = readProfile(
-          QStringLiteral(":/resources/profiles/barco471fitted.icc"));
+      source =
+          readProfile(QStringLiteral(":/resources/profiles/%1.icc").arg(ref));
       double contrast = s["contrastRatio"].toDouble(550);
       double ambient = s["ambientLuminance"].toDouble(0);
       if (!(contrast >= 2 && contrast <= 100000 && ambient >= 0 &&

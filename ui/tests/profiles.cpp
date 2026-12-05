@@ -288,13 +288,20 @@ class ProfileUiTest : public QObject {
              simulated.copy(0, 0, raw.width(), 24));
     QCOMPARE(open(), dialog);
     QCOMPARE(ratio->value(), 400.);
+    reference->setCurrentIndex(reference->findData("barco471constrained"));
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QCOMPARE(saved["display"].toObject()["reference"].toString(),
+             "barco471constrained");
+    QCOMPARE(open(), dialog);
+    QCOMPARE(reference->currentData().toString(), "barco471constrained");
+    QCOMPARE(ratio->value(), 400.);
     reference->setCurrentIndex(reference->findData("custom"));
     dialog->findChildren<QLineEdit*>().first()->setText(
         "/missing/reds-display-test.icc");
     buttons->button(QDialogButtonBox::Apply)->click();
     QVERIFY(dialog->isVisible());
     QCOMPARE(saved["display"].toObject()["reference"].toString(),
-             "barco471fitted");
+             "barco471constrained");
     // The same ICC opened as a custom reference has no simulated LCD floor.
     dialog->findChildren<QLineEdit*>().first()->setText(
         ":/resources/profiles/barco471fitted.icc");

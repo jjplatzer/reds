@@ -1,0 +1,46 @@
+Closest-matrix comparison at default TCW DCB brightness
+
+The constrained fit minimizes squared Frobenius distance to the original
+Rec.709-primary matrix over all nonnegative native matrices satisfying D75
+and the eight FAA boxes, each inset by 0.00005 in x and y. This objective
+expresses a regularization preference. It supplies no additional measurement.
+
+Chromaticity after reading ICC D50 colorants and inverting its CHAD:
+Stimulus             x           y       nearest published edge
+Green              0.3299496   0.5400489   0.0000489
+Orange             0.4899509   0.4300528   0.0000491
+History 1          0.1842172   0.1816071   0.0057828
+History 2          0.2016205   0.1900547   0.0000547
+History 3          0.1982129   0.1856885   0.0056885
+History 4          0.1959058   0.1827323   0.0040942
+History 5          0.1931249   0.1791690   0.0068751
+TPA Blue           0.1699441   0.1487818   0.0000559
+
+Native RGB to XYZ (unit white Y):
+[[0.33194997 0.3571579  0.2606003 ]
+ [0.18664045 0.58559228 0.22777088]
+ [0.02121749 0.13916932 1.06599141]]
+
+Encoded sRGB8 with preserved white, nominal contrast and zero ambient veil.
+Original uses ideal black. The two FAA variants use 550:1. Percentages
+are encoded brightness scales before the raw RGBA8 intermediate.
+Field                   DCB      Original        FAA Fitted      FAA Constrained
+Alert datablock         80%      187,0,0       181,77,19       173,35,11
+ATPA alert datablock    80%      187,37,0       182,83,21       173,49,13
+Unowned datablock       80%      0,194,0       70,159,40       90,171,46
+Primary target          80%      14,90,205       0,120,202       14,122,202
+History 1               60%      8,41,121       0,65,119       5,66,119
+History 2               60%      33,35,102       28,57,101       30,56,101
+History 3               60%      21,22,77       18,41,76       19,41,76
+History 4               60%      14,15,64       13,33,64       14,33,64
+History 5               60%      8,8,51       8,25,51       9,25,51
+
+Alert red versus ATPA orange, both at 80%, CIEDE2000:
+Original 3.351; FAA Fitted 1.941; FAA Constrained 2.619.
+Lab D65/2-degree observer uses unrounded, clipped sRGB presentation RGB
+from the CPU LCMS transform. These separations describe the simulated
+image, not the physical monitor or the camera response in the photographs.
+
+Reproduce: build the probe as in ../report.txt, then run from the root:
+python3 -B cmd/barco/constrained.py /tmp/barco-probe docs/barco/constrained
+The offline comparison additionally uses scikit-image for CIEDE2000.

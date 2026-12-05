@@ -10,7 +10,9 @@
 
 int main(int argc, char** argv) {
   const bool fitted = argc == 3 && std::string_view(argv[2]) == "--fitted";
-  if (argc != 2 && !fitted) return 1;
+  const bool constrained =
+      argc == 3 && std::string_view(argv[2]) == "--constrained";
+  if (argc != 2 && !fitted && !constrained) return 1;
   constexpr cmsCIExyY white{0.29902, 0.31485, 1};
   constexpr cmsCIExyYTRIPLE primaries{
       {0.640, 0.330, 1}, {0.300, 0.600, 1}, {0.150, 0.060, 1}};
@@ -18,11 +20,19 @@ int main(int argc, char** argv) {
   constexpr cmsCIExyYTRIPLE fittedPrimaries{{0.556985564, 0.386105680, 1},
                                             {0.320272530, 0.550783890, 1},
                                             {0.165570135, 0.146571297, 1}};
+  // Closest feasible matrix with an inward 0.00005 xy margin.
+  constexpr cmsCIExyYTRIPLE constrainedPrimaries{
+      {0.6149396277, 0.3457473471, 1},
+      {0.3301153891, 0.5412541908, 1},
+      {0.1676632860, 0.1465318653, 1}};
   auto* curve = cmsBuildGamma(nullptr, 2.2);
   if (!curve) return 1;
   cmsToneCurve* curves[]{curve, curve, curve};
-  auto profile = cmsCreateRGBProfile(
-      &white, fitted ? &fittedPrimaries : &primaries, curves);
+  auto profile = cmsCreateRGBProfile(&white,
+                                     constrained ? &constrainedPrimaries
+                                     : fitted    ? &fittedPrimaries
+                                                 : &primaries,
+                                     curves);
   cmsFreeToneCurve(curve);
   if (!profile) return 1;
   auto* name = cmsMLUalloc(nullptr, 1);
@@ -30,8 +40,9 @@ int main(int argc, char** argv) {
   cmsUInt32Number size = 0;
   bool ok = name &&
             cmsMLUsetASCII(name, "en", "US",
-                           fitted ? "Barco ISIS MDP-471 (FAA 2008 Fitted)"
-                                  : "Barco ISIS MDP-471 (Experimental)") &&
+                           constrained ? "Barco ISIS MDP-471 (FAA Constrained)"
+                           : fitted    ? "Barco ISIS MDP-471 (FAA 2008 Fitted)"
+                                       : "Barco ISIS MDP-471 (Experimental)") &&
             cmsWriteTag(profile, cmsSigProfileDescriptionTag, name) &&
             cmsWriteTag(profile, cmsSigLuminanceTag, &luminance) &&
             cmsSaveProfileToMem(profile, nullptr, &size);
