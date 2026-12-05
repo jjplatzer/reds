@@ -22,6 +22,7 @@ qt_add_resources(stars_resources common_resources
         "${PROJECT_SOURCE_DIR}/resources/bmp/oa.bin.zst"
         "${PROJECT_SOURCE_DIR}/resources/bmp/ob.bin.zst"
         "${PROJECT_SOURCE_DIR}/resources/geo/apt.json.zst"
+        "${PROJECT_SOURCE_DIR}/resources/geo/ca.json.zst"
         "${PROJECT_SOURCE_DIR}/resources/geo/tiles.json.zst"
         "${PROJECT_SOURCE_DIR}/resources/cur/dcb.bin.zst"
         "${PROJECT_SOURCE_DIR}/resources/cur/keyboard.bin.zst"
