@@ -183,7 +183,7 @@ class RadarTest : public QObject {
     for (int second = 0; second < 230; second += 2) {
       auto now = start + second * 1000;
       tick(now);
-      for (auto key : pane.playbackConflicts().events().keys()) {
+      for (const auto& key : pane.playbackConflicts().events().keys()) {
         observed.insert(key);
         if (!sample) {
           sample = now;
