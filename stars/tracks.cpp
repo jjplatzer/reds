@@ -258,8 +258,8 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
     return PointVertex{float(p.x()), float(p.y())};
   };
   // Estimated from photographs of operational STARS displays.
-  constexpr float primaryTargetRadius = 6.0f;
-  constexpr float historyTargetRadius = 3.25f;
+  constexpr float primaryTargetRadius = 7.5f;
+  constexpr float historyTargetRadius = 4.0f;
   const auto octagon = [](ColoredTrianglesBuilder& builder, PointVertex c,
                           float radius, RGB color) {
     constexpr float a = .92387953f, b = .38268343f;
