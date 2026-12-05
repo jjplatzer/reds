@@ -14,6 +14,8 @@ enum class ReconstructionMode { Original, Hz1, Hz2 };
 struct FusionTrack {
   QPointF position;
   QList<QPointF> history;
+  std::optional<QPointF>
+      velocity;  // Local trajectory velocity in east/north knots.
 };
 
 // Owned by one pane. Workers capture immutable inputs, never this object.

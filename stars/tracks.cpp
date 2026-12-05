@@ -307,11 +307,14 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
     if (c.x < -300 || c.y < -220 || c.x > size.width() + 300 ||
         c.y > size.height() + 220)
       continue;
-    if (prefs_.ptlHalfMinutes && prefs_.brightness.lines && r.velocity) {
+    const auto* fused = fusion_.display(r.number);
+    const auto& velocity =
+        fused && fused->velocity ? fused->velocity : r.velocity;
+    if (prefs_.ptlHalfMinutes && prefs_.brightness.lines && velocity) {
       const auto selection = selections_.constFind(r.number);
       if (automaticPtl(target) ||
           (selection != selections_.cend() && selection->singlePtl)) {
-        const auto delta = *r.velocity * (prefs_.ptlHalfMinutes / 120.);
+        const auto delta = *velocity * (prefs_.ptlHalfMinutes / 120.);
         const auto scale = radar::longitudeScaleFactorForLat(position.y());
         if (scale > 0 && !delta.isNull()) {
           const auto end =
