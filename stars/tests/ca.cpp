@@ -31,20 +31,21 @@ class ConflictTest : public QObject {
     a.velocity = QPointF(360, 0);
     b.velocity = QPointF(0, 0);
     a.altitude = b.altitude = 5000;
-    QCOMPARE(trackConflict(a, b, 100000), Conflict::CA);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000), Conflict::CA);
+    QCOMPARE(ConflictDetector{5}.trackConflict(a, b, 100000), Conflict::None);
     b.altitude = 5500;
-    QCOMPARE(trackConflict(a, b, 100000), Conflict::None);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000), Conflict::None);
     a.verticalRate = 1200;
     b.verticalRate = 0;
-    QCOMPARE(trackConflict(a, b, 100000), Conflict::CA);
-    QCOMPARE(trackConflict(a, b, 131000), Conflict::None);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000), Conflict::CA);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 131000), Conflict::None);
     b.plan.reset();
     b.beacon = "1200";
     b.location = QPointF(.9 / 60, 0);
     b.altitude = 5495;
-    QCOMPARE(trackConflict(a, b, 100000), Conflict::MCI);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000), Conflict::MCI);
     b.beacon = "9280";
-    QCOMPARE(trackConflict(a, b, 100000), Conflict::None);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000), Conflict::None);
   }
   void resolvingAndContinuing() {
     net::TrackReport a, b;
@@ -58,15 +59,18 @@ class ConflictTest : public QObject {
     a.velocity = QPointF(0, 0);
     b.velocity = QPointF(0, 120);
     a.altitude = b.altitude = 5000;
-    QCOMPARE(trackConflict(a, b, 100000), Conflict::None);
-    QCOMPARE(trackConflict(a, b, 100000, true), Conflict::CA);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000), Conflict::None);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000, true),
+             Conflict::CA);
     b.velocity.reset();
-    QCOMPARE(trackConflict(a, b, 100000), Conflict::CA);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000), Conflict::CA);
     b.altitude = 5400;
-    QCOMPARE(trackConflict(a, b, 100000), Conflict::None);
-    QCOMPARE(trackConflict(a, b, 100000, true), Conflict::CA);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000), Conflict::None);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000, true),
+             Conflict::CA);
     b.altitude = 5401;
-    QCOMPARE(trackConflict(a, b, 100000, true), Conflict::None);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000, true),
+             Conflict::None);
   }
   void disjointIntervals() {
     net::TrackReport a, b;
@@ -83,9 +87,9 @@ class ConflictTest : public QObject {
     a.verticalRate = 0;
     b.verticalRate = 2400;
     // Vertical separation exceeds 300 ft before lateral entry at 10 s.
-    QCOMPARE(trackConflict(a, b, 100000), Conflict::None);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000), Conflict::None);
     b.verticalRate.reset();
-    QCOMPARE(trackConflict(a, b, 100000), Conflict::CA);
+    QCOMPARE(ConflictDetector{}.trackConflict(a, b, 100000), Conflict::CA);
   }
 };
 QTEST_APPLESS_MAIN(ConflictTest)

@@ -26,6 +26,7 @@ class Pane final : public QObject {
   void configureMenu(const QJsonObject& settings, SaveMenuSetting save);
   void configureAtpa(QJsonObject rules,
                      std::function<void(const QJsonObject&)> save);
+  void configureCaLookahead(int seconds, std::function<void(int)> save);
   void configureVfrList(QJsonObject settings,
                         std::function<void(const QJsonObject&)> save);
   void configureBeaconSymbols(QJsonObject symbols,

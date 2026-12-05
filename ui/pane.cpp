@@ -1112,6 +1112,14 @@ void Pane::configureAtpa(QJsonObject rules,
                                     impl_->scope->setAtpaDirections(updated);
                                   });
 }
+void Pane::configureCaLookahead(int seconds, std::function<void(int)> save) {
+  impl_->scope->setCaLookahead(seconds);
+  impl_->adaptation.configureCaLookahead(
+      seconds, [this, save = std::move(save)](int value) {
+        if (save) save(value);
+        impl_->scope->setCaLookahead(value);
+      });
+}
 void Pane::configureVfrList(QJsonObject settings,
                             std::function<void(const QJsonObject&)> save) {
   impl_->scope->setVfrList(settings);

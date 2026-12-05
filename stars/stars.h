@@ -13,6 +13,7 @@
 #include "../radar/latlon.h"
 #include "../renderer/font.h"
 #include "atpa.h"
+#include "ca.h"
 #include "colors.h"
 #include "crda.h"
 #include "datablock.h"
@@ -138,6 +139,7 @@ class STARSPane {
     codes.sort();
     return codes;
   }
+  void setCaLookahead(int seconds) { conflicts_.lookaheadSeconds = seconds; }
   void setVfrList(QJsonObject settings);
   QPointF vfrListPosition() const;
   void setBeaconSymbols(QJsonObject symbols) {
@@ -323,6 +325,7 @@ class STARSPane {
   QList<TowerList> towerLists_;
   QSet<QString> areaAirports_;
   QMap<QString, QStringList> listRows_;
+  ConflictDetector conflicts_;
   QJsonObject vfrList_;
   struct VfrRow {
     qint64 time;

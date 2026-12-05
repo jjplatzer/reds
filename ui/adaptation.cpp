@@ -21,6 +21,7 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <limits>
 
 #include "scrollbar.h"
 #include "theme.h"
@@ -225,6 +226,20 @@ void Adaptation::open() {
                                   changeStipple_);
   auto* font = selectorSection(sections, "Font Set", "fontSet", {"A", "B"},
                                setB_, changeFont_);
+  auto* alerts = section(sections, "Alerts");
+  auto* alertRow = new QHBoxLayout;
+  auto* alertLabel = new QLabel("CA Prediction Lookahead");
+  auto* seconds = new QSpinBox;
+  seconds->setObjectName("caLookaheadSeconds");
+  seconds->setAccessibleName("CA Prediction Lookahead");
+  seconds->setRange(0, std::numeric_limits<int>::max());
+  seconds->setSuffix(" s");
+  seconds->setValue(caLookahead_);
+  alertLabel->setBuddy(seconds);
+  alertRow->addWidget(alertLabel);
+  alertRow->addStretch();
+  alertRow->addWidget(seconds);
+  alerts->addLayout(alertRow);
   auto* qualification = section(sections, "ATPA Qualification");
   auto* volumeRows = new QWidget;
   auto* volumeGrid = new QGridLayout(volumeRows);
@@ -399,7 +414,12 @@ void Adaptation::open() {
           row.input->setVisible(match);
         }
         palette->parentWidget()->setVisible(hasColors);
-        bool hasMatch = hasColors;
+        const bool showAlerts =
+            QStringLiteral(
+                "Alerts Conflict Alert CA Prediction Lookahead Seconds")
+                .contains(query, Qt::CaseInsensitive);
+        alerts->parentWidget()->setVisible(showAlerts);
+        bool hasMatch = hasColors || showAlerts;
         for (auto* selector : {stipple, font}) {
           const auto choices = selector->findChildren<QPushButton*>();
           const bool match = std::any_of(
@@ -496,7 +516,7 @@ void Adaptation::open() {
   QObject::connect(
       buttons, &QDialogButtonBox::accepted, dialog,
       [this, fields, positions, directionFields, dialog, vfr, mappings,
-       listFields] {
+       listFields, seconds] {
         QJsonObject beaconSymbols;
         for (int i = 0; i < mappings->count(); ++i) {
           auto* row = mappings->itemAt(i)->widget();
@@ -525,6 +545,10 @@ void Adaptation::open() {
             applyColorChanges(updated, changes);
             save_(changes, updated);
             overrides_ = std::move(updated);
+          }
+          if (seconds->value() != caLookahead_) {
+            if (saveCaLookahead_) saveCaLookahead_(seconds->value());
+            caLookahead_ = seconds->value();
           }
           QJsonObject list = vfrList_;
           for (const auto& f : listFields) {

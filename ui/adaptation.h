@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 
+#include "../stars/ca.h"
 #include "palette.h"
 
 class QDialog;
@@ -21,6 +22,10 @@ class Adaptation {
     volumes_ = std::move(ids);
     directions_ = std::move(rules);
     saveDirections_ = std::move(save);
+  }
+  void configureCaLookahead(int seconds, std::function<void(int)> save) {
+    caLookahead_ = seconds;
+    saveCaLookahead_ = std::move(save);
   }
   void configureVfrList(QJsonObject settings,
                         std::function<void(const QJsonObject&)> save) {
@@ -43,6 +48,8 @@ class Adaptation {
   void open();
 
  private:
+  int caLookahead_ = defaultCaLookaheadSeconds;
+  std::function<void(int)> saveCaLookahead_;
   QStringList volumes_;
   QJsonObject directions_;
   std::function<void(const QJsonObject&)> saveDirections_;

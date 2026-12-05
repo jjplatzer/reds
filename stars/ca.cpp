@@ -23,13 +23,14 @@ bool diverging(QPointF r, QPointF a, QPointF b) {
   const double angle = std::abs(std::atan2(det, QPointF::dotProduct(a, b)));
   return angle >= 15 * rad && !(cross(r, b) / det > 0 && cross(r, a) / det > 0);
 }
-// Both limits must be reached at the same instant in the 15-second window.
+// Both limits must be reached at the same instant in the adapted prediction
+// window.
 bool predicted(QPointF r, QPointF v, double height, double rate, double radius,
-               bool continuing) {
+               bool continuing, int horizon) {
   const double distance = std::hypot(r.x(), r.y());
   if (continuing && distance <= radius + .1 && std::abs(height) <= 400)
     return true;
-  double start = 0, end = 15;
+  double start = 0, end = horizon;
   if (rate == 0) {
     if (std::abs(height) > 300) return false;
   } else {
@@ -60,8 +61,9 @@ bool predicted(QPointF r, QPointF v, double height, double rate, double radius,
            (end == 0 || std::abs(height) / 300 >= distance / radius));
 }
 }  // namespace
-Conflict trackConflict(const net::TrackReport& a, const net::TrackReport& b,
-                       qint64 now, bool continuing, double radius) {
+Conflict ConflictDetector::trackConflict(const net::TrackReport& a,
+                                         const net::TrackReport& b, qint64 now,
+                                         bool continuing, double radius) const {
   if (!eligible(a, now) || !eligible(b, now) || a.number == b.number ||
       (!a.plan && !b.plan))
     return Conflict::None;
@@ -100,7 +102,7 @@ Conflict trackConflict(const net::TrackReport& a, const net::TrackReport& b,
     rate = (*b.verticalRate - *a.verticalRate) / 60;
   }
   return predicted(r, (*b.velocity - *a.velocity) / 3600., h, rate, radius,
-                   continuing)
+                   continuing, lookaheadSeconds)
              ? Conflict::CA
              : Conflict::None;
 }
