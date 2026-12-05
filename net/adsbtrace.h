@@ -25,6 +25,7 @@ struct Slice {
   qint64 beginMs, endMs;
   std::vector<Observation>
       points;  // Includes the nearest bracket on either side.
+  QString aircraftType;
 };
 Slice decodeTrace(const QByteArray& gzip, const QString& icao, QDate date,
                   const QString& key, qint64 beginMs, qint64 endMs);

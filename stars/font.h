@@ -10,6 +10,7 @@ struct Fonts {
   std::array<renderer::TextureID, 6> textures{};
   std::array<renderer::FontSize, 6> outlines;
   std::array<renderer::TextureID, 6> outlineTextures{};
+  const std::string_view hollowAdsGlyph;
   explicit Fonts(bool setB = true);
   void upload(renderer::Gpu& gpu);
 };

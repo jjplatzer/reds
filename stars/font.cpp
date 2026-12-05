@@ -42,7 +42,8 @@ renderer::FontSize strip(const renderer::FontSize& source) {
 renderer::FontSize loadFont(bool setB, unsigned size) {
   return strip(readFont(setB, false).sizes.at(size));
 }
-Fonts::Fonts(bool setB) {
+Fonts::Fonts(bool setB) : hollowAdsGlyph(setB ? "\xC3\xB7" : "\x09") {
+  // Set B stores the hollow circle consistently at slot 247 (U+00F7).
   const auto regular = readFont(setB, false), outline = readFont(setB, true);
   for (unsigned i = 0; i < sizes.size(); ++i) {
     sizes[i] = strip(regular.sizes[i]);

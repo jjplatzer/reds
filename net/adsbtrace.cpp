@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QScopeGuard>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <stdexcept>
@@ -64,6 +65,12 @@ Slice decodeTrace(const QByteArray& gzip, const QString& icao, QDate date,
     throw std::runtime_error("invalid trace header or identity");
   const long double base = obj["timestamp"].toDouble();
   Slice result{key, date, begin, end, {}};
+  const auto type = obj["t"].toString().trimmed().toUpper();
+  if (type.size() >= 2 && type.size() <= 4 &&
+      std::ranges::all_of(type, [](QChar c) {
+        return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+      }))
+    result.aircraftType = type;
   std::optional<qint64> previous;
   const auto registration = identityField(obj["r"].toString());
   std::array<char, 9> flight{};

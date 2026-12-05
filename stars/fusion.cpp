@@ -121,8 +121,8 @@ void Fusion::setMode(ReconstructionMode mode) {
                                                              : "2 Hz");
   dirty_ = true;
 }
-QString Fusion::readoutIdentity(const net::RadarTrack& track,
-                                qint64 timeMs) const {
+std::shared_ptr<const net::adsb::Slice> Fusion::metadataSlice(
+    const net::RadarTrack& track, qint64 timeMs) const {
   auto key = net::adsb::normalizeIcao(track.report.address);
   if (!assisted_ || !key || mode_ == ReconstructionMode::Original) return {};
   const auto interest = interests_.constFind(*key);
@@ -130,6 +130,17 @@ QString Fusion::readoutIdentity(const net::RadarTrack& track,
   auto day = QDateTime::fromMSecsSinceEpoch(timeMs, QTimeZone::utc()).date();
   auto slice = interest->slices.value(day);
   if (!slice || timeMs < slice->beginMs || timeMs >= slice->endMs) return {};
+  return slice;
+}
+QString Fusion::aircraftType(const net::RadarTrack& track,
+                             qint64 timeMs) const {
+  auto slice = metadataSlice(track, timeMs);
+  return slice ? slice->aircraftType : QString{};
+}
+QString Fusion::readoutIdentity(const net::RadarTrack& track,
+                                qint64 timeMs) const {
+  auto slice = metadataSlice(track, timeMs);
+  if (!slice) return {};
   const auto end = std::ranges::upper_bound(slice->points, timeMs, {},
                                             &net::adsb::Observation::timeMs);
   if (end == slice->points.begin()) return {};

@@ -171,9 +171,11 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   }
   QString right =
       speed + p->rules.leftJustified(1) + p->category.left(1).leftJustified(1);
-  if (phase != 1)
+  if (phase != 1) {
     right =
-        p->aircraftType + (p->rnav && !p->aircraftType.isEmpty() ? "^" : "");
+        p->aircraftType.isEmpty() ? slew.traceAircraftType : p->aircraftType;
+    if (p->rnav && !right.isEmpty()) right += "^";
+  }
   if (phase == 3 && requestedAltitude && p->requestedAltitude)
     right = "R" + digits(p->requestedAltitude / 100, 3);
   if (lossNotice) left = "ADB";

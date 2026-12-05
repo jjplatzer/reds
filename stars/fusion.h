@@ -37,11 +37,14 @@ class Fusion {
   bool update(const net::TaisCache::Snapshots& snapshots,
               const QMap<QString, net::RadarTrack>& tracks, qint64 playbackMs,
               int historyCount, bool trafficChanged);
+  QString aircraftType(const net::RadarTrack& track, qint64 timeMs) const;
   QString readoutIdentity(const net::RadarTrack& track, qint64 timeMs) const;
   QList<QPointF> history(const QString& number) const;
   const FusionTrack* display(const QString& number) const;
 
  private:
+  std::shared_ptr<const net::adsb::Slice> metadataSlice(
+      const net::RadarTrack& track, qint64 timeMs) const;
   struct Measurement {
     QString number, address;
     net::TrajectoryAnchor anchor;
