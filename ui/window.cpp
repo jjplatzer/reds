@@ -211,6 +211,11 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
                                                     const QJsonValue& value) {
                     store.setMenuSetting(id, key, value);
                   });
+              pane->configureCaLookahead(
+                  profile.caLookahead,
+                  [store = store_, id = profile.id](int seconds) {
+                    store.setCaLookahead(id, seconds);
+                  });
               pane->configureVfrList(profile.vfrList,
                                      [store = store_, id = profile.id](
                                          const QJsonObject& settings) {

@@ -21,6 +21,7 @@
 #include <QScopeGuard>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSpinBox>
 #include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTimer>
@@ -1692,6 +1693,9 @@ class ProfileUiTest : public QObject {
     editor.configureSymbols(
         {"2A", "2B", "2C", "2D", "2E"}, {},
         [&](const QStringList& selected) { subset = selected; });
+    int lookahead = 15;
+    editor.configureCaLookahead(lookahead,
+                                [&](int seconds) { lookahead = seconds; });
     editor.configureStipple(false, [&](bool selected) { faa = selected; });
     editor.open();
     QDialog* dialog = nullptr;
@@ -1811,6 +1815,9 @@ class ProfileUiTest : public QObject {
       edit->setText("0043");
       edit->parentWidget()->findChild<QLineEdit*>("beaconSymbol")->setText("x");
     }
+    auto* seconds = dialog->findChild<QSpinBox*>("caLookaheadSeconds");
+    QCOMPARE(seconds->value(), 15);
+    seconds->setValue(35);
     dialog->findChild<QComboBox*>("vfrList_sort")->setCurrentText("Entry Time");
     auto* reopenedDirection = dialog->findChild<QLineEdit*>("ldrDirAAA36");
     QVERIFY(reopenedDirection->text().isEmpty());
@@ -1822,6 +1829,7 @@ class ProfileUiTest : public QObject {
         ->button(QDialogButtonBox::Save)
         ->click();
     QCOMPARE(mappings, (QJsonObject{{"0043", "X"}}));
+    QCOMPARE(lookahead, 35);
     QCOMPARE(listSettings.value("sort").toString(), "Entry Time");
     QVERIFY(vfr);
     QCOMPARE(subset, QStringList{"2B"});
@@ -1849,11 +1857,15 @@ class ProfileUiTest : public QObject {
     const QJsonObject sets{
         {"1", QJsonObject{{"name", "WEST"},
                           {"display", QJsonObject{{"range", 65}}}}}};
+    QCOMPARE(store.load().first().caLookahead, 15);
+    store.setCaLookahead("legacy", 40);
     store.setPrefSets("legacy", {}, sets);
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
                              store.setPrefSets("legacy", {}, {}));
     QVERIFY(store.load().first().subsetSymbols.isEmpty());
     QVERIFY(store.load().first().menuSettings.isEmpty());
+    QCOMPARE(store.load().first().caLookahead, 40);
+    QCOMPARE(store.load().last().caLookahead, 15);
     store.setMenuSetting("legacy", "adsb", true);
     store.setMenuSetting("legacy", "positionHz", 2);
     QCOMPARE(ProfileStore(path).load().first().menuSettings,

@@ -111,6 +111,8 @@ QList<TrackReport> parseTrackReports(const QByteArray& body,
             r.velocity = QPointF(vx, vy);
           r.frozen = flag(t.value("frozen"));
           bool ok = false, lonOk = false;
+          const auto rate = t.value("vVert").toDouble(&ok);
+          if (ok && std::isfinite(rate)) r.verticalRate = rate;
           const auto alt = t.value("reportedAltitude").toInt(&ok);
           if (ok) r.altitude = alt;
           const auto lat = t.value("lat").toDouble(&ok),
