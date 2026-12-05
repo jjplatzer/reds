@@ -72,6 +72,43 @@ void close(QPointF a, QPointF b, double epsilon = 1e-8) {
 class RadarTest : public QObject {
   Q_OBJECT
  private slots:
+  void recordedConflictSeek() {
+    const auto root = qEnvironmentVariable("STARS_TEST_I90_DEC04_ARCHIVE");
+    if (root.isEmpty()) QSKIP("Requires the December 4 I90 recorder window");
+    net::TaisCache cache("I90", {root, {}});
+    const auto start =
+        QDateTime::fromString("2026-12-04T21:46:00Z", Qt::ISODate)
+            .toMSecsSinceEpoch();
+    cache.prepare(start / 1000, net::Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY(cache.ready());
+    STARSPane pane("I90/", "4Q");
+    QVERIFY(pane.playbackConflicts().available());
+    auto tick = [&](qint64 ms) {
+      pane.updateTraffic(cache, ms);
+      QTRY_VERIFY((pane.updateTraffic(cache, ms), pane.trafficCurrent()));
+    };
+    QSet<QPair<QString, QString>> observed;
+    qint64 sample = 0;
+    QList<ConflictPlayback::Pair> samplePairs;
+    for (int second = 0; second < 230; second += 2) {
+      auto now = start + second * 1000;
+      tick(now);
+      for (auto key : pane.playbackConflicts().events().keys()) {
+        observed.insert(key);
+        if (!sample) {
+          sample = now;
+          samplePairs = pane.playbackConflicts().events().keys();
+        }
+      }
+    }
+    QVERIFY(!observed.isEmpty());
+    tick(sample);
+    QCOMPARE(pane.playbackConflicts().events().keys(), samplePairs);
+    for (const auto& event : pane.playbackConflicts().events())
+      QCOMPARE(event.sinceMs, sample);
+    qInfo() << "I90 unique conflict pairs" << observed.size() << "seek UTC"
+            << QDateTime::fromMSecsSinceEpoch(sample, QTimeZone::utc());
+  }
   void fusionPlaybackSlew() {
     const qint64 start = 1800000000;
     const auto stamp = [&](int delta) {

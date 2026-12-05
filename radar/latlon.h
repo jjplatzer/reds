@@ -1,11 +1,13 @@
 #pragma once
 #include <QPointF>
 #include <QSizeF>
+#include <QVector>
 
 #include "../math/proj.h"
 
 namespace stars::radar {
 
+bool ringContains(const QVector<QPointF>& ring, QPointF point);
 double distanceNM(QPointF a, QPointF b);
 double longitudeScaleFactorForLat(double latitude);
 

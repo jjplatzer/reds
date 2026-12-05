@@ -1,9 +1,31 @@
 #include "latlon.h"
 
+#include <QRectF>
 #include <algorithm>
 #include <cmath>
 
 namespace stars::radar {
+
+bool ringContains(const QVector<QPointF>& ring, QPointF point) {
+  if (ring.size() < 3) return false;
+  bool inside = false;
+  QPointF a = ring.last();
+  for (QPointF b : ring) {
+    const auto edge = b - a;
+    const auto delta = point - a;
+    const double cross = delta.x() * edge.y() - delta.y() * edge.x();
+    if (std::abs(cross) < 1e-10 && QRectF(a, b)
+                                       .normalized()
+                                       .adjusted(-1e-10, -1e-10, 1e-10, 1e-10)
+                                       .contains(point))
+      return true;
+    if ((a.y() > point.y()) != (b.y() > point.y()) &&
+        point.x() < a.x() + edge.x() * delta.y() / edge.y())
+      inside = !inside;
+    a = b;
+  }
+  return inside;
+}
 
 double distanceNM(QPointF a, QPointF b) {
   const double hav = std::clamp(

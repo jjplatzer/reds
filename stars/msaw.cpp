@@ -132,25 +132,6 @@ std::optional<QPointF> climbOrigin(const net::RadarTrack& track) {
   return oldest;
 }
 
-bool contains(const QVector<QPointF>& ring, QPointF point) {
-  bool inside = false;
-  QPointF a = ring.last();
-  for (QPointF b : ring) {
-    const auto edge = b - a;
-    const auto delta = point - a;
-    const double cross = delta.x() * edge.y() - delta.y() * edge.x();
-    if (std::abs(cross) < 1e-10 && QRectF(a, b)
-                                       .normalized()
-                                       .adjusted(-1e-10, -1e-10, 1e-10, 1e-10)
-                                       .contains(point))
-      return true;
-    if ((a.y() > point.y()) != (b.y() > point.y()) &&
-        point.x() < a.x() + edge.x() * delta.y() / edge.y())
-      inside = !inside;
-    a = b;
-  }
-  return inside;
-}
 }  // namespace
 
 bool withinMsawAirportVolume(QPointF position, int altitude) {
@@ -250,11 +231,12 @@ MsawAirspace MsawAirspace::load(const QString& facility) {
 std::optional<int> MsawAirspace::minimumAt(QPointF position) const {
   for (const auto& sector : sectors_) {
     if (!sector.bounds.contains(position) ||
-        !contains(sector.rings.front(), position))
+        !radar::ringContains(sector.rings.front(), position))
       continue;
-    if (std::none_of(
-            sector.rings.begin() + 1, sector.rings.end(),
-            [&](const auto& hole) { return contains(hole, position); }))
+    if (std::none_of(sector.rings.begin() + 1, sector.rings.end(),
+                     [&](const auto& hole) {
+                       return radar::ringContains(hole, position);
+                     }))
       return sector.minimum;
   }
   return std::nullopt;

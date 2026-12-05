@@ -86,6 +86,9 @@ class Traffic {
   bool planTerminated(const QString& key) const {
     return deletedPlans_.contains(key);
   }
+  bool processedThrough(qint64 ms) const {
+    return cursor_ && *cursor_ / 1000000 >= ms;
+  }
   bool initialized() const { return cursor_.has_value(); }
   const QMap<QString, RadarTrack>& tracks() const {
     return hidden_.isEmpty() ? tracks_ : visible_;
