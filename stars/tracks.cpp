@@ -257,6 +257,9 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
     auto p = projection.screen(location);
     return PointVertex{float(p.x()), float(p.y())};
   };
+  // Estimated from photographs of operational STARS displays.
+  constexpr float primaryTargetRadius = 6.0f;
+  constexpr float historyTargetRadius = 3.25f;
   const auto octagon = [](ColoredTrianglesBuilder& builder, PointVertex c,
                           float radius, RGB color) {
     constexpr float a = .92387953f, b = .38268343f;
@@ -285,7 +288,7 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
         const auto trail =
             display ? display->history : fusion_.history(r.number);
         for (qsizetype age = 0; age < trail.size(); ++age)
-          octagon(dots, screen(trail[age]), 4,
+          octagon(dots, screen(trail[age]), historyTargetRadius,
                   colors::brightness(
                       palette_.TrackHistory[std::min<qsizetype>(age, 4)],
                       prefs_.brightness.history));
@@ -295,7 +298,7 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
           const auto cutoff = r.mrtMs - 4500 * (age + 1);
           while (n > 0 && target.history[n - 1].time > cutoff) --n;
           if (!n) break;
-          octagon(dots, screen(target.history[--n].point), 4,
+          octagon(dots, screen(target.history[--n].point), historyTargetRadius,
                   colors::brightness(palette_.TrackHistory[std::min(age, 4)],
                                      prefs_.brightness.history));
         }
@@ -320,7 +323,7 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
       }
     }
     if (prefs_.brightness.primarySymbols)
-      octagon(targets, c, 7,
+      octagon(targets, c, primaryTargetRadius,
               colors::brightness(palette_.TrackGeometry,
                                  prefs_.brightness.primarySymbols));
     if (d.showSymbol) {
