@@ -5,6 +5,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileDialog>
 #include <QFormLayout>
@@ -16,6 +17,9 @@
 
 namespace stars::ui {
 namespace {
+bool fittedReference(const QString& ref) {
+  return ref == "barco471fitted" || ref == "barco471constrained";
+}
 renderer::ProfileBytes bytes(const QByteArray& data) {
   return {reinterpret_cast<const uint8_t*>(data.constData()),
           size_t(data.size())};
@@ -38,7 +42,12 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
   enabled_ = new QCheckBox(tr("Enable Reference Display Emulation"));
   layout->addRow(enabled_);
   reference_ = new QComboBox;
-  reference_->addItem(tr("Barco ISIS MDP-471 (Experimental)"), "barco471");
+  reference_->addItem(tr("Barco ISIS MDP-471 (Original Experimental)"),
+                      "barco471");
+  reference_->addItem(tr("Barco ISIS MDP-471 (FAA 2008 Fitted)"),
+                      "barco471fitted");
+  reference_->addItem(tr("Barco ISIS MDP-471 (FAA Constrained)"),
+                      "barco471constrained");
   reference_->addItem(tr("Standard sRGB"), "srgb");
   reference_->addItem(tr("Custom RGB ICC Profile"), "custom");
   layout->addRow(tr("Reference Display"), reference_);
@@ -73,11 +82,43 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
   destinationPath_ = addFile(destination_, "custom");
   preserve_ = new QCheckBox(tr("Preserve Reference Display White Point"));
   layout->addRow(preserve_);
+  auto* model = new QWidget;
+  auto* fields = new QFormLayout(model);
+  fields->setContentsMargins(0, 0, 0, 0);
+  finite_ = new QCheckBox(tr("Simulate LCD Black Level"));
+  fields->addRow(finite_);
+  contrast_ = new QDoubleSpinBox;
+  contrast_->setObjectName("referenceContrast");
+  contrast_->setRange(2, 100000);
+  contrast_->setSuffix(":1");
+  fields->addRow(tr("Reference Contrast"), contrast_);
+  auto* black = new QLabel;
+  fields->addRow(tr("Nominal Black"), black);
+  ambient_ = new QDoubleSpinBox;
+  ambient_->setRange(0, 150);
+  ambient_->setSuffix(tr(" cd/m²"));
+  fields->addRow(tr("Ambient Veiling Luminance"), ambient_);
+  auto update = [=, this] {
+    model->setVisible(fittedReference(reference_->currentData().toString()));
+    contrast_->setEnabled(finite_->isChecked());
+    black->setText(
+        tr("%1 cd/m² at 150 cd/m² white")
+            .arg(finite_->isChecked() ? 150. / contrast_->value() : 0, 0, 'f',
+                 3));
+  };
+  connect(reference_, &QComboBox::currentIndexChanged, this, update);
+  connect(contrast_, &QDoubleSpinBox::valueChanged, this, update);
+  connect(finite_, &QCheckBox::toggled, this, update);
   auto* note = new QLabel(
-      tr("The experimental Barco profile assumes Rec.709 primaries and gamma "
-         "2.2. These have not been independently measured."));
+      tr("This experimental fit uses published FAA recommendations for green "
+         "and mixed colors. The full Barco measurements are unavailable. "
+         "The constrained profile favors proximity to Rec.709 as a modeling "
+         "preference. Nominal black uses the manufacturer’s contrast "
+         "specification."));
   note->setWordWrap(true);
-  layout->addRow(note);
+  fields->addRow(note);
+  layout->addRow(model);
+  update();
   info_ = new QLabel;
   info_->setWordWrap(true);
   info_->setTextFormat(Qt::PlainText);
@@ -102,6 +143,9 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
                 {"referenceProfilePath", sourcePath_->text()},
                 {"destination", destination_->currentData().toString()},
                 {"destinationProfilePath", destinationPath_->text()},
+                {"finiteBlack", finite_->isChecked()},
+                {"contrastRatio", contrast_->value()},
+                {"ambientLuminance", ambient_->value()},
                 {"preserveWhitePoint", preserve_->isChecked()}};
             if (apply(next)) {
               if (save_(next)) {
@@ -116,6 +160,9 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
   refresh();
 }
 void DisplaySettings::populate(const QJsonObject& s) {
+  contrast_->setValue(s["contrastRatio"].toDouble(550));
+  ambient_->setValue(s["ambientLuminance"].toDouble(0));
+  finite_->setChecked(s["finiteBlack"].toBool(true));
   enabled_->setChecked(s["enabled"].toBool());
   preserve_->setChecked(s["preserveWhitePoint"].toBool(true));
   reference_->setCurrentIndex(
@@ -198,10 +245,29 @@ bool DisplaySettings::apply(const QJsonObject& s) {
     }
     if (ref == "barco471")
       source = readProfile(QStringLiteral(":/resources/profiles/barco471.icc"));
+    float black = 0;
+    const bool fitted = fittedReference(ref);
+    if (fitted) {
+      source =
+          readProfile(QStringLiteral(":/resources/profiles/%1.icc").arg(ref));
+      double contrast = s["contrastRatio"].toDouble(550);
+      double ambient = s["ambientLuminance"].toDouble(0);
+      if (!(contrast >= 2 && contrast <= 100000 && ambient >= 0 &&
+            ambient <= 150))
+        throw std::runtime_error(
+            "Invalid reference contrast or ambient luminance");
+      black =
+          ((s["finiteBlack"].toBool(true) ? 150. / contrast : 0.) + ambient) /
+          (150. + ambient);
+    }
     bool preserve = s["preserveWhitePoint"].toBool(true);
     if (!output_.gpu().colorManaged() || source != lastSource_ ||
-        preserve != lastPreserve_) {
-      output_.setColorLut(renderer::makeColorLut(bytes(source), {}, preserve));
+        preserve != lastPreserve_ || black != lastBlack_ ||
+        fitted != lastFitted_) {
+      output_.setColorLut(
+          renderer::makeColorLut(bytes(source), {}, preserve, black, fitted));
+      lastFitted_ = fitted;
+      lastBlack_ = black;
       lastSource_ = source;
       lastPreserve_ = preserve;
     }

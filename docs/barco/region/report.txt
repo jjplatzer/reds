@@ -1,0 +1,108 @@
+Barco MDP-471 feasible-region analysis
+
+Recommendation
+Keep both existing profiles. A red closer to Rec.709 is possible with every
+published xy box satisfied; this result establishes an alternative, not a
+measurement of the Barco red. At gamma 2.2, high blue luminance is unavoidable.
+A red-primary measurement and a grayscale or blue ramp on the same display
+would discriminate these models much better than another history-blue sample.
+
+Source and model
+Friedman-Berg et al., DOT/FAA/TC-08/15, sections 3.2, 3.3 and 4, Table 3.
+https://hf.tc.faa.gov/publications/2008-moving-toward-an-air-traffic-control-display-standard/full_text.pdf#page=33
+The eight chromaticity boxes are Barco-derived recommendations. Section 4
+describes the ratios as operational values used to set nonreferent colors
+after the designer selects referent luminance. They cannot establish a unique
+TRC or demonstrate failure of a real display. Test Red 1 is contextual and
+excluded from fitting. Candidate predictions for it are in candidates.json.
+
+For gamma g and fixed floor k=1/550, define d=k+(1-k)*RGB^g. Because M1=W,
+Md is exactly the emitted XYZ including black, in units of full-white Y.
+With S=X+Y+Z, encode the four box inequalities per stimulus as A vec(M)<=0.
+Use nonnegative matrix entries, three white equalities, and no midpoint or
+primary regularization in the feasibility LP. For ratios n.m / d.m, optimize
+n.u with t=1/(d.m), u=t*m, A*u<=0, E*u=W*t, d.u=1. The denominators must
+be positive; the floor ensures this for operational colors, and nonzero
+colorant columns give primary coordinates. Primary xy and Y bounds describe
+the colorant columns without adding black. Palette bounds include black.
+
+Results at shared gamma 2.2 (actual marginal LP extrema)
+                  x range           y range          Y contribution
+Red          .514750–.615707    .345210–.422946     .185651–.393509
+Green        .310062–.330248    .541202–.562127     .374816–.586717
+Blue         .164121–.167715    .144762–.147768     .216546–.236360
+The original blue Y coefficient is .08267. Even the minimum feasible blue
+contributes 2.62 times that amount. Most extrema in this table come from
+different matrices. The maximum red x and minimum red y are exceptional:
+both are attained at the same feasible solution. It minimizes squared xy
+distance to original red (.640,.330), and independently minimizes squared
+Frobenius distance to the original matrix.
+
+Gamma and joint feasibility
+gamma.csv covers 1.4–3 in .01 steps plus 1.862. All eight xy boxes are
+feasible at sampled gammas 1.59–2.25. For the TPA/History 1 ratio:
+  gamma        1.600           1.800           1.862           2.000           2.200
+  range    .86063–.95144   .91561–1.14754  .95114–1.20233  1.08471–1.29643  1.27708–1.39938
+Adding TPA Y = .88 * H1 Y as an equality and refining the grid transitions
+by bisection gives approximately 1.58746–1.70092. Edge precision is limited
+by LP tolerances and the published inputs. The grid is a numerical scan of
+gamma, not an analytic proof over every real exponent. At each fixed gamma
+the LP optimizes over the entire relaxed feasible matrix region.
+Adding all five nontrivial ratio equalities yields no jointly feasible grid
+point. Even marginal H2=.78 requires sampled gamma 1.99–2.24, disjoint from
+the TPA interval. H3=.38, H4=.25 and H5=.15 individually never enter their
+ranges on that grid. At 2.2 their lower bounds are .41035, .27778 and .17415.
+Channel-specific TRCs could change these findings; Table 3 offers neither
+channel ramps nor a single documented operating state for those ratios.
+
+Candidate comparisons and physical screening
+candidates.json lists each matrix, its five trade-off metrics, primary order,
+determinant, conditioning and dominance among the tested candidates. The
+original baseline uses ideal black; all alternatives include the LCD floor.
+The three fixed-gamma optimizations use equal matrix-entry weights, equal
+red xy weights, or equal XYZ component weights over noncalibration palette
+samples. The latter uses all seven brightnesses, excluding exact calibration
+stimuli. The palette objective minimizes emitted XYZ differences at common
+black and gamma. It chooses red (.60551,.35405); the current fit uses
+(.55699,.38611). Choosing among these is a prior on unmeasured colors.
+The closest-matrix and closest-red candidates coincide at (.61571,.34521).
+Their blue Y is .22763, almost unchanged from .22803 in the current fit.
+
+For the soft candidates, at each feasible gamma minimize
+ .1 ||M-M_original||² + .1 (g-2.2)² + w sum[((Y_i-q_i*Y_H1)/.175)²].
+The constant .175 sets the luminance scale for the penalty; reported ratio
+RMS uses the actual predicted H1 denominator. Compare w=.1, 1, 10. The
+selected gamma moves from 1.99 to 1.87. The last two relaxed solutions
+drive red to (.7493,.2507) on Z=0, an implausible LCD primary. Matrix
+conditioning and conventional primary ordering alone fail to detect this.
+An additional physical sensitivity run requires every column to lie within
+the BT.2020 primary triangle (nonnegative barycentric coordinates), an
+inner optical-gamut screen rather than a necessary condition for all real
+displays. At w=1 this shifts gamma to 1.88 and red to (.6861,.2827).
+Ordering and positive determinant were checked separately. Neither triangle
+membership nor a small matrix condition number identifies the monitor.
+BT.2020 primary coordinates: https://www.itu.int/rec/R-REC-BT.2020/en
+
+Operational consequences
+palette.csv reports marginal LP extrema for every distinct rgb8 in stars/colors.h
+at 20,30,40,50,60,80,100% encoded brightness, including TDW/DoD weather and
+DCB greens. Associated fields sharing an RGB triple have identical predictions.
+XYZ and xy are native source values; presentation sR/sG/sB are normalized to
+the preserved D75 white, transformed to linear sRGB, monotonically encoded
+and clipped. Channel endpoints are marginal, not necessarily one displayable
+color. The preview instead uses whole attainable matrices.
+At full brightness, alert red spans Y=.187–.395 and orange .207–.407.
+Unowned green stays in the measured xy box but spans Y=.376–.587. Track
+geometry spans .307–.344 and operational TPA (90,180,255) .447–.520.
+History 5 spans only .0307–.0326. Inactive DCB green spans .0097–.0141.
+Grays including white, gray videomaps and background have fixed D75 xy and
+fixed luminance at each brightness under the shared-gamma assumption.
+Finite black makes this true even at RGB zero. All these intervals express
+model uncertainty under fixed assumptions, not statistical confidence limits.
+
+Reproduce from repository root with NumPy, SciPy (HiGHS) and Matplotlib:
+  OPENBLAS_NUM_THREADS=1 python3 -B cmd/barco/region.py /tmp/barco-region
+gamma.csv contains every feasible primary and history/TPA ratio bound.
+region.png plots gamma feasibility, ratio bands, primary triangles and the
+trade-off between matrix distance and ratio error. candidates.png compares
+the original, existing fit and feasible alternatives using clipped sRGB.

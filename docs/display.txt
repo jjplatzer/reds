@@ -70,8 +70,8 @@ state zero on a private context. Adapted white uses relative colorimetric intent
 with full adaptation. Black-point compensation is off. A uniform XYZ luminance
 factor, at most one, fits the absolute source white in the presentation gamut.
 A 24-step search evaluates the destination TRC when fitting is necessary.
-Individual color excursions are clipped in encoded RGB. This model preserves
-ideal black and never tries to set the user's photometric luminance.
+Output is bounded to the sRGB presentation range. The original experimental
+characterization uses ideal black. The fitted entry offers a finite black floor.
 
 On the test sRGB destination, recovered xy was (0.299047, 0.314876) for
 preserved white and (0.312727, 0.329021) for adapted white. Tests exercise
@@ -80,8 +80,8 @@ these numerically, the gamma ramp, sRGB identity and profile validation.
 Performance and verification
 
 An enabled window owns one framebuffer-sized RGBA8 intermediate and one
-33-cubed RGBA16F LUT (287,496 bytes). At 2048 square the intermediate takes
-16 MiB. Only a resize replaces the intermediate. LUT vertices use 561.5 KiB
+RGBA16F LUT (287,496 bytes at 33 cubed, 941,192 bytes at 49 cubed). At 2048 square the intermediate takes
+16 MiB. Only a resize replaces the intermediate. At 33 cubed, LUT vertices use 561.5 KiB
 of CPU RGBA floats during generation, plus 421.2 KiB for the RGB working array
 and a temporary GPU upload buffer. Disabling releases the additional GPU
 resources. Frames sample the cached LUT with trilinear filtering and normalized
@@ -109,3 +109,16 @@ not predict the FPS of a complete busy radar scene.
 Run ./build.sh --build-only for the application. renderer_color runs without
 Qt or a GPU. Enable STARS_GPU_TESTS for pixel comparisons and presentation
 checks. STARS_TEST_PANE=1 enables native Qt/SDL profile dialog tests.
+
+The separate FAA 2008 Fitted entry keeps D75 and gamma 2.2, fits native
+primaries and offers finite LCD black, contrast and ambient veil. It uses
+a 49³ signed interpolation LUT; other entries keep the original 33³ LUT.
+See docs/barco/report.txt for the evidence, validation and reproduction steps.
+
+Barco ISIS MDP-471 (FAA Constrained) is a third comparison option. It shares
+the FAA Fitted tone curve, white point, LCD contrast, ambient veil and LUT.
+Its matrix minimizes distance to the original Rec.709-primary matrix subject
+to the FAA intervals. This is a regularization preference, not new evidence
+about the monitor. See docs/barco/constrained/report.txt and palette.png for
+the reopened ICC checks and the comparison at default workstation brightness.
+Generate the bundled ICC with the same cmd/barco generator using --constrained.

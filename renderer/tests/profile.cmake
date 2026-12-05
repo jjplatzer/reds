@@ -1,5 +1,11 @@
-foreach(name first second)
-    execute_process(COMMAND "${GENERATOR}" "${OUT}/${name}.icc" COMMAND_ERROR_IS_FATAL ANY)
+foreach(model original fitted constrained)
+    set(args)
+    if(NOT model STREQUAL "original")
+        list(APPEND args --${model})
+    endif()
+    foreach(name first second)
+        execute_process(COMMAND "${GENERATOR}" "${OUT}/${name}.icc" ${args} COMMAND_ERROR_IS_FATAL ANY)
+    endforeach()
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files "${OUT}/first.icc" "${OUT}/second.icc"
+                    COMMAND_ERROR_IS_FATAL ANY)
 endforeach()
-execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files "${OUT}/first.icc" "${OUT}/second.icc"
-                COMMAND_ERROR_IS_FATAL ANY)

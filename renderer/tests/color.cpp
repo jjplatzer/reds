@@ -87,6 +87,36 @@ int main() {
       near(linear(c.b), linear(w.b) * factor, .0002);
     }
   }
+  std::ifstream fittedFile(FITTED_PROFILE, std::ios::binary);
+  std::vector<uint8_t> fitted{std::istreambuf_iterator<char>(fittedFile), {}};
+  for (bool preserve : {true, false}) {
+    const auto old = makeColorLut(bytes, {}, preserve).texels.back();
+    const auto ideal = makeColorLut(fitted, {}, preserve);
+    const auto lcd = makeColorLut(fitted, {}, preserve, 1.f / 550, true);
+    double previous = -1;
+    for (int i = 0; i < lcd.dimension; i++) {
+      auto index = i * (1 + lcd.dimension + lcd.dimension * lcd.dimension);
+      auto c = lcd.texels[index];
+      white(c, preserve ? .29902 : .3127, preserve ? .31485 : .3290);
+      const auto fraction =
+          1. / 550 +
+          (1 - 1. / 550) * std::pow(double(i) / (lcd.dimension - 1), 2.2);
+      near(linear(c.g) / linear(old.g), fraction, .0002);
+      if (linear(c.g) <= previous) return 1;
+      previous = linear(c.g);
+    }
+    const auto end = lcd.texels.back();
+    near(end.r, old.r, .0001);
+    near(end.g, old.g, .0001);
+    near(end.b, old.b, .0001);
+    near(end.g, ideal.texels.back().g, 1e-6);
+    near(ideal.texels.front().g, 0, 1e-6);
+  }
+  try {
+    makeColorLut(fitted, {}, true, 1.f);
+    return 1;
+  } catch (const std::invalid_argument&) {
+  }
   auto identity = makeColorLut({}, {}, true);
   constexpr int n = ColorLut::side;
   for (int b = 0; b < n; ++b)

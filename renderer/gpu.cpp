@@ -267,7 +267,9 @@ bool Gpu::colorManaged() const { return impl_->lut != nullptr; }
 void Gpu::clearColorLut() { impl_->clearColor(); }
 
 void Gpu::setColorLut(const ColorLut& lut, SDL_GPUTextureFormat presentation) {
-  constexpr Uint32 n = ColorLut::side;
+  if (lut.dimension != ColorLut::side && lut.dimension != ColorLut::fittedSide)
+    throw std::invalid_argument("invalid LUT dimension");
+  const Uint32 n = lut.dimension;
   if (lut.texels.size() != n * n * n)
     throw std::invalid_argument("invalid LUT size");
   auto& p = *impl_;
@@ -304,14 +306,17 @@ void Gpu::setColorLut(const ColorLut& lut, SDL_GPUTextureFormat presentation) {
     auto* out = static_cast<uint16_t*>(
         SDL_MapGPUTransferBuffer(p.device, transfer, false));
     check(out, "map LUT upload");
-    // All LUT channels are finite, nonnegative and at most one.
+    // Preserve out-of-gamut interpolation samples in the signed half texture.
     for (auto c : lut.texels)
       for (float v : {c.r, c.g, c.b, c.a}) {
         int exponent{};
-        const float mantissa = std::frexp(v, &exponent);
-        *out++ = v < 0x1p-14f ? uint16_t(std::lround(v * 0x1p24f))
-                              : uint16_t((exponent + 13) * 1024 +
-                                         std::lround(mantissa * 2048));
+        const float magnitude = std::min(std::abs(v), 65504.f);
+        const float mantissa = std::frexp(magnitude, &exponent);
+        *out++ =
+            (std::signbit(v) ? 0x8000 : 0) |
+            (magnitude < 0x1p-14f ? uint16_t(std::lround(magnitude * 0x1p24f))
+                                  : uint16_t((exponent + 13) * 1024 +
+                                             std::lround(mantissa * 2048)));
       }
     SDL_UnmapGPUTransferBuffer(p.device, transfer);
     command = SDL_AcquireGPUCommandBuffer(p.device);

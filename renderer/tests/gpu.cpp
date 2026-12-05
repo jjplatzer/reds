@@ -113,7 +113,8 @@ void quad(CmdBuffer& cb, float x0, float y0, float x1, float y1,
   b.addQuad({x0, y0}, {x1, y0}, {x1, y1}, {x0, y1});
   b.generateCommands(cb, mode);
 }
-void colorAccuracy(Gpu& gpu, Target& target) {
+void colorAccuracy(Gpu& gpu, Target& target, bool fitted,
+                   bool constrained = false) {
   constexpr int count = 64 * 64;
   std::vector<RGB> samples;
   for (const auto& palette :
@@ -129,12 +130,16 @@ void colorAccuracy(Gpu& gpu, Target& target) {
     for (int g = 0; g < 16; ++g)
       for (int r = 0; r < 16; ++r)
         samples.push_back(rgb8(r * 17, g * 17, b * 17));
-  std::ifstream in(
-      std::filesystem::path(STARS_RESOURCES) / "profiles/barco471.icc",
-      std::ios::binary);
+  std::ifstream in(std::filesystem::path(STARS_RESOURCES) /
+                       (constrained ? "profiles/barco471constrained.icc"
+                        : fitted    ? "profiles/barco471fitted.icc"
+                                    : "profiles/barco471.icc"),
+                   std::ios::binary);
   std::vector<uint8_t> profile{std::istreambuf_iterator<char>(in), {}};
   require(!profile.empty(), "load reference");
-  gpu.setColorLut(makeColorLut(profile, {}, true), target.format);
+  const float black = fitted ? 1.f / 550 : 0.f;
+  gpu.setColorLut(makeColorLut(profile, {}, true, black, fitted),
+                  target.format);
   double sum = 0, worst = 0, darkSum = 0, darkWorst = 0, maxDelta = 0;
   size_t darkCount = 0;
   auto srgb = cmsCreate_sRGBProfile();
@@ -152,7 +157,7 @@ void colorAccuracy(Gpu& gpu, Target& target) {
       for (float v : {c.r, c.g, c.b}) raw[4 * i + k++] = std::lround(255 * v);
       direct[i] = rgb8(raw[4 * i], raw[4 * i + 1], raw[4 * i + 2]);
     }
-    transformColors(profile, {}, true, direct);
+    transformColors(profile, {}, true, direct, black);
     auto texture = gpu.texture(64, 64, target.format, raw);
     CmdBuffer cb;
     cb.clearRGB({});
@@ -244,7 +249,9 @@ void colorCost(SDL_GPUDevice* device, Gpu& gpu) {
 void test(SDL_GPUDevice* device) {
   Gpu gpu(device);
   Target target(device);
-  colorAccuracy(gpu, target);
+  colorAccuracy(gpu, target, false);
+  colorAccuracy(gpu, target, true);
+  colorAccuracy(gpu, target, true, true);
   colorCost(device, gpu);
   CmdBuffer cb;
   cb.clear({1, 0, 0, 1});
