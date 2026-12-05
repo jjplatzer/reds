@@ -106,11 +106,7 @@ renderer::RGB STARSPane::mapColor(int id) const {
       groupB ? prefs_.brightness.videoGroupB : prefs_.brightness.videoGroupA);
 }
 void STARSPane::drawVideoMaps(renderer::CmdBuffer& cb, float dpi) const {
-#ifdef __APPLE__
-  cb.lineWidth(1);  // Native REDS OpenGL clamps GL_LINES to one physical pixel.
-#else
   cb.lineWidth(std::max(1.f, dpi));
-#endif
   for (auto it = maps_.begin(); it != maps_.end(); ++it)
     if (visible(it.key()) && it->commands) {
       cb.setRGB(mapColor(it.key()));
