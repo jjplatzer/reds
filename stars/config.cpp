@@ -99,6 +99,7 @@ void STARSPane::configure(const QJsonObject& config, const QString& position,
     throw std::runtime_error("Unsupported STARS configuration version");
   artcc_ = config["artcc"].toString();
   facility_ = config["facility"].toString();
+  conflictPlayback_.configure(facility_, airportDatabase().locations);
   if (QFile::exists(":/resources/mva/" + facility_ + ".geojson.zst")) {
     try {
       msawAirspace_ = MsawAirspace::load(facility_);

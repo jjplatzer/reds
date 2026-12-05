@@ -43,6 +43,7 @@ bool STARSPane::supervisorCommand() {
       response_ = atpa_.supervisor(input_);
       if (!response_.isEmpty() && response_ != "NO CHANGE") return true;
       atpa_.update(traffic_.tracks(), false);
+      updateConflicts();
     } else
       return false;
   } else
@@ -63,6 +64,7 @@ bool STARSPane::supervisorCommand() {
     else
       off.remove(function);
   }
+  if (function == "CA" || function == "MCI") updateConflicts();
   mode_ = Mode::None;
   input_.clear();
   return true;

@@ -13,6 +13,7 @@ QPointF STARSPane::displayPosition(const net::RadarTrack& target) const {
 }
 
 void STARSPane::resetTraffic() {
+  conflictPlayback_.clear();
   fusion_.reset();
   msawSync_.reset();
   msawApproaches_.clear();
@@ -44,8 +45,21 @@ void STARSPane::resetTraffic() {
   setTracks({});
 }
 
+void STARSPane::updateConflicts() {
+  if (!archiveAvailable_ || !conflictPlayback_.available()) {
+    conflictPlayback_.clear();
+    return;
+  }
+  QMap<QString, int> volumes;
+  for (auto it = atpa_.pairs().cbegin(); it != atpa_.pairs().cend(); ++it)
+    volumes.insert(it.key(), it->volume);
+  conflictPlayback_.update(conflicts_, traffic_.tracks(), volumes, trafficMs_,
+                           alertEnabled("CA"), alertEnabled("MCI"));
+}
+
 void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
   if (ms < trafficMs_ || ms - trafficMs_ > net::Traffic::coastSeconds * 1000) {
+    conflictPlayback_.clear();
     readoutPlans_.clear();
     fusion_.reset();
     spcTones_.clear();
@@ -76,6 +90,8 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
   if (automaticConsolidation_ && (changed || wasAvailable != archiveAvailable_))
     updateConsolidation();
   atpa_.update(traffic_.tracks(), changed);
+  if (changed || ms / 1000 != listSecond_ || archiveAvailable_ != wasAvailable)
+    updateConflicts();
   updateMsaw(changed);
   const bool displayChanged = fusion_.update(
       fusion_.mode() == ReconstructionMode::Original

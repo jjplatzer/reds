@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QVector>
+
 #include "net/track.h"
 
 namespace stars {
@@ -12,5 +14,38 @@ struct ConflictDetector {
   Conflict trackConflict(const net::TrackReport& a, const net::TrackReport& b,
                          qint64 playbackMs, bool continuing = false,
                          double caRadiusNm = 1.) const;
+};
+struct ConflictIdentity {
+  qint64 generation;
+  QString address, plan, acid;
+  bool operator==(const ConflictIdentity&) const = default;
+};
+struct ConflictEvent {
+  Conflict kind;
+  ConflictIdentity first, second;
+  qint64 sinceMs;
+};
+class ConflictPlayback {
+ public:
+  using Pair = QPair<QString, QString>;
+  void configure(const QString& facility,
+                 const QMap<QString, QPointF>& airports);
+  void clear() { events_.clear(); }
+  bool available() const { return available_; }
+  const auto& events() const { return events_; }
+  void update(const ConflictDetector& detector,
+              const QMap<QString, net::RadarTrack>& tracks,
+              const QMap<QString, int>& volumes, qint64 now, bool ca, bool mci);
+
+ private:
+  struct Zone {
+    int floor, ceiling;
+    QVector<QPointF> polygon;
+    QPointF center;
+    double radius{};
+  };
+  bool available_{};
+  QList<Zone> zones_;
+  QMap<Pair, ConflictEvent> events_;
 };
 }  // namespace stars

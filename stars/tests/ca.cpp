@@ -5,6 +5,55 @@ using namespace stars;
 class ConflictTest : public QObject {
   Q_OBJECT
  private slots:
+  void playbackEvents() {
+    ConflictPlayback playback;
+    QMap<QString, net::RadarTrack> tracks;
+    for (const auto& id : {QString("1"), QString("2")}) {
+      auto& t = tracks[id];
+      t.firstMrtMs = 99000;
+      auto& r = t.report;
+      r.number = id;
+      r.mrtMs = 100000;
+      r.altitude = 5000;
+      r.location = QPointF(-95, 31);
+      r.plan.emplace();
+    }
+    auto update = [&](qint64 now, QMap<QString, int> volumes = {}) {
+      playback.update({}, tracks, volumes, now, true, true);
+    };
+    playback.configure("UNKNOWN", {});
+    update(100000);
+    QVERIFY(playback.events().isEmpty());
+    playback.configure("A11", {});
+    QVERIFY(playback.available());
+    update(100000);
+    QCOMPARE(playback.events().size(), 1);
+    playback.configure("I90",
+                       {{"KIAH", {-95.34, 29.98}}, {"KHOU", {-95.28, 29.65}}});
+    QVERIFY(playback.available());
+    update(100000);
+    QCOMPARE(playback.events().size(), 1);
+    update(101000);
+    QCOMPARE(playback.events().first().sinceMs, 100000);
+    tracks["1"].firstMrtMs = 101000;
+    update(102000);
+    QCOMPARE(playback.events().first().sinceMs, 102000);
+    update(103000, {{"1", 0}, {"2", 0}});
+    QVERIFY(playback.events().isEmpty());
+    tracks["2"].report.plan.reset();
+    tracks["2"].report.beacon = "1200";
+    update(104000, {{"1", 0}, {"2", 0}});
+    QCOMPARE(playback.events().first().kind, Conflict::MCI);
+    tracks["1"].report.location = tracks["2"].report.location =
+        QPointF(-95.34, 29.98);
+    tracks["1"].report.altitude = tracks["2"].report.altitude = 4000;
+    update(105000);
+    QVERIFY(playback.events().isEmpty());
+    tracks["1"].report.location = tracks["2"].report.location =
+        QPointF(-95.1, 30);
+    update(106000);
+    QVERIFY(playback.events().isEmpty());
+  }
   void reportedVerticalRate() {
     const auto reports = net::parseTrackReports(
         "<TATrackAndFlightPlan><src>I90</src>"

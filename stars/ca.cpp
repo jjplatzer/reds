@@ -1,9 +1,15 @@
 #include "ca.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numbers>
+
+#include "radar/latlon.h"
+#include "util/resources.h"
 
 namespace stars {
 namespace {
@@ -105,5 +111,111 @@ Conflict ConflictDetector::trackConflict(const net::TrackReport& a,
                    continuing, lookaheadSeconds)
              ? Conflict::CA
              : Conflict::None;
+}
+void ConflictPlayback::configure(const QString& facility,
+                                 const QMap<QString, QPointF>& airports) {
+  clear();
+  available_ = false;
+  zones_.clear();
+  static const auto sites =
+      QJsonDocument::fromJson(
+          util::readCompressedResource(":/resources/geo/ca.json.zst"))
+          .object();
+  if (!sites.value(facility).isArray()) return;
+  auto point = [](QJsonValue v) {
+    auto a = v.toArray();
+    return QPointF(a.at(0).toDouble(), a.at(1).toDouble());
+  };
+  for (auto value : sites.value(facility).toArray()) {
+    auto z = value.toObject();
+    Zone zone{};
+    zone.floor = z["floor"].toInt();
+    zone.ceiling = z["ceiling"].toInt();
+    if (z.contains("radius")) {
+      zone.radius = z["radius"].toDouble();
+      auto c = z["center"];
+      if (c.isString()) {
+        auto airport = airports.constFind(c.toString());
+        if (airport == airports.cend()) return;
+        zone.center = *airport;
+      } else
+        zone.center = point(c);
+    } else
+      for (auto vertex : z["vertices"].toArray())
+        zone.polygon.append(point(vertex));
+    zones_.append(zone);
+  }
+  available_ = true;
+}
+void ConflictPlayback::update(const ConflictDetector& detector,
+                              const QMap<QString, net::RadarTrack>& tracks,
+                              const QMap<QString, int>& volumes, qint64 now,
+                              bool ca, bool mci) {
+  QMap<Pair, ConflictEvent> next;
+  QList<const net::RadarTrack*> candidates;
+  double maxNorth = 0;
+  if (available_ && (ca || mci))
+    for (const auto& track : tracks) {
+      const auto& r = track.report;
+      if (!eligible(r, now)) continue;
+      const bool suppressed =
+          std::ranges::any_of(zones_, [&](const Zone& zone) {
+            if (*r.altitude < zone.floor || *r.altitude > zone.ceiling)
+              return false;
+            return zone.radius > 0
+                       ? radar::distanceNM(zone.center, *r.location) <
+                             zone.radius
+                       : radar::ringContains(zone.polygon, *r.location);
+          });
+      if (!suppressed) {
+        candidates.append(&track);
+        if (r.velocity)
+          maxNorth = std::max(maxNorth, std::abs(r.velocity->y()));
+      }
+    }
+  std::ranges::sort(candidates, {}, [](const net::RadarTrack* t) {
+    return t->report.location->y();
+  });
+  // Include travel from MRT to playback time and through the prediction window.
+  const double latitudeBound =
+      (1.5 + 2 * maxNorth * (30. + detector.lookaheadSeconds) / 3600.) / 59.9;
+  for (int i = 0; i < candidates.size(); ++i)
+    for (int j = i + 1; j < candidates.size(); ++j) {
+      auto* first = candidates[i];
+      auto* second = candidates[j];
+      if (second->report.location->y() - first->report.location->y() >
+          latitudeBound)
+        break;
+      if (first->report.number > second->report.number)
+        std::swap(first, second);
+      const auto& a = *first;
+      const auto& b = *second;
+      const auto& x = a.report;
+      const auto& y = b.report;
+      if (!x.plan && !y.plan) continue;
+      const bool associated = x.plan && y.plan;
+      if (associated &&
+          (!ca || (volumes.contains(x.number) &&
+                   volumes.value(x.number) == volumes.value(y.number, -1))))
+        continue;
+      if (!associated && !mci) continue;
+      Pair key{x.number, y.number};
+      auto old = events_.constFind(key);
+      const auto identity = [](const net::RadarTrack& t) {
+        const auto& r = t.report;
+        return ConflictIdentity{t.firstMrtMs, r.address,
+                                r.plan ? r.plan->sfpn : QString{},
+                                r.plan ? r.plan->acid : QString{}};
+      };
+      auto firstId = identity(a), secondId = identity(b);
+      bool same = old != events_.cend() && old->first == firstId &&
+                  old->second == secondId &&
+                  old->kind == (associated ? Conflict::CA : Conflict::MCI) &&
+                  old->sinceMs <= now;
+      auto kind = detector.trackConflict(x, y, now, same);
+      if (kind != Conflict::None)
+        next.insert(key, {kind, firstId, secondId, same ? old->sinceMs : now});
+    }
+  events_ = std::move(next);
 }
 }  // namespace stars

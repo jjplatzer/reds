@@ -92,10 +92,12 @@ class STARSPane {
   void setAtpaDirections(const QJsonObject& rules) {
     atpa_.setDirections(rules);
     atpa_.update(traffic_.tracks(), true);
+    updateConflicts();
   }
   void setAtpaDisplay(QChar control, bool on) {
     atpa_.setDisplay(control, on, prefs_);
   }
+  bool trafficCurrent() const { return traffic_.processedThrough(trafficMs_); }
   bool trafficInitialized() const { return traffic_.initialized(); }
   bool assisted() const { return fusion_.assisted(); }
   void setAssistance(bool enabled, QObject* owner) {
@@ -139,7 +141,13 @@ class STARSPane {
     codes.sort();
     return codes;
   }
-  void setCaLookahead(int seconds) { conflicts_.lookaheadSeconds = seconds; }
+  const ConflictPlayback& playbackConflicts() const {
+    return conflictPlayback_;
+  }
+  void setCaLookahead(int seconds) {
+    conflicts_.lookaheadSeconds = seconds;
+    updateConflicts();
+  }
   void setVfrList(QJsonObject settings);
   QPointF vfrListPosition() const;
   void setBeaconSymbols(QJsonObject symbols) {
@@ -325,7 +333,9 @@ class STARSPane {
   QList<TowerList> towerLists_;
   QSet<QString> areaAirports_;
   QMap<QString, QStringList> listRows_;
+  void updateConflicts();
   ConflictDetector conflicts_;
+  ConflictPlayback conflictPlayback_;
   QJsonObject vfrList_;
   struct VfrRow {
     qint64 time;
