@@ -457,7 +457,7 @@ QStringList STARSPane::systemListText(const QString& id) const {
     if (!trafficInitialized()) return {};
     for (const auto& t : traffic_.tracks()) {
       auto code = suppressedCode(t);
-      if (t.owner == tcp_ && !code.isEmpty())
+      if (t.owner == tcp_ && !code.isEmpty() && code != allConflictCodes)
         result.append(QString("%1 %2 %3")
                           .arg(t.report.plan->acid, -7)
                           .arg(t.report.beacon.isEmpty()

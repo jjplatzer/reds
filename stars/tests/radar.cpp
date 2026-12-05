@@ -140,7 +140,15 @@ class RadarTest : public QObject {
     QVERIFY(pane.trackDatablock(raw.tracks().value("1"))
                 .rows[2]
                 .endsWith(QChar(0x80)));
-    command("M TEST01");
+    command("K TEST01");
+    QVERIFY(!pane.conflictAudioWanted(Conflict::CA));
+    QVERIFY(!pane.conflictAudioWanted(Conflict::MCI));
+    QVERIFY(!pane.systemListText("TM").contains("TEST01*TEST02 CA"));
+    QCOMPARE(pane.systemListText("TQ"), QStringList{"MCI SUPPRESSION"});
+    QVERIFY(pane.trackDatablock(raw.tracks().value("1"))
+                .rows[2]
+                .endsWith(QChar(0x80)));
+    command("K 1234");
     QVERIFY(pane.conflictAudioWanted(Conflict::MCI));
     now += 500;
     pane.updateTraffic(cache, now);

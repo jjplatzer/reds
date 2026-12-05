@@ -158,7 +158,8 @@ void ConflictPlayback::update(const ConflictDetector& detector,
   if (available_ && (ca || mci))
     for (const auto& track : tracks) {
       const auto& r = track.report;
-      if (!eligible(r, now)) continue;
+      if (suppressed.value(r.number) == allConflictCodes || !eligible(r, now))
+        continue;
       const bool suppressed =
           std::ranges::any_of(zones_, [&](const Zone& zone) {
             if (*r.altitude < zone.floor || *r.altitude > zone.ceiling)

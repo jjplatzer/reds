@@ -122,6 +122,33 @@ void STARSPane::pruneSelections() {
     });
 }
 
+void STARSPane::caTrackCommand(const QString& key) {
+  if (!alertEnabled("CA")) {
+    response_ = "ILL FNCT - CA OFF";
+    return;
+  }
+  const auto t = traffic_.tracks().constFind(key);
+  if (t == traffic_.tracks().end() || !t->report.plan || tcp_.isEmpty() ||
+      t->owner != tcp_ || t->pending || t->report.frozen ||
+      t->report.status.startsWith("coast") ||
+      t->report.plan->ocr == "PENDING" || t->report.plan->suspended ||
+      t->report.plan->deleted) {
+    response_ = "ILL TRK";
+    return;
+  }
+  if (suppressedCode(*t) == allConflictCodes)
+    alertSite_->mci.remove(key);
+  else
+    alertSite_->mci[key] = {tcp_,
+                            t->report.plan->acid,
+                            t->report.plan->sfpn,
+                            allConflictCodes,
+                            t->report.address,
+                            trafficMs_,
+                            t->firstMrtMs};
+  updateConflicts();
+  response_.clear();
+}
 void STARSPane::mciCommand(QString key, QString code) {
   auto t = traffic_.tracks().constFind(key);
   if (t == traffic_.tracks().end()) {
@@ -138,7 +165,8 @@ void STARSPane::mciCommand(QString key, QString code) {
     return;
   }
   const auto old = suppressedCode(*t);
-  if (!old.isEmpty() && (code.isEmpty() || old == code))
+  if (old != allConflictCodes && !old.isEmpty() &&
+      (code.isEmpty() || old == code))
     alertSite_->mci.remove(key);
   else
     alertSite_->mci[key] = {tcp_,

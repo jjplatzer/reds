@@ -28,23 +28,32 @@ bool STARSPane::alertEnabled(const QString& function) const {
 bool STARSPane::supervisorCommand() {
   QString function;
   if (mode_ == Mode::CA) {
-    if (input_.startsWith("M ")) {
+    const bool trackInhibit = input_.startsWith("K ");
+    if (trackInhibit || input_.startsWith("M ")) {
       auto fields = input_.simplified().split(' ');
-      if (fields.size() < 2 || fields.size() > 3) {
+      if (fields.size() < 2 || fields.size() > (trackInhibit ? 2 : 3)) {
         response_ = "FORMAT";
         return true;
       }
       QString key;
       for (const auto& t : traffic_.tracks())
-        if (t.report.plan && (t.report.plan->acid == fields[1] ||
-                              t.report.beacon == fields[1])) {
+        if (t.report.plan &&
+            (t.report.plan->acid == fields[1] || t.report.beacon == fields[1] ||
+             t.report.plan->assignedBeacon == fields[1])) {
           if (!key.isEmpty()) {
-            response_ = "AMB TRK";
+            response_ = trackInhibit ? (!(fields[1].size() == 4 &&
+                                          Preferences::validBeacon(fields[1]))
+                                            ? "DUP ID " + fields[1]
+                                            : QString("DUP BCN"))
+                                     : QString("AMB TRK");
             return true;
           }
           key = t.report.number;
         }
-      mciCommand(key, fields.value(2));
+      if (trackInhibit)
+        caTrackCommand(key);
+      else
+        mciCommand(key, fields.value(2));
       if (response_.isEmpty()) {
         mode_ = Mode::None;
         input_.clear();

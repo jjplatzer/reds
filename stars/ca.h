@@ -16,6 +16,8 @@ struct ConflictDetector {
                          qint64 playbackMs, bool continuing = false,
                          double caRadiusNm = 1.) const;
 };
+// Internal wildcard for a track inhibit covering all beacon codes.
+inline const QString allConflictCodes = QStringLiteral("*");
 struct ConflictIdentity {
   qint64 generation;
   QString address, plan, acid;

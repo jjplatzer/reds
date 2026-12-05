@@ -59,12 +59,19 @@ QString STARSPane::suppressedCode(const net::RadarTrack& track) const {
        it->address != track.report.address) ||
       it->owner != track.owner || it->acid != p->acid || it->plan != p->sfpn)
     return {};
+  if (it->code == allConflictCodes &&
+      (track.report.frozen || track.report.status.startsWith("coast") ||
+       p->ocr == "PENDING"))
+    return {};
   return it->code;
 }
 bool STARSPane::localConflict(const ConflictPlayback::Pair& pair) const {
   const auto& tracks = traffic_.tracks();
   auto a = tracks.constFind(pair.first), b = tracks.constFind(pair.second);
   if (a == tracks.end() || b == tracks.end() || tcp_.isEmpty()) return false;
+  if (suppressedCode(*a) == allConflictCodes ||
+      suppressedCode(*b) == allConflictCodes)
+    return false;
   if (!a->report.plan) std::swap(a, b);
   if (!a->report.plan) return false;
   if (!b->report.plan)
@@ -95,7 +102,10 @@ void STARSPane::updateConflicts() {
   for (auto it = alertSite_->mci.begin(); it != alertSite_->mci.end();) {
     auto t = traffic_.tracks().constFind(it.key());
     if (t == traffic_.tracks().end()) {
-      ++it;
+      if (it->code == allConflictCodes && trafficMs_ >= it->since)
+        it = alertSite_->mci.erase(it);
+      else
+        ++it;
       continue;
     }
     const auto code = suppressedCode(*t);

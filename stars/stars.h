@@ -259,6 +259,7 @@ class STARSPane {
     qint64 since, generation;
   };
   QString suppressedCode(const net::RadarTrack& track) const;
+  void caTrackCommand(const QString& key);
   void mciCommand(QString key, QString code);
   bool localConflict(const ConflictPlayback::Pair& pair) const;
   QString mciDefaultCode_ = "0477";
