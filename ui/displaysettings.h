@@ -6,6 +6,7 @@
 #include "renderer/window.h"
 
 class QCheckBox;
+class QDoubleSpinBox;
 class QComboBox;
 class QLineEdit;
 class QLabel;
@@ -28,7 +29,10 @@ class DisplaySettings final : public QDialog {
   std::function<bool(const QJsonObject&)> save_;
   QJsonObject saved_;
   QByteArray lastSource_;
-  bool lastPreserve_{};
+  bool lastPreserve_{}, lastFitted_{};
+  float lastBlack_{};
+  QCheckBox* finite_;
+  QDoubleSpinBox *contrast_, *ambient_;
   QString detected_, status_, destinationName_;
   QCheckBox *enabled_, *preserve_;
   QComboBox *reference_, *destination_;

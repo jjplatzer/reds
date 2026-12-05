@@ -7,6 +7,7 @@
 #include <QComboBox>
 #include <QDateTimeEdit>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QFontInfo>
 #include <QFrame>
@@ -273,12 +274,37 @@ class ProfileUiTest : public QObject {
     }
     QCOMPARE(open(), dialog);
     auto* reference = dialog->findChildren<QComboBox*>().first();
+    reference->setCurrentIndex(reference->findData("barco471fitted"));
+    auto* ratio = dialog->findChild<QDoubleSpinBox*>("referenceContrast");
+    QVERIFY(ratio);
+    QCOMPARE(ratio->value(), 550.);
+    ratio->setValue(400);
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QCOMPARE(saved["display"].toObject()["contrastRatio"].toDouble(), 400.);
+    QCOMPARE(saved["display"].toObject()["finiteBlack"].toBool(), true);
+    const auto fittedImage = pane.snapshot(true);
+    QVERIFY(fittedImage != simulated);
+    QCOMPARE(fittedImage.copy(0, 0, raw.width(), 24),
+             simulated.copy(0, 0, raw.width(), 24));
+    QCOMPARE(open(), dialog);
+    QCOMPARE(ratio->value(), 400.);
     reference->setCurrentIndex(reference->findData("custom"));
     dialog->findChildren<QLineEdit*>().first()->setText(
         "/missing/reds-display-test.icc");
     buttons->button(QDialogButtonBox::Apply)->click();
     QVERIFY(dialog->isVisible());
-    QCOMPARE(saved["display"].toObject()["reference"].toString(), "barco471");
+    QCOMPARE(saved["display"].toObject()["reference"].toString(),
+             "barco471fitted");
+    // The same ICC opened as a custom reference has no simulated LCD floor.
+    dialog->findChildren<QLineEdit*>().first()->setText(
+        ":/resources/profiles/barco471fitted.icc");
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QCOMPARE(saved["display"].toObject()["reference"].toString(), "custom");
+    const auto customImage = pane.snapshot(true);
+    QVERIFY(customImage != fittedImage);
+    QCOMPARE(customImage.pixelColor(raw.width() - 2, raw.height() - 2),
+             raw.pixelColor(raw.width() - 2, raw.height() - 2));
+    QCOMPARE(open(), dialog);
     buttons->button(QDialogButtonBox::RestoreDefaults)->click();
     buttons->button(QDialogButtonBox::Apply)->click();
     QVERIFY(!saved["display"].toObject()["enabled"].toBool());

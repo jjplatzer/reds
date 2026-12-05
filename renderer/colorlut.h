@@ -18,12 +18,16 @@ std::string displayProfileName(ProfileBytes profile,
 
 struct ColorLut {
   static constexpr int side = 33;
+  static constexpr int fittedSide = 49;
+  int dimension = side;
   // Red varies fastest, then green, then blue. RGB is encoded for presentation.
   std::vector<RGBA> texels;
 };
 // Direct colorimetric reference for offline conversion and LUT verification.
 void transformColors(ProfileBytes source, ProfileBytes destination,
-                     bool preserveWhite, std::span<RGB> values);
+                     bool preserveWhite, std::span<RGB> values,
+                     float blackFraction = 0);
 ColorLut makeColorLut(ProfileBytes source, ProfileBytes destination,
-                      bool preserveWhite);
+                      bool preserveWhite, float blackFraction = 0,
+                      bool fitted = false);
 }  // namespace stars::renderer

@@ -1,0 +1,173 @@
+Barco ISIS MDP-471 reference display characterization
+
+Result
+Choose Display Settings > Reference Display > Barco ISIS MDP-471 (FAA 2008
+Fitted). This is an experimental reconstruction for comparing playback
+appearance. The other Barco entry reproduces existing configurations.
+The fitted option has a less saturated green and a lifted, neutral-D75 black.
+White rounds to the same encoded sRGB triplet (233, 241, 255) in both profiles.
+See chromaticity.svg and palette.svg for the triangles, constraints, predictions
+and 30%, 60% and 100% encoded-brightness appearance comparisons.
+
+Evidence
+Friedman-Berg, Allendoerfer & Pai, DOT/FAA/TC-08/15 (December 2008), sections
+1.2, 2.1–2.2, 3.2–3.3, 4, Tables 2–3 and Appendices B–C:
+https://rosap.ntl.bts.gov/view/dot/71713/dot_71713_DS1.pdf
+The authors measured factory-state displays with a calibrated PR-650 in a
+dark room. D65 was a computational illuminant. The MDP-471 hardware setting
+was fixed; 60% software brightness scales encoded RGB before the TRC. The
+eight 100% RGB stimuli in stimuli.csv agree between Table 2, Appendix B
+and Table 3. Sections 3.2–3.3 attribute green and orange coordinates to
+Barco and explicitly select its 100% measurements for history and TPA.
+Table 3 gives recommendation boxes, rounded to approximately +/-0.01 xy;
+the raw observations and drive ramps were available on request. The boxes
+are neither exact measurements nor statistical confidence limits.
+
+The 14 contextual rows and their predictions are in context.csv and
+validation.json. White, warning colors, and weather cannot independently
+validate a Barco fit; several values draw on other monitors. Table 3 uses
+204,48,0 for Reddish Brown while Table 2 and Appendix B test 240,48,0.
+Calibration orange (255,165,0) and TPA (30,20,255) differ from REDS orange
+(255,55,0) and TPA (90,180,255). Runtime colors, brightness, and composition
+still come from stars/colors.h and the active adaptation.
+
+Manufacturer brochure p. 8 (MDP-471/CH family): 7500 K typical, calibrated
+white 150 cd/m², dark-room contrast 550:1, 24-bit RGB LCD.
+https://www.manualslib.com/manual/213790/Barco-Mdp-471-Ch.html?page=8
+FAA JO 6191.5 section 3-69 covers Barco alignment checks. Neither document
+establishes a measured white, black, gamma or primary set for this exact unit.
+NTSB playback JPEGs in starsplayback show green text and uneven background
+illumination with apparent reflections. They support visual comparison only;
+exposure, geometry and camera white balance are unknown. No photographic
+pixel enters the fit or the luminance scale.
+
+Model and selection
+For primary xy, build columns (x/y, 1, (1-x-y)/y), solve P*s=W for unit-Y
+D75 W=(.29902/.31485, 1, .38613/.31485), and set M=P*diag(s).
+Fit XYZ=(1-k)*M*(encoded RGB)^gamma+k*W with k=1/550. Baselines use k=0.
+For each xy coordinate divide distance outside the box by .01; also include
+.35 times normalized midpoint residual and .1 times drift from the initial
+primary/gamma guess (scales .05 xy, .4 gamma). Minimize summed squares.
+Scipy trust-region reflective least squares, deterministic initialization
+plus four seeded starts; bounds and physical checks are in fit.py. All main
+fits have positive scales, D75 inside the triangle, physically ordered
+primaries and interior parameter solutions. Mixed orange constrains red;
+mixed TPA and histories constrain blue. Neither is a primary measurement.
+
+Model          red xy         green xy       blue xy        gamma            inside mean/max xy midpoint error
+original     0.6400,0.3300 0.3000,0.6000 0.1500,0.0600 [2.2] 0 0.06124 0.07760
+green        0.6400,0.3300 0.3200,0.5500 0.1500,0.0600 [2.2] 2 0.05187 0.07758
+fixed        0.5570,0.3861 0.3203,0.5508 0.1656,0.1466 [2.2] 8 0.00551 0.01407
+shared       0.5890,0.3664 0.3203,0.5512 0.1551,0.1333 [1.862] 8 0.00299 0.00827
+channels     0.5909,0.3652 0.3200,0.5512 0.1542,0.1339 [1.757, 1.8, 1.66] 8 0.00267 0.00681
+
+Selected native RGB-to-XYZ matrix (rows X, Y, Z):
+ 0.40750279  0.28462644  0.25759286
+ 0.28248334  0.48948206  0.22803461
+ 0.04163569  0.11459226  1.07016558
+
+Stimulus    RGB8         x interval    y interval    original xy    green-only xy   fitted xy      Y/Yw  cd/m²*  xy violation
+Green      0,255,0      .31-.33       .54-.56     0.3000,0.6000 0.3200,0.5500 0.3201,0.5493 0.4904   73.56  0.000000
+Orange     255,165,0    .47-.49       .43-.45     0.4922,0.4474 0.4728,0.4449 0.4807,0.4378 0.4713   70.69  0.000000
+History 1  30,80,200    .17-.19       .17-.19     0.1684,0.1174 0.1734,0.1217 0.1798,0.1774 0.1759   26.38  0.000000
+History 2  70,70,170    .20-.22       .19-.21     0.1911,0.1304 0.1928,0.1331 0.2001,0.1901 0.1399   20.99  0.000000
+History 3  50,50,130    .19-.21       .18-.20     0.1862,0.1219 0.1877,0.1245 0.1966,0.1857 0.0749   11.24  0.000000
+History 4  40,40,110    .18-.20       .17-.19     0.1825,0.1156 0.1839,0.1180 0.1942,0.1827 0.0507    7.61  0.000000
+History 5  30,30,90     .18-.20       .17-.19     0.1774,0.1069 0.1787,0.1090 0.1914,0.1792 0.0318    4.77  0.000000
+TPA Blue   30,20,255    .15-.17       .13-.15     0.1524,0.0628 0.1523,0.0628 0.1680,0.1490 0.2338   35.07  0.000000
+
+* cd/m² assumes nominal full white of 150. The initial regularized result
+missed History 2 by .00011. A final constrained least-distance projection
+(SLSQP, .00005 xy inward margin for ICC tag rounding) moves no primary
+coordinate more than .00023. All eight fitted points are inside both intervals.
+Mean interval distance drops from .049911 to zero. fit.json records
+CIE 1976 u′v′ errors, per-stimulus ratios and all parameter diagnostics.
+
+Identifiability
+The data-only midpoint residual Jacobian has rank 6/6 in the fixed model,
+7/7 with shared gamma and 9/9 with channel gammas. Its condition number
+rises from 8.29 to 35.98 to 160.40 (xy and unscaled gamma units). Singular
+values and multistart deviations are recorded in fit.json. These ranks
+describe local curvature; they do not supply parameter confidence intervals.
+All four extra starts agree to within 1.1e-7 across the main fits. Dropping
+the correlated history group moves shared gamma from 1.862 to 1.682.
+Varying midpoint targets across the intervals gives shared gamma 1.791–2.058
+and fixed-model red x .528–.603. Single-row deletions, grouped deletion and
+the midpoint-only alternative are recorded separately. Test red is contextual,
+so red is regularized. Separate channel gammas have still poorer conditioning.
+Retain 2.2: changing the entire grayscale ramp to gain a fraction of a
+published interval lacks independent gray-ramp evidence.
+
+Luminance
+Compared with History 1, fitted History 2–5 and TPA predict approximately
+.796, .426, .288, .181 and 1.329, versus recommended .78, .38, .25, .15
+and .88. Relative recommendations are operational targets. The principal fit
+has zero ratio weight; log-ratio weights .1, 1 and 5 move shared gamma to
+1.863, 1.948 and 2.098 respectively. Fitting one independent positive white
+scale to the TRACON green/orange/history-1 midpoint luminances gives 185.20
+cd/m² and predicts 90.82, 87.28 and 32.57 cd/m², outside their respective
+published ranges. Do not equate this scale to the brochure's calibrated white.
+The tower recommendations are for a different operational environment.
+
+Black and gamut
+The ICC encodes primaries and the pure shared power law. In CPU LUT generation
+the LCD model blends toward source white in the same LCMS XYZ coordinate system
+and intent, then normalizes to the presentation gamut. Black has the assumed
+D75 chromaticity. Nominal black is 150/550 = .27273 cd/m². Predicted black /
+Test White 1 is .00239 versus the operational .002 recommendation relative to
+225,225,225. Ambient veil A defaults to zero. A adds uniform white luminance
+to both black and white, giving normalized floor (150*k+A)/(150+A).
+Custom profiles receive zero additional black correction. Absolute physical
+luminance depends on destination calibration. Fitted and original use D50
+ICC PCS via chromatic adaptation; validation.json reports actual decoded
+colorants, CHAD, TRCs, luminance and recovered native matrices for both.
+Preserve-white off targets neutral sRGB white using relative intent.
+
+The fitted screen can request linear sRGB down to -.04150 before clipping.
+130 of 5,439 distinct palette/brightness, calibration, primary and grayscale
+samples cross the sRGB boundary by more than .00001. The compositor still
+receives encoded sRGB; selecting a monitor ICC only changes metadata.
+On the preliminary fixed-gamma fit, a bounded 33³ LUT failed the existing GPU accuracy gate (8 output codes).
+Keeping signed interpolation samples until UNORM presentation reduced the
+peak to 2.96 codes. A 49³ LUT for the final fitted entry measured 1.19
+codes, within the existing 2-code limit. Original/custom still use 33³.
+The fitted texture costs 941,192 bytes versus 287,496 bytes, once per active
+LUT. No extra framebuffers, per-frame readbacks, shader passes or optimization.
+The existing shader already computes sample addresses from texture dimensions.
+Over the CPU sweep, fitted maximum/mean absolute linear channel error was
+.000494/.0000367; max encoded error .000927, including .000918 near black
+(inputs <=.05). Max xy error above Y=.005 was .00224. Metal gave peak
+CIEDE2000 .79 on 5,626 samples including TCW, TDW, DoD and a 16³ color cube.
+
+Reproduce from repository root (Python dependencies are offline only):
+  c++ -std=c++20 cmd/barco/main.cpp $(pkg-config --cflags --libs lcms2) -o /tmp/barco
+  /tmp/barco /tmp/barco471fitted.icc --fitted
+  cmp /tmp/barco471fitted.icc resources/profiles/barco471fitted.icc
+  c++ -std=c++20 cmd/barco/validate.cpp renderer/colorlut.cpp $(pkg-config --cflags --libs lcms2) -o /tmp/barco-probe
+  python3 -B cmd/barco/fit.py > /tmp/fit.json
+  python3 -B cmd/barco/report.py /tmp/fit.json /tmp/barco-probe /tmp/barco-results
+NumPy, SciPy, Matplotlib and the same LittleCMS version reproduce the analysis.
+The C++ generator fixes the creation date and embeds the rounded fixed-gamma
+solution. The report utility tests matrix and gamma agreement with the actual
+ICC, direct vs modeled presentation RGB, and trilinear half-float LUT accuracy.
+
+Implementation and verification
+cmd/barco/{stimuli.csv,context.csv,fit.py,report.py,validate.cpp,main.cpp}
+contain the source data, optimization, independent ICC/XYZ comparison, LUT
+probe and ICC writer. resources/profiles/barco471fitted.icc is the bundled
+characterization; util/CMakeLists.txt embeds it. renderer/colorlut.{h,cpp}
+generates the corrected lattice, and renderer/gpu.cpp uploads signed samples.
+ui/displaysettings.{h,cpp} provides the fitted controls and caches by ICC bytes,
+intent, model and effective XYZ floor. The existing per-profile display
+settings JSON handles persistence across DCB preference sets.
+renderer/CMakeLists.txt, renderer/tests/{profile.cmake,color.cpp,gpu.cpp} and
+ui/tests/profiles.cpp cover serialization, both intents, linear gray/black,
+white invariance, invalid parameters, Metal sampling, settings and screenshots.
+
+Validated on macOS with ./build.sh --build-only, the full 20-test CTest run
+(including Metal), the separate native referenceDisplay test and all seven
+CPU-only tests. A repeat produced byte-identical fit and validation JSON, both
+figures and the fitted ICC. All eight intervals also pass after ICC serialization. The native test checks the fallback for an old
+configuration, applying/canceling, fitted contrast round-trip, title-bar
+pixels and raw/simulated screenshot separation. The original ICC is retained.
+No shader changes or raw display photographs are needed to reproduce the fit.

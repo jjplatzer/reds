@@ -60,8 +60,12 @@ std::string displayProfileName(ProfileBytes bytes, ProfileUse use) {
   return *text ? text : "Unnamed RGB display";
 }
 
-void transformColors(ProfileBytes source, ProfileBytes destination,
-                     bool preserveWhite, std::span<RGB> values) {
+namespace {
+void transform(ProfileBytes source, ProfileBytes destination,
+               bool preserveWhite, std::span<RGB> values, float blackFraction,
+               bool bounded) {
+  if (!(blackFraction >= 0 && blackFraction < 1))
+    throw std::invalid_argument("Invalid reference black fraction");
   if (values.size() > UINT32_MAX)
     throw std::length_error("Color batch too large");
   auto ctx = own<cmsDeleteContext>(cmsCreateContext(nullptr, nullptr));
@@ -103,22 +107,29 @@ void transformColors(ProfileBytes source, ProfileBytes destination,
   cmsDoTransform(toXyz.get(), values.data(), values.data(),
                  static_cast<cmsUInt32Number>(values.size()));
   for (auto& c : values) {
-    c.r *= scale;
-    c.g *= scale;
-    c.b *= scale;
+    c.r = scale * std::lerp(c.r, pcs.r, blackFraction);
+    c.g = scale * std::lerp(c.g, pcs.g, blackFraction);
+    c.b = scale * std::lerp(c.b, pcs.b, blackFraction);
   }
   cmsDoTransform(fromXyz.get(), values.data(), values.data(),
                  static_cast<cmsUInt32Number>(values.size()));
   for (auto& c : values) {
     if (!(std::isfinite(c.r) && std::isfinite(c.g) && std::isfinite(c.b)))
       throw std::runtime_error("Non-finite ICC transform");
-    c = {std::clamp(c.r, 0.f, 1.f), std::clamp(c.g, 0.f, 1.f),
-         std::clamp(c.b, 0.f, 1.f)};
+    if (bounded)
+      c = {std::clamp(c.r, 0.f, 1.f), std::clamp(c.g, 0.f, 1.f),
+           std::clamp(c.b, 0.f, 1.f)};
   }
 }
+}  // namespace
+void transformColors(ProfileBytes source, ProfileBytes destination,
+                     bool preserveWhite, std::span<RGB> values,
+                     float blackFraction) {
+  transform(source, destination, preserveWhite, values, blackFraction, true);
+}
 ColorLut makeColorLut(ProfileBytes source, ProfileBytes destination,
-                      bool preserveWhite) {
-  constexpr int n = ColorLut::side;
+                      bool preserveWhite, float blackFraction, bool fitted) {
+  const int n = fitted ? ColorLut::fittedSide : ColorLut::side;
   std::vector<RGB> values;
   values.reserve(n * n * n);
   for (int b = 0; b < n; ++b)
@@ -126,8 +137,12 @@ ColorLut makeColorLut(ProfileBytes source, ProfileBytes destination,
       for (int r = 0; r < n; ++r)
         values.push_back(
             {float(r) / (n - 1), float(g) / (n - 1), float(b) / (n - 1)});
-  transformColors(source, destination, preserveWhite, values);
+  // Interpolate across sRGB gamut boundaries before the UNORM presentation
+  // clamp.
+  transform(source, destination, preserveWhite, values, blackFraction,
+            !fitted || !destination.empty());
   ColorLut lut;
+  lut.dimension = n;
   lut.texels.reserve(values.size());
   for (auto c : values) lut.texels.push_back(c.rgba());
   return lut;
