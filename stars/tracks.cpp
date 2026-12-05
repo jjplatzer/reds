@@ -314,7 +314,9 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
       const auto selection = selections_.constFind(r.number);
       if (automaticPtl(target) ||
           (selection != selections_.cend() && selection->singlePtl)) {
-        const auto delta = *velocity * (prefs_.ptlHalfMinutes / 120.);
+        auto delta = *velocity * (prefs_.ptlHalfMinutes / 120.);
+        if (fused && fused->velocity && r.velocity)
+          delta *= r.speed / std::hypot(velocity->x(), velocity->y());
         const auto scale = radar::longitudeScaleFactorForLat(position.y());
         if (scale > 0 && !delta.isNull()) {
           const auto end =
