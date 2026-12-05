@@ -16,6 +16,7 @@ struct SlewDisplay {
   std::optional<bool> beacon;
   bool temporaryBeacon = false;
   bool quickLook = false, acknowledged = false, dwelled = false;
+  bool conflict = false, conflictAcknowledged = true, mciSuppressed = false;
   bool lowAltitude = false, lowAltitudeAcknowledged = false,
        msawInhibit = false;
   bool adsIndicators = true;

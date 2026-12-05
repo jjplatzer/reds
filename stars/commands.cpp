@@ -152,6 +152,14 @@ void STARSPane::slew(QPointF mouse, QSizeF size) {
       setupList(QPointF(mouse.x() / size.width(), mouse.y() / size.height())))
     return;
   Endpoint endpoint{geographic(mouse, size), closestTrack(mouse, size)};
+  if (mode_ == Mode::CA && input_ == "K") {
+    caTrackCommand(endpoint.track);
+    return;
+  }
+  if (mode_ == Mode::CA && input_.startsWith('M')) {
+    mciCommand(endpoint.track, input_.mid(1).trimmed());
+    return;
+  }
   if (mode_ == Mode::Multi && msawCommand(endpoint.track)) return;
   const bool explicitLeader = mode_ == Mode::Multi && input_.startsWith('L');
   const auto digit = explicitLeader ? input_.mid(1) : input_;

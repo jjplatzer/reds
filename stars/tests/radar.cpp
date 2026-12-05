@@ -72,6 +72,96 @@ void close(QPointF a, QPointF b, double epsilon = 1e-8) {
 class RadarTest : public QObject {
   Q_OBJECT
  private slots:
+  void conflictPresentation() {
+    const qint64 start = 1800000000;
+    const auto stamp = QDateTime::fromSecsSinceEpoch(start, QTimeZone::utc())
+                           .toString("yyyy-MM-ddTHH:mm:ss'Z'");
+    auto rec = [&](QString num, QString lon, QString plan, QString squawk) {
+      return QString(
+                 "<record><track><trackNum>%1</trackNum><lat>40</lat><lon>%2</"
+                 "lon><mrtTime>%3</mrtTime><reportedAltitude>12000</"
+                 "reportedAltitude><reportedBeaconCode>%4</"
+                 "reportedBeaconCode></track>%5</record>")
+          .arg(num, lon, stamp, squawk, plan);
+    };
+    QString owned =
+        "<flightPlan><sfpn>1</sfpn><acid>TEST01</acid><cps>2A</cps></"
+        "flightPlan>";
+    QString second =
+        "<flightPlan><sfpn>2</sfpn><acid>TEST02</acid><cps>2B</cps></"
+        "flightPlan>";
+    QString body = "<TATrackAndFlightPlan><src>N90</src>" +
+                   rec("1", "-74", owned, "1234") +
+                   rec("2", "-73.99", second, "2345") +
+                   rec("3", "-74.01", {}, "0477") + "</TATrackAndFlightPlan>";
+    auto lines = QJsonDocument(QJsonObject{{"facility", "N90"},
+                                           {"version", 1},
+                                           {"writer", "test"},
+                                           {"sequence", 1},
+                                           {"receivedAt", stamp},
+                                           {"queue", "N90"},
+                                           {"root", "TATrackAndFlightPlan"},
+                                           {"encoding", "text"},
+                                           {"body", body}})
+                     .toJson(QJsonDocument::Compact) +
+                 '\n';
+    QTemporaryDir directory;
+    net::test::part(directory, start, 1, lines);
+    net::TaisCache cache("N90", {directory.path(), {}});
+    cache.prepare(start, 300);
+    QTRY_VERIFY(cache.ready());
+    auto config = configuration();
+    config["facility"] = "N90";
+    STARSPane pane(config, "position", "2A");
+    pane.preferences().lists["TQ"].visible = true;
+    qint64 now = start * 1000 + 500;
+    QTRY_VERIFY((pane.updateTraffic(cache, now), pane.trafficCurrent()));
+    QVERIFY(pane.systemListText("TM").contains("TEST01*TEST02 CA"));
+    QVERIFY(pane.systemListText("TM").contains("TEST01*0477 MCI"));
+    net::Traffic raw;
+    QTRY_VERIFY((raw.advance(cache, now), raw.processedThrough(now)));
+    const auto intruder = raw.tracks().value("3");
+    QCOMPARE(pane.trackDatablock(intruder).rows[0], "CA");
+    QCOMPARE(pane.trackDatablock(intruder).rows[1], "0477");
+    QVERIFY(pane.conflictAudioWanted(Conflict::MCI));
+    pane.setAlertDuration(0);
+    QVERIFY(!pane.conflictAudioWanted(Conflict::CA));
+    pane.setAlertDuration(10);
+    QVERIFY(pane.conflictAudioWanted(Conflict::CA));
+    auto command = [&](QString input) {
+      pane.key("F11");
+      for (QChar c : input) pane.key(QString(c));
+      pane.key("Enter");
+    };
+    command("M TEST01");
+    QVERIFY(!pane.systemListText("TM").contains("TEST01*0477 MCI"));
+    QVERIFY(!pane.conflictAudioWanted(Conflict::MCI));
+    QCOMPARE(pane.systemListText("TQ").last(), "TEST01  1234 0477");
+    QVERIFY(pane.trackDatablock(raw.tracks().value("1"))
+                .rows[2]
+                .endsWith(QChar(0x80)));
+    command("K TEST01");
+    QVERIFY(!pane.conflictAudioWanted(Conflict::CA));
+    QVERIFY(!pane.conflictAudioWanted(Conflict::MCI));
+    QVERIFY(!pane.systemListText("TM").contains("TEST01*TEST02 CA"));
+    QCOMPARE(pane.systemListText("TQ"), QStringList{"MCI SUPPRESSION"});
+    QVERIFY(pane.trackDatablock(raw.tracks().value("1"))
+                .rows[2]
+                .endsWith(QChar(0x80)));
+    command("K 1234");
+    QVERIFY(pane.conflictAudioWanted(Conflict::MCI));
+    now += 500;
+    pane.updateTraffic(cache, now);
+    QCOMPARE(pane.trackDatablock(intruder).rows[0], "  ");
+    QSizeF size(2400, 1600);
+    auto pixel = pane.screen({-74, 40}, size);
+    pane.press(pixel, size);
+    pane.release(pixel, size);
+    QCOMPARE(pane.trackDatablock(intruder).rows[0], "CA");
+    QVERIFY(!pane.conflictAudioWanted(Conflict::CA));
+    QVERIFY(!pane.conflictAudioWanted(Conflict::MCI));
+    QVERIFY(pane.systemListText("TM").contains("TEST01*TEST02 CA"));
+  }
   void recordedConflictSeek() {
     const auto root = qEnvironmentVariable("STARS_TEST_I90_DEC04_ARCHIVE");
     if (root.isEmpty()) QSKIP("Requires the December 4 I90 recorder window");

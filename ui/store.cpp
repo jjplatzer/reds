@@ -74,6 +74,11 @@ QList<Profile> ProfileStore::load() const {
     profile.prefSets = prefSets.toObject();
     profile.menuSettings = object.value("menu_settings").toObject();
     profile.atpaDirections = object.value("atpa_directions").toObject();
+    profile.mciDefaultCode = object.value("mci_default_code").toString("0477");
+    profile.alertDuration = object.value("alert_duration_seconds")
+                                .toInt(defaultAlertDurationSeconds);
+    if (profile.alertDuration < 0)
+      profile.alertDuration = defaultAlertDurationSeconds;
     profile.caLookahead =
         object.value("ca_lookahead_seconds").toInt(defaultCaLookaheadSeconds);
     if (profile.caLookahead < 0)
@@ -148,6 +153,18 @@ void ProfileStore::setAtpaDirections(const QString& id,
     for (auto& profile : profiles)
       if (profile.id == id) {
         profile.atpaDirections = rules;
+        return;
+      }
+    throw std::runtime_error("Profile no longer exists");
+  });
+}
+void ProfileStore::setAlertRules(const QString& id, int seconds,
+                                 const QString& code) const {
+  update([&](QList<Profile>& profiles) {
+    for (auto& profile : profiles)
+      if (profile.id == id) {
+        profile.mciDefaultCode = code;
+        profile.alertDuration = seconds;
         return;
       }
     throw std::runtime_error("Profile no longer exists");
@@ -288,6 +305,8 @@ QList<Profile> ProfileStore::update(
              : QJsonValue()},
         {"menu_settings", entry.menuSettings},
         {"atpa_directions", entry.atpaDirections},
+        {"mci_default_code", entry.mciDefaultCode},
+        {"alert_duration_seconds", entry.alertDuration},
         {"ca_lookahead_seconds", entry.caLookahead},
         {"vfr_list", entry.vfrList},
         {"beacon_symbols", entry.beaconSymbols},

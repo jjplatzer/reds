@@ -43,7 +43,8 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   const bool plus =
       quick && prefs.quickLook.value(t.owner, prefs.quickLook.value("ALL"));
   const bool full =
-      p && (attention || quick || !spc.isEmpty() || beaconReadout);
+      p && (attention || quick || slew.conflict || slew.mciSuppressed ||
+            !spc.isEmpty() || beaconReadout);
   const auto& br = prefs.brightness;
   const bool dim =
       (inbound || (accepted && ms < t.acceptedMs + 5000)) && ms / 500 % 2 == 0;
@@ -91,10 +92,10 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   d.showLeader = level > 0;
   const auto& limits =
       p ? prefs.associatedAltitude : prefs.unassociatedAltitude;
-  d.visible =
-      (!p || !p->suspended || beaconReadout) &&
-      (full || beaconReadout || slew.temporaryBeacon || !spc.isEmpty() ||
-       !r.altitude || (*r.altitude >= limits[0] && *r.altitude <= limits[1]));
+  d.visible = (!p || !p->suspended || beaconReadout) &&
+              (full || slew.conflict || beaconReadout || slew.temporaryBeacon ||
+               !spc.isEmpty() || !r.altitude ||
+               (*r.altitude >= limits[0] && *r.altitude <= limits[1]));
   if (!d.visible || !level) return d;
 
   const auto altitude =
@@ -114,21 +115,30 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
         spc == "MI" ? palette.CautionDatablock : palette.AlertDatablock, level);
     d.rows[d.alertRow] = spc;
   }
-  if (slew.lowAltitude) {
+  if (slew.lowAltitude || slew.conflict) {
+    const int row = p ? 1 : 0;
     if (!spc.isEmpty()) {
-      d.alertSuffix = "/" + d.rows[1].leftJustified(spc.size());
+      d.alertSuffix = "/" + d.rows[row].leftJustified(spc.size());
       d.alertSuffixColor = colors::brightness(
           spc == "MI" ? palette.CautionDatablock : palette.AlertDatablock,
           level);
     }
-    d.alertRow = 1;
+    const bool flash = ms / 500 % 2 != 0;
+    QString alerts;
+    if (slew.lowAltitude)
+      alerts = (slew.lowAltitudeAcknowledged || flash) ? "LA" : "  ";
+    if (slew.conflict) {
+      if (!alerts.isEmpty()) alerts += "/";
+      alerts += (slew.conflictAcknowledged || flash) ? "CA" : "  ";
+    }
+    d.rows[row] = alerts;
+    d.alertRow = row;
     d.alertColor = colors::brightness(palette.AlertDatablock, level);
-    d.rows[1] =
-        (slew.lowAltitudeAcknowledged || ms / 500 % 2 != 0) ? "LA" : "  ";
   }
   if (!p) {
     if (beaconReadout || slew.temporaryBeacon ||
-        slew.beacon.value_or(prefs.ldbBeaconCodes) || !spc.isEmpty())
+        slew.beacon.value_or(prefs.ldbBeaconCodes) || slew.conflict ||
+        !spc.isEmpty())
       d.rows[1] = r.beacon;
     d.rows[2] = altitude + " " + speed;
     if (beaconReadout || slew.temporaryBeacon) d.rows[3] = slew.readoutIdentity;
@@ -158,6 +168,12 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   if (!beaconReadout && !p->acid.isEmpty() &&
       (slew.msawInhibit || (!p->ifr && (p->vfr || r.beacon == "1200"))))
     d.rows[2] += "*";
+  if (slew.mciSuppressed) {
+    if (d.rows[2].endsWith('*'))
+      d.rows[2].back() = '+';
+    else
+      d.rows[2] += QChar(0x80);
+  }
   QString handoff = " ";
   if (pending && localTCPs.contains(t.owner) && localTCPs.contains(p->cps) &&
       t.owner != p->cps)

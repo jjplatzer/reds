@@ -13,6 +13,10 @@ QPointF STARSPane::displayPosition(const net::RadarTrack& target) const {
 }
 
 void STARSPane::resetTraffic() {
+  if (alertSite_.use_count() <= 2) {
+    alertSite_->mci.clear();
+    alertSite_->conflictAck.clear();
+  }
   conflictPlayback_.clear();
   fusion_.reset();
   msawSync_.reset();
@@ -45,6 +49,47 @@ void STARSPane::resetTraffic() {
   setTracks({});
 }
 
+QString STARSPane::suppressedCode(const net::RadarTrack& track) const {
+  const auto it = alertSite_->mci.constFind(track.report.number);
+  const auto& p = track.report.plan;
+  if (it == alertSite_->mci.cend() || !p || track.pending || p->deleted ||
+      p->suspended || it->since > trafficMs_ ||
+      it->generation != track.firstMrtMs ||
+      (!it->address.isEmpty() && !track.report.address.isEmpty() &&
+       it->address != track.report.address) ||
+      it->owner != track.owner || it->acid != p->acid || it->plan != p->sfpn)
+    return {};
+  if (it->code == allConflictCodes &&
+      (track.report.frozen || track.report.status.startsWith("coast") ||
+       p->ocr == "PENDING"))
+    return {};
+  return it->code;
+}
+bool STARSPane::localConflict(const ConflictPlayback::Pair& pair) const {
+  const auto& tracks = traffic_.tracks();
+  auto a = tracks.constFind(pair.first), b = tracks.constFind(pair.second);
+  if (a == tracks.end() || b == tracks.end() || tcp_.isEmpty()) return false;
+  if (suppressedCode(*a) == allConflictCodes ||
+      suppressedCode(*b) == allConflictCodes)
+    return false;
+  if (!a->report.plan) std::swap(a, b);
+  if (!a->report.plan) return false;
+  if (!b->report.plan)
+    return alertEnabled("MCI") && a->owner == tcp_ &&
+           (b->report.beacon.isEmpty() ||
+            suppressedCode(*a) != b->report.beacon);
+  return alertEnabled("CA") && (a->owner == tcp_ || b->owner == tcp_);
+}
+bool STARSPane::conflictAudioWanted(Conflict kind) const {
+  const auto& events = conflictPlayback_.events();
+  for (auto it = events.begin(); it != events.end(); ++it)
+    if (it->kind == kind && trafficMs_ >= it->sinceMs &&
+        trafficMs_ - it->sinceMs < 1000LL * alertDuration_ &&
+        localConflict(it.key()) &&
+        alertSite_->conflictAck.value(it.key()) != *it)
+      return true;
+  return false;
+}
 void STARSPane::updateConflicts() {
   if (!archiveAvailable_ || !conflictPlayback_.available()) {
     conflictPlayback_.clear();
@@ -53,13 +98,35 @@ void STARSPane::updateConflicts() {
   QMap<QString, int> volumes;
   for (auto it = atpa_.pairs().cbegin(); it != atpa_.pairs().cend(); ++it)
     volumes.insert(it.key(), it->volume);
+  QMap<QString, QString> suppressed;
+  for (auto it = alertSite_->mci.begin(); it != alertSite_->mci.end();) {
+    auto t = traffic_.tracks().constFind(it.key());
+    if (t == traffic_.tracks().end()) {
+      if (it->code == allConflictCodes && trafficMs_ >= it->since)
+        it = alertSite_->mci.erase(it);
+      else
+        ++it;
+      continue;
+    }
+    const auto code = suppressedCode(*t);
+    if (code.isEmpty() && trafficMs_ >= it->since)
+      it = alertSite_->mci.erase(it);
+    else {
+      if (!code.isEmpty()) suppressed.insert(it.key(), code);
+      ++it;
+    }
+  }
   conflictPlayback_.update(conflicts_, traffic_.tracks(), volumes, trafficMs_,
-                           alertEnabled("CA"), alertEnabled("MCI"));
+                           alertEnabled("CA"), alertEnabled("MCI"), suppressed);
 }
 
 void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
   if (ms < trafficMs_ || ms - trafficMs_ > net::Traffic::coastSeconds * 1000) {
     conflictPlayback_.clear();
+    if (alertSite_.use_count() <= 2) {
+      alertSite_->mci.clear();
+      alertSite_->conflictAck.clear();
+    }
     readoutPlans_.clear();
     fusion_.reset();
     spcTones_.clear();

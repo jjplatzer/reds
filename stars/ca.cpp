@@ -150,14 +150,16 @@ void ConflictPlayback::configure(const QString& facility,
 void ConflictPlayback::update(const ConflictDetector& detector,
                               const QMap<QString, net::RadarTrack>& tracks,
                               const QMap<QString, int>& volumes, qint64 now,
-                              bool ca, bool mci) {
+                              bool ca, bool mci,
+                              const QMap<QString, QString>& suppressed) {
   QMap<Pair, ConflictEvent> next;
   QList<const net::RadarTrack*> candidates;
   double maxNorth = 0;
   if (available_ && (ca || mci))
     for (const auto& track : tracks) {
       const auto& r = track.report;
-      if (!eligible(r, now)) continue;
+      if (suppressed.value(r.number) == allConflictCodes || !eligible(r, now))
+        continue;
       const bool suppressed =
           std::ranges::any_of(zones_, [&](const Zone& zone) {
             if (*r.altitude < zone.floor || *r.altitude > zone.ceiling)
@@ -199,6 +201,10 @@ void ConflictPlayback::update(const ConflictDetector& detector,
                    volumes.value(x.number) == volumes.value(y.number, -1))))
         continue;
       if (!associated && !mci) continue;
+      const QString code = associated ? QString{} : (x.plan ? y : x).beacon;
+      if (!associated && !code.isEmpty() &&
+          suppressed.value((x.plan ? x : y).number) == code)
+        continue;
       Pair key{x.number, y.number};
       auto old = events_.constFind(key);
       const auto identity = [](const net::RadarTrack& t) {
@@ -211,10 +217,11 @@ void ConflictPlayback::update(const ConflictDetector& detector,
       bool same = old != events_.cend() && old->first == firstId &&
                   old->second == secondId &&
                   old->kind == (associated ? Conflict::CA : Conflict::MCI) &&
-                  old->sinceMs <= now;
+                  old->intruderCode == code && old->sinceMs <= now;
       auto kind = detector.trackConflict(x, y, now, same);
       if (kind != Conflict::None)
-        next.insert(key, {kind, firstId, secondId, same ? old->sinceMs : now});
+        next.insert(key,
+                    {kind, firstId, secondId, same ? old->sinceMs : now, code});
     }
   events_ = std::move(next);
 }

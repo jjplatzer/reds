@@ -453,9 +453,23 @@ QStringList STARSPane::systemListText(const QString& id) const {
   QStringList result;
   if (id == "S" || id == "TX")
     return {};  // Drawn with their own symbol and map formatting.
-  if (id == "TQ")
-    return trafficInitialized() ? QStringList{"MCI SUPPRESSION"}
-                                : QStringList{};
+  if (id == "TQ") {
+    if (!trafficInitialized()) return {};
+    for (const auto& t : traffic_.tracks()) {
+      auto code = suppressedCode(t);
+      if (t.owner == tcp_ && !code.isEmpty() && code != allConflictCodes)
+        result.append(QString("%1 %2 %3")
+                          .arg(t.report.plan->acid, -7)
+                          .arg(t.report.beacon.isEmpty()
+                                   ? t.report.plan->assignedBeacon
+                                   : t.report.beacon,
+                               4)
+                          .arg(code, 4));
+    }
+    result.sort();
+    result.prepend("MCI SUPPRESSION");
+    return result;
+  }
   if (id == "TM") {
     if (facility_.isEmpty()) return {};
     QStringList enabled;
@@ -473,6 +487,24 @@ QStringList STARSPane::systemListText(const QString& id) const {
       entries.append(
           {-*event->since, QString("%1%2 LA").arg(acid, -13).arg(
                                (*track.report.altitude + 50) / 100, 4)});
+    }
+    const auto& conflicts = conflictPlayback_.events();
+    for (auto it = conflicts.begin(); it != conflicts.end(); ++it) {
+      if (!localConflict(it.key())) continue;
+      auto a = traffic_.tracks().constFind(it.key().first),
+           b = traffic_.tracks().constFind(it.key().second);
+      if (!a->report.plan) std::swap(a, b);
+      const auto full = [this](const auto& t) {
+        auto db = trackDatablock(t);
+        return db.full && db.visible;
+      };
+      if (!full(*a) && !full(*b)) continue;
+      auto left = a->report.plan->acid;
+      auto right = b->report.plan ? b->report.plan->acid : b->report.beacon;
+      if (left.isEmpty() || right.isEmpty()) continue;
+      entries.append(
+          {-it->sinceMs,
+           left + '*' + right + (it->kind == Conflict::CA ? " CA" : " MCI")});
     }
     std::sort(entries.begin(), entries.end());
     constexpr int capacity = 50;

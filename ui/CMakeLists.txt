@@ -62,6 +62,8 @@ qt_add_resources(stars_ui ui_resources
     PREFIX "/"
     BASE "${PROJECT_SOURCE_DIR}"
     FILES
+        "${PROJECT_SOURCE_DIR}/resources/audio/ca.wav"
+        "${PROJECT_SOURCE_DIR}/resources/audio/mci.wav"
         "${PROJECT_SOURCE_DIR}/resources/audio/msaw.wav"
         "${PROJECT_SOURCE_DIR}/resources/audio/spc.wav"
         "${CMAKE_CURRENT_SOURCE_DIR}/profiles.qss"
