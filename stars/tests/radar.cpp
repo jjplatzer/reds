@@ -221,7 +221,7 @@ class RadarTest : public QObject {
               .arg(stamp(offset), QString::number(-74. + .003 * offset, 'f', 3))
               .arg(future ? 9000 : 5000)
               .arg(future ? "FUTURE" : "CURRENT", future ? "2B" : "2A")
-              .arg(offset == 5 ? "<vx>420</vx><vy>0</vy>" : "");
+              .arg(offset == 5 ? "<vx>0</vx><vy>420</vy>" : "");
       rows += QJsonDocument(QJsonObject{{"facility", "N90"},
                                         {"version", 1},
                                         {"writer", "test"},

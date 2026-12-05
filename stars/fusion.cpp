@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "net/archive.h"
+#include "radar/latlon.h"
 
 namespace {
 Q_LOGGING_CATEGORY(fusionLog, "stars.fusion")
@@ -391,7 +392,8 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     }
     if (!recovery && match->discontinuity && epoch >= *match->discontinuity)
       continue;
-    const auto sample = [&](qint64 when) -> std::optional<QPointF> {
+    const auto sample = [&](qint64 when,
+                            bool countSample = true) -> std::optional<QPointF> {
       const auto& points = match->points;
       if (recovery && when >= r.mrtMs && when <= next->receiptNs / 1000000)
         return recovery->at(when);
@@ -430,7 +432,7 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
             if (*descriptor) {
               if (when == epoch)
                 ++counts_.current;
-              else
+              else if (countSample)
                 ++counts_.history;
               return (*descriptor)->at(when);
             }
@@ -444,7 +446,20 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     // older than the position already reconstructed from the archive.
     const auto displayTime = std::min(
         epoch, recovery ? next->receiptNs / 1000000 : last->anchor.timeMs);
-    FusionTrack display{sample(displayTime).value_or(*r.location), {}};
+    const auto current = sample(displayTime);
+    FusionTrack display{current.value_or(*r.location), {}, {}};
+    // Sample within this track generation, on the same path as the symbol.
+    constexpr qint64 tangentIntervalMs = 500;
+    if (current && displayTime == epoch) {
+      if (auto prior = sample(epoch - tangentIntervalMs, false)) {
+        const double east =
+            math::normalizeLongitude(current->x() - prior->x()) *
+            radar::longitudeScaleFactorForLat(current->y());
+        const QPointF degrees(east, current->y() - prior->y());
+        if (!degrees.isNull())
+          display.velocity = degrees * (60. * 3600000 / tangentIntervalMs);
+      }
+    }
     constexpr qint64 historyInterval = 4500;
     const auto historyEpoch =
         epoch - (epoch - track.firstMrtMs) % historyInterval;
@@ -457,6 +472,7 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
       // The next report has arrived, but a later bracket might still be
       // loading. Keep the position already shown through receipt latency.
       display.position = trail.recoveredPosition;
+      display.velocity.reset();
     }
     trail.generation = track.firstMrtMs;
     trail.address = r.address;

@@ -257,6 +257,9 @@ class FusionTest : public QObject {
     QTRY_VERIFY((sample(12345), fusion.display("7")));
     const auto view = *fusion.display("7");
     QVERIFY(QLineF(view.position, point(12)).length() < 1e-10);
+    QVERIFY(view.velocity);
+    QVERIFY(std::abs(view.velocity->x() - 165.46) < .1);
+    QCOMPARE(view.velocity->y(), 0.);
     QCOMPARE(view.history.size(), 2);
     QVERIFY(QLineF(view.history[0], (point(4) + point(5)) / 2).length() <
             1e-10);
