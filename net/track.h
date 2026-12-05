@@ -26,6 +26,7 @@ struct TrackReport {
   bool newTrack{}, frozen{}, pseudo{};
   std::optional<QPointF> velocity;  // east/north knots
   std::optional<FlightPlan> plan;
+  std::optional<double> verticalRate;  // Reported feet per minute.
 };
 QList<TrackReport> parseTrackReports(const QByteArray& body,
                                      const QString& facility);
