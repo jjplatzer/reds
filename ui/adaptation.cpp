@@ -240,6 +240,32 @@ void Adaptation::open() {
   alertRow->addStretch();
   alertRow->addWidget(seconds);
   alerts->addLayout(alertRow);
+  auto* durationRow = new QHBoxLayout;
+  auto* durationLabel = new QLabel("Alert Sound Duration");
+  auto* duration = new QSpinBox;
+  duration->setObjectName("alertDurationSeconds");
+  duration->setAccessibleName("Alert Sound Duration");
+  duration->setRange(0, std::numeric_limits<int>::max());
+  duration->setSuffix(" s");
+  duration->setValue(alertDuration_);
+  durationLabel->setBuddy(duration);
+  durationRow->addWidget(durationLabel);
+  durationRow->addStretch();
+  durationRow->addWidget(duration);
+  alerts->addLayout(durationRow);
+  auto* codeRow = new QHBoxLayout;
+  auto* codeLabel = new QLabel("Default MCI Suppression Code");
+  auto* defaultCode = new QLineEdit(mciDefaultCode_);
+  defaultCode->setObjectName("mciDefaultCode");
+  defaultCode->setAccessibleName(codeLabel->text());
+  defaultCode->setValidator(new QRegularExpressionValidator(
+      QRegularExpression("[0-7]{4}"), defaultCode));
+  defaultCode->setFixedWidth(85);
+  codeLabel->setBuddy(defaultCode);
+  codeRow->addWidget(codeLabel);
+  codeRow->addStretch();
+  codeRow->addWidget(defaultCode);
+  alerts->addLayout(codeRow);
   auto* qualification = section(sections, "ATPA Qualification");
   auto* volumeRows = new QWidget;
   auto* volumeGrid = new QGridLayout(volumeRows);
@@ -418,8 +444,21 @@ void Adaptation::open() {
             QStringLiteral(
                 "Alerts Conflict Alert CA Prediction Lookahead Seconds")
                 .contains(query, Qt::CaseInsensitive);
-        alerts->parentWidget()->setVisible(showAlerts);
-        bool hasMatch = hasColors || showAlerts;
+        const bool showDuration =
+            QStringLiteral("Alerts CA MCI MSAW Alert Sound Duration Seconds")
+                .contains(query, Qt::CaseInsensitive);
+        durationLabel->setVisible(showDuration);
+        duration->setVisible(showDuration);
+        alertLabel->setVisible(showAlerts);
+        seconds->setVisible(showAlerts);
+        const bool showCode =
+            QStringLiteral("Alerts Default MCI Suppression Code")
+                .contains(query, Qt::CaseInsensitive);
+        codeLabel->setVisible(showCode);
+        defaultCode->setVisible(showCode);
+        alerts->parentWidget()->setVisible(showAlerts || showDuration ||
+                                           showCode);
+        bool hasMatch = hasColors || showAlerts || showDuration || showCode;
         for (auto* selector : {stipple, font}) {
           const auto choices = selector->findChildren<QPushButton*>();
           const bool match = std::any_of(
@@ -504,6 +543,7 @@ void Adaptation::open() {
       QDialogButtonBox::Save | QDialogButtonBox::Cancel, dialog);
   layout->addWidget(buttons);
   auto inputs = fields.values() + directionFields.values();
+  inputs.append(defaultCode);
   for (auto* field : inputs)
     QObject::connect(field, &QLineEdit::textChanged, dialog, [inputs, buttons] {
       const bool valid = std::all_of(
@@ -516,7 +556,7 @@ void Adaptation::open() {
   QObject::connect(
       buttons, &QDialogButtonBox::accepted, dialog,
       [this, fields, positions, directionFields, dialog, vfr, mappings,
-       listFields, seconds] {
+       listFields, seconds, duration, defaultCode] {
         QJsonObject beaconSymbols;
         for (int i = 0; i < mappings->count(); ++i) {
           auto* row = mappings->itemAt(i)->widget();
@@ -549,6 +589,13 @@ void Adaptation::open() {
           if (seconds->value() != caLookahead_) {
             if (saveCaLookahead_) saveCaLookahead_(seconds->value());
             caLookahead_ = seconds->value();
+          }
+          if (duration->value() != alertDuration_ ||
+              defaultCode->text() != mciDefaultCode_) {
+            if (saveAlertDuration_)
+              saveAlertDuration_(duration->value(), defaultCode->text());
+            mciDefaultCode_ = defaultCode->text();
+            alertDuration_ = duration->value();
           }
           QJsonObject list = vfrList_;
           for (const auto& f : listFields) {

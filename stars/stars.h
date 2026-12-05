@@ -84,6 +84,9 @@ class STARSPane {
   void previewVolume() { volumePreview_.setRemainingTime(250); }
   bool previewingVolume() const { return !volumePreview_.hasExpired(); }
   bool spcAudioWanted(QSizeF size) const;
+  bool conflictAudioWanted(Conflict kind) const;
+  void setMciDefaultCode(QString code) { mciDefaultCode_ = code; }
+  void setAlertDuration(int seconds) { alertDuration_ = seconds; }
   bool msawAudioWanted() const;
   bool alertEnabled(const QString& function) const;
   Datablock trackDatablock(const net::RadarTrack& track) const;
@@ -251,7 +254,18 @@ class STARSPane {
   void updateMsaw(bool changed);
   const LowAltitudeEvent* msawAlert(const net::RadarTrack& track) const;
   bool msawCommand(const QString& key);
+  struct MciSuppression {
+    QString owner, acid, plan, code, address;
+    qint64 since, generation;
+  };
+  QString suppressedCode(const net::RadarTrack& track) const;
+  void mciCommand(QString key, QString code);
+  bool localConflict(const ConflictPlayback::Pair& pair) const;
+  QString mciDefaultCode_ = "0477";
+  int alertDuration_ = defaultAlertDurationSeconds;
   struct AlertSite {
+    QMap<QString, MciSuppression> mci;
+    QMap<ConflictPlayback::Pair, ConflictEvent> conflictAck;
     QMap<QString, LowAltitudeEvent> lowAltitude;
     QSet<QString> inhibited;
     QMap<QString, Acknowledgement> acknowledged;

@@ -30,6 +30,16 @@ Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
       display.adaptedBeaconSymbol =
           beaconSymbols_.value(report.beacon.left(2) + "**").toString();
   }
+  display.mciSuppressed = !suppressedCode(track).isEmpty();
+  const auto& conflicts = conflictPlayback_.events();
+  for (auto it = conflicts.begin(); it != conflicts.end(); ++it) {
+    if ((it.key().first == report.number || it.key().second == report.number) &&
+        localConflict(it.key())) {
+      display.conflict = true;
+      display.conflictAcknowledged &=
+          alertSite_->conflictAck.value(it.key()) == *it;
+    }
+  }
   const auto event = alertSite_->lowAltitude.constFind(report.number);
   if (event != alertSite_->lowAltitude.cend() && event->matches(track)) {
     display.msawInhibit = event->disabled || event->suppressed;
@@ -112,6 +122,35 @@ void STARSPane::pruneSelections() {
     });
 }
 
+void STARSPane::mciCommand(QString key, QString code) {
+  auto t = traffic_.tracks().constFind(key);
+  if (t == traffic_.tracks().end()) {
+    response_ = "NO TRK";
+    return;
+  }
+  if (!t->report.plan || t->pending || t->report.plan->deleted ||
+      t->report.plan->suspended || tcp_.isEmpty() || t->owner != tcp_) {
+    response_ = "ILL TRK";
+    return;
+  }
+  if (!code.isEmpty() && beaconCode(code).isEmpty()) {
+    response_ = "FORMAT";
+    return;
+  }
+  const auto old = suppressedCode(*t);
+  if (!old.isEmpty() && (code.isEmpty() || old == code))
+    alertSite_->mci.remove(key);
+  else
+    alertSite_->mci[key] = {tcp_,
+                            t->report.plan->acid,
+                            t->report.plan->sfpn,
+                            code.isEmpty() ? mciDefaultCode_ : code,
+                            t->report.address,
+                            trafficMs_,
+                            t->firstMrtMs};
+  updateConflicts();
+  response_.clear();
+}
 void STARSPane::selectTrack(const QString& key) {
   const auto track = traffic_.tracks().constFind(key);
   const bool explicitBeacon = mode_ == Mode::Multi;
@@ -150,6 +189,7 @@ void STARSPane::selectTrack(const QString& key) {
     return;
   }
   const bool owned = plan && !tcp_.isEmpty() && track->owner == tcp_;
+  bool acknowledgedSPC = false;
   if (!track->pending && !specialCondition(r.beacon).isEmpty()) {
     // An already steady SPC leaves the click available for the implied readout.
     const auto shared = alertSite_->acknowledged.constFind(key);
@@ -159,10 +199,21 @@ void STARSPane::selectTrack(const QString& key) {
       selection.acknowledged =
           Acknowledgement{r.beacon, r.address, track->firstMrtMs, trafficMs_};
       if (owned) alertSite_->acknowledged.insert(key, *selection.acknowledged);
-      return;
+      acknowledgedSPC = true;
     }
   }
-  if (acknowledgedLA) return;
+  bool acknowledgedConflict = false;
+  if (!track->pending) {
+    const auto& events = conflictPlayback_.events();
+    for (auto it = events.begin(); it != events.end(); ++it)
+      if ((it.key().first == key || it.key().second == key) &&
+          localConflict(it.key()) &&
+          alertSite_->conflictAck.value(it.key()) != *it) {
+        alertSite_->conflictAck.insert(it.key(), *it);
+        acknowledgedConflict = true;
+      }
+  }
+  if (acknowledgedLA || acknowledgedConflict || acknowledgedSPC) return;
   if (!plan) {
     selection.readout.setRemainingTime(5000);
   } else if (owned && !plan->deleted && !plan->suspended && !r.frozen &&

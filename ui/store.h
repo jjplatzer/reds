@@ -32,6 +32,8 @@ struct Profile {
   std::optional<bool> vfrSymbol;
   QJsonObject vfrList;
   QJsonObject beaconSymbols;
+  QString mciDefaultCode = "0477";
+  int alertDuration = defaultAlertDurationSeconds;
   int caLookahead = defaultCaLookaheadSeconds;
 };
 
@@ -47,6 +49,7 @@ class ProfileStore {
   void setMenuSetting(const QString& id, const QString& key,
                       const QJsonValue& value) const;
   void setAtpaDirections(const QString& id, const QJsonObject& rules) const;
+  void setAlertRules(const QString& id, int seconds, const QString& code) const;
   void setCaLookahead(const QString& id, int seconds) const;
   void setVfrList(const QString& id, const QJsonObject& settings) const;
   void setBeaconSymbols(const QString& id, const QJsonObject& symbols) const;

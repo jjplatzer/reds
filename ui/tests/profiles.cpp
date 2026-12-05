@@ -1693,6 +1693,13 @@ class ProfileUiTest : public QObject {
     editor.configureSymbols(
         {"2A", "2B", "2C", "2D", "2E"}, {},
         [&](const QStringList& selected) { subset = selected; });
+    int duration = 10;
+    QString defaultCode = "0477";
+    editor.configureAlertRules(duration, defaultCode,
+                               [&](int seconds, const QString& code) {
+                                 duration = seconds;
+                                 defaultCode = code;
+                               });
     int lookahead = 15;
     editor.configureCaLookahead(lookahead,
                                 [&](int seconds) { lookahead = seconds; });
@@ -1818,6 +1825,8 @@ class ProfileUiTest : public QObject {
     auto* seconds = dialog->findChild<QSpinBox*>("caLookaheadSeconds");
     QCOMPARE(seconds->value(), 15);
     seconds->setValue(35);
+    dialog->findChild<QSpinBox*>("alertDurationSeconds")->setValue(5);
+    dialog->findChild<QLineEdit*>("mciDefaultCode")->setText("1200");
     dialog->findChild<QComboBox*>("vfrList_sort")->setCurrentText("Entry Time");
     auto* reopenedDirection = dialog->findChild<QLineEdit*>("ldrDirAAA36");
     QVERIFY(reopenedDirection->text().isEmpty());
@@ -1830,6 +1839,8 @@ class ProfileUiTest : public QObject {
         ->click();
     QCOMPARE(mappings, (QJsonObject{{"0043", "X"}}));
     QCOMPARE(lookahead, 35);
+    QCOMPARE(duration, 5);
+    QCOMPARE(defaultCode, "1200");
     QCOMPARE(listSettings.value("sort").toString(), "Entry Time");
     QVERIFY(vfr);
     QCOMPARE(subset, QStringList{"2B"});
@@ -1858,12 +1869,17 @@ class ProfileUiTest : public QObject {
         {"1", QJsonObject{{"name", "WEST"},
                           {"display", QJsonObject{{"range", 65}}}}}};
     QCOMPARE(store.load().first().caLookahead, 15);
+    QCOMPARE(store.load().first().alertDuration, 10);
+    QCOMPARE(store.load().first().mciDefaultCode, "0477");
+    store.setAlertRules("legacy", 5, "1200");
     store.setCaLookahead("legacy", 40);
     store.setPrefSets("legacy", {}, sets);
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
                              store.setPrefSets("legacy", {}, {}));
     QVERIFY(store.load().first().subsetSymbols.isEmpty());
     QVERIFY(store.load().first().menuSettings.isEmpty());
+    QCOMPARE(store.load().first().alertDuration, 5);
+    QCOMPARE(store.load().first().mciDefaultCode, "1200");
     QCOMPARE(store.load().first().caLookahead, 40);
     QCOMPARE(store.load().last().caLookahead, 15);
     store.setMenuSetting("legacy", "adsb", true);

@@ -254,6 +254,8 @@ struct Pane::Impl {
        const QString& facility)
       : owner(p), name(name), suffix(suffix), tais(facility) {}
   AlertAudio alarm;
+  AlertAudio caAlarm{":/resources/audio/ca.wav"},
+      mciAlarm{":/resources/audio/mci.wav"};
   AlertAudio spcAlarm{":/resources/audio/spc.wav"};
   ~Impl() {
     timer.stop();
@@ -855,6 +857,12 @@ struct Pane::Impl {
       alarm.update(scope->previewingVolume() ||
                        (playback.playing() && scope->msawAudioWanted()),
                    scope->preferences().audioVolume);
+      caAlarm.update(
+          playback.playing() && scope->conflictAudioWanted(Conflict::CA),
+          scope->preferences().audioVolume);
+      mciAlarm.update(
+          playback.playing() && scope->conflictAudioWanted(Conflict::MCI),
+          scope->preferences().audioVolume);
       spcAlarm.update(
           playback.playing() &&
               scope->spcAudioWanted({double(w), double(h - barHeight)}),
@@ -1111,6 +1119,18 @@ void Pane::configureAtpa(QJsonObject rules,
                                     if (save) save(updated);
                                     impl_->scope->setAtpaDirections(updated);
                                   });
+}
+void Pane::configureAlertRules(int seconds, QString code,
+                               std::function<void(int, const QString&)> save) {
+  impl_->scope->setAlertDuration(seconds);
+  impl_->scope->setMciDefaultCode(code);
+  impl_->adaptation.configureAlertRules(
+      seconds, code,
+      [this, save = std::move(save)](int value, const QString& selected) {
+        if (save) save(value, selected);
+        impl_->scope->setMciDefaultCode(selected);
+        impl_->scope->setAlertDuration(value);
+      });
 }
 void Pane::configureCaLookahead(int seconds, std::function<void(int)> save) {
   impl_->scope->setCaLookahead(seconds);

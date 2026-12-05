@@ -8,6 +8,7 @@ namespace stars {
 // Evaluate one candidate pair. Facility zones, pair identity, ATPA exclusions
 // and beacon suppression belong to the caller's alert event processing.
 enum class Conflict { None, CA, MCI };
+inline constexpr int defaultAlertDurationSeconds = 10;
 inline constexpr int defaultCaLookaheadSeconds = 15;
 struct ConflictDetector {
   int lookaheadSeconds = defaultCaLookaheadSeconds;
@@ -24,6 +25,8 @@ struct ConflictEvent {
   Conflict kind;
   ConflictIdentity first, second;
   qint64 sinceMs;
+  QString intruderCode;
+  bool operator==(const ConflictEvent&) const = default;
 };
 class ConflictPlayback {
  public:
@@ -35,7 +38,8 @@ class ConflictPlayback {
   const auto& events() const { return events_; }
   void update(const ConflictDetector& detector,
               const QMap<QString, net::RadarTrack>& tracks,
-              const QMap<QString, int>& volumes, qint64 now, bool ca, bool mci);
+              const QMap<QString, int>& volumes, qint64 now, bool ca, bool mci,
+              const QMap<QString, QString>& suppressed = {});
 
  private:
   struct Zone {

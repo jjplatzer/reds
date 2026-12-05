@@ -211,6 +211,12 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
                                                     const QJsonValue& value) {
                     store.setMenuSetting(id, key, value);
                   });
+              pane->configureAlertRules(
+                  profile.alertDuration, profile.mciDefaultCode,
+                  [store = store_, id = profile.id](int seconds,
+                                                    const QString& code) {
+                    store.setAlertRules(id, seconds, code);
+                  });
               pane->configureCaLookahead(
                   profile.caLookahead,
                   [store = store_, id = profile.id](int seconds) {

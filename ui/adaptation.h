@@ -23,6 +23,12 @@ class Adaptation {
     directions_ = std::move(rules);
     saveDirections_ = std::move(save);
   }
+  void configureAlertRules(int seconds, QString code,
+                           std::function<void(int, const QString&)> save) {
+    mciDefaultCode_ = code;
+    alertDuration_ = seconds;
+    saveAlertDuration_ = std::move(save);
+  }
   void configureCaLookahead(int seconds, std::function<void(int)> save) {
     caLookahead_ = seconds;
     saveCaLookahead_ = std::move(save);
@@ -48,6 +54,9 @@ class Adaptation {
   void open();
 
  private:
+  int alertDuration_ = defaultAlertDurationSeconds;
+  QString mciDefaultCode_ = "0477";
+  std::function<void(int, const QString&)> saveAlertDuration_;
   int caLookahead_ = defaultCaLookaheadSeconds;
   std::function<void(int)> saveCaLookahead_;
   QStringList volumes_;

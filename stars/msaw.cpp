@@ -260,7 +260,7 @@ bool STARSPane::msawAudioWanted() const {
   for (const auto& track : traffic_.tracks()) {
     const auto* event = msawAlert(track);
     if (event && !event->acknowledged && trafficMs_ >= *event->since &&
-        trafficMs_ - *event->since < 10000)
+        trafficMs_ - *event->since < 1000LL * alertDuration_)
       return true;
   }
   return false;

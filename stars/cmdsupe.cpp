@@ -10,6 +10,8 @@ void STARSPane::configureAlertSite() {
   if (!site) site = std::make_shared<AlertSite>();
   // A facility's first open pane starts a fresh traffic session.
   if (site.use_count() == 1) {
+    site->mci.clear();
+    site->conflictAck.clear();
     site->acknowledged.clear();
     site->lowAltitude.clear();
   }
@@ -26,6 +28,29 @@ bool STARSPane::alertEnabled(const QString& function) const {
 bool STARSPane::supervisorCommand() {
   QString function;
   if (mode_ == Mode::CA) {
+    if (input_.startsWith("M ")) {
+      auto fields = input_.simplified().split(' ');
+      if (fields.size() < 2 || fields.size() > 3) {
+        response_ = "FORMAT";
+        return true;
+      }
+      QString key;
+      for (const auto& t : traffic_.tracks())
+        if (t.report.plan && (t.report.plan->acid == fields[1] ||
+                              t.report.beacon == fields[1])) {
+          if (!key.isEmpty()) {
+            response_ = "AMB TRK";
+            return true;
+          }
+          key = t.report.number;
+        }
+      mciCommand(key, fields.value(2));
+      if (response_.isEmpty()) {
+        mode_ = Mode::None;
+        input_.clear();
+      }
+      return true;
+    }
     if (input_ == "AE" || input_ == "AI")
       function = "CA";
     else if (input_ == "ME" || input_ == "MI")
