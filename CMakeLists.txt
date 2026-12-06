@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(stars VERSION 0.1.0 LANGUAGES C CXX)
+project(stars VERSION 0.2.0 LANGUAGES C CXX)
 if(APPLE)
     # Enable native languages at the common parent of SDL and UI tests so
     # CMake retains the Objective-C archive/link rules in both subdirectories.
