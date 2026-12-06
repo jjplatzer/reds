@@ -2081,9 +2081,15 @@ class RadarTest : public QObject {
                    owner.preview().startsWith(acid + ' ')));
       owner.key("Escape");
     };
+    owner.key("F7");
+    owner.key("T");
+    owner.key("C");
+    owner.key("Enter");
     load(6, "FROZEN");
+    QVERIFY(db(owner, 7).rows[3].contains("ZZ"));
     clickTrack(owner, 7);
     QVERIFY(owner.preview().isEmpty());
+    QVERIFY(owner.systemListText("TC").join(' ').contains("C 2345 ZZ"));
     load(8, "SUSP");
     clickTrack(owner, 7);
     QVERIFY(owner.preview().isEmpty());
