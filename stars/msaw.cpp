@@ -202,7 +202,7 @@ MsawAirspace MsawAirspace::load(const QString& facility) {
     const auto coordinates = geometry["coordinates"].toArray();
     const auto type = geometry["type"].toString();
     const auto polygons =
-        type == "Polygon" ? QJsonArray{coordinates} : coordinates;
+        type == "Polygon" ? QJsonArray{QJsonValue(coordinates)} : coordinates;
     if (type != "Polygon" && type != "MultiPolygon")
       throw std::runtime_error("Unexpected MVA geometry");
     for (const auto& polygon : polygons) {
