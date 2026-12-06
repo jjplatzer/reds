@@ -35,12 +35,13 @@ Environment:
   STARS_TAIS_DIR              Local TAIS archive; skips AWS setup
   STARS_LOG_DIR               Directory for stars.slog (default: application data/logs)
   STARS_LOG_LEVEL             File log threshold: debug, info (default), warn, error
+  STARS_VIDEOMAP_CACHE        Verified map download cache (default: ~/.cache/reds/videomaps)
   STARS_BUILD_DIR             Build directory (default: build; relative to repo)
   STARS_BUILD_TYPE            CMake configuration (default: Release)
   CMAKE_BUILD_PARALLEL_LEVEL  Maximum parallel build jobs (default: 4)
   CMAKE_PREFIX_PATH          Additional dependency prefixes, e.g. a Qt installation
 
-Requires CMake, a C++20 compiler, zlib, and Qt 6.5+ with Widgets, Svg, Network, Concurrent, and ShaderTools.
+Requires Python 3.9+, curl, CMake, a C++20 compiler, zlib, and Qt 6.5+ with Widgets, Svg, Network, Concurrent, and ShaderTools.
 SDL3 and Zstandard are fetched automatically if not installed.
 Display emulation uses LittleCMS 2 (installed library or pinned source fallback).
 On macOS, CMake also produces the stars.app bundle in the build directory.

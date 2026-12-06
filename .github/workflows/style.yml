@@ -30,6 +30,13 @@ jobs:
           modules: qtshadertools
           cache: true
 
+      - name: Cache verified CRC map bundles
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/reds/videomaps
+          key: videomaps-${{ hashFiles('resources/videomaps.json', 'stars/tests/reference/videomaps.json') }}
+          restore-keys: videomaps-
+
       - name: Generate compilation database and build generated headers
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \

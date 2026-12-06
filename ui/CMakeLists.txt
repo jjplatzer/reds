@@ -84,8 +84,8 @@ else()
     set(stars_resource_dir "$<TARGET_FILE_DIR:stars>/resources")
 endif()
 add_custom_target(stars_maps
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${stars_resource_dir}/videomaps"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_SOURCE_DIR}/resources/videomaps" "${stars_resource_dir}/videomaps"
+    COMMAND "${Python3_EXECUTABLE}" "${stars_map_script}" "${stars_map_manifest}" "${stars_resource_dir}/videomaps"
+    VERBATIM
 )
 add_dependencies(stars stars_maps)
 
@@ -105,10 +105,11 @@ if(BUILD_TESTING)
     add_test(NAME stars_weather COMMAND stars_weather_tests)
     # Widget layout tests use deterministic offscreen focus and hover. AppKit/SDL
     # keyboard and cursor checks need the native event loop when requested.
+    add_dependencies(stars_ui_tests stars_maps)
     add_test(NAME stars_ui COMMAND ${CMAKE_COMMAND} -E env
         --unset=STARS_TEST_PANE --unset=STARS_TEST_N90_TARGETS --unset=STARS_TEST_NCT_WEATHER
         $<TARGET_FILE:stars_ui_tests> -platform offscreen)
     add_test(NAME stars_ui_native COMMAND stars_ui_tests referenceDisplay cursorTransitions itwsMenu displayControls
         targetRecording weatherRecording openRadarPane)
-    set_tests_properties(stars_ui stars_ui_native PROPERTIES ENVIRONMENT "STARS_RESOURCES=${PROJECT_SOURCE_DIR}/resources")
+    set_tests_properties(stars_ui stars_ui_native PROPERTIES ENVIRONMENT "STARS_RESOURCES=${stars_resource_dir}")
 endif()

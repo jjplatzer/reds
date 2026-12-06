@@ -1,0 +1,646 @@
+{
+  "A11": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "ac10371eb76eef23d19c987006118f0fedcd072500565a6f2c083b4b5a5374ef"
+  },
+  "A80": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "f9d051e9ae930f8a1c7c2eee380d2d22c69cb33cc459cc1d2e9acdaeb67f64b3"
+  },
+  "A90": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "0005b3babb916b9b22770588893964a0c1f4643955a39b8ac3bc604643a5cf4e"
+  },
+  "ABE": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "ec2be2a285922ab664d52393e05a4794e635eb784291c2e48e17699e64116f00"
+  },
+  "ABI": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "6e1d59cadd52d896f60973c53b94520487ac7c1c9be5b39d41da0c56944ad043"
+  },
+  "ABQ": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "47906563600e41c6f15c47cc614b8bf3236419d0dbb9c1805eee6ecc71fcea68"
+  },
+  "ACT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "7b8233d70ca6c1c5bcd9b263493aa0d0e9fda3c435e9bd43dbcaa7896246f6f3"
+  },
+  "ACY": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "72a4d7201c513d3d65dc460a0ab4797da3dc446a8c092593303bc946ac3f232d"
+  },
+  "AGS": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "a4ff93bd947cf00da9047b68fd2fba0a28cb7f00a5e59ae69bb0fd8d3d528c67"
+  },
+  "ALB": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "d8946d3dbecec6cda8028de5ae7c6e04aa0769ae4c933a6fcc2077e7634091ae"
+  },
+  "AMA": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "6644b17cdc82679cd2eb745d46cb3dd12344bc6385dcf56317dba1278587e46e"
+  },
+  "ASE": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "e91e667c7d0cceebc0cb93723e9421481afc0801643a1186b1bc38ca26830e7e"
+  },
+  "AUS": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "c02ffd59b5fe2ce154a6cd720c20f6be69cfed7b8286ded1be72c3f93cd341ee"
+  },
+  "AVL": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "f42134d5e298951dd601d388095581a24e0068e2bdae38b6718f150faff4392e"
+  },
+  "AVP": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "282ffa840c704a5d52ead1c555add76597c9f73b3916d3a794e0454f2ce203d1"
+  },
+  "AZO": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "79f51ae7d929a81de1eb594e0c0391a4b93b74d5a49e1cd09893ebf21805eda1"
+  },
+  "BFL": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "b8c4757918c1f13170a716f3dfd02a8edbe6270e4b706761644447a65006eff4"
+  },
+  "BGM": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "373310ae77faeb313eee2d29f8a58c32962834d83524648bdb960d856765f949"
+  },
+  "BGR": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "159e8bf8f7220dd400eb7b3a96d6de3aa284746e0524738506922a69910727eb"
+  },
+  "BHM": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "fe63fcbe5eebe04718defe005c444b83f538d624fd415b5fc11085de7d5babd8"
+  },
+  "BIL": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "96ff9ef9d38e47bfc4c6ce249928a3124d4bbd8f2f9b52f40e7f71ee1489d6d7"
+  },
+  "BIS": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "ae10d0020162f14e05812411163ca636a0486916ab2675eeec25bcf1bb8eb7d6"
+  },
+  "BNA": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "d214d8d4bca5052f556cfe2a8c0f7afd81a75753cdde06cd8420bd5e03ee07a9"
+  },
+  "BOI": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "f83624aabab6d23efb259378cdeaa8c91ac7110db130ecb1f6ef29708ba02e3b"
+  },
+  "BTR": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "aa6106b92e02c2089404ddd8e67e10cbe4575f5753a316d5689833bedfbb24da"
+  },
+  "BTV": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "97cbe8606b24db8bee39abebbf2ec4442bbe5a35d2dee9aa393fe39c75d94c79"
+  },
+  "BUF": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "53dc3e62c5ee2f07cfba50d7a4063934db8e058ec937cb1167c3d63f58d8c1c3"
+  },
+  "BZN": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "8f65c7c6dc585dea0f1e120e60c70c68b6bccde0e60b03eb5a8007c7d1e39902"
+  },
+  "C90": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "54fab4d8b8bd160d0bff27c66a2db08892be39b389315568d2dc8f6cfdb963e1"
+  },
+  "CAE": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "c40b90e15d471c416a0c34bc1231d6443c19b3e51864542a49e352417150cbaf"
+  },
+  "CHA": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "3ae1ff9d7aaa9bc21c8f0e54527cb9d706a30ef7bd75947a1a1c82bca390170d"
+  },
+  "CHS": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "f67614c253a5ca97e133640eb026adc6907e04e24928099aadcd7f7162492551"
+  },
+  "CID": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "447922bd20feed6ad1e4d2e1a32f31b45607726187f4664d910caac24a02d713"
+  },
+  "CKB": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "0f02fdb7886c76fd547d91a8f1260f286ae8a803b84dd4da0ca3a016553224c4"
+  },
+  "CLE": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "09bd5b0b3122b01caaaa7f06c7b5509027cd741eca127723a60b907370991f74"
+  },
+  "CLT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "e9999509fbafa575f73fb73a2185e78293d3ed1ee8c0713c17b1be7bcaa00ce4"
+  },
+  "CMH": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "63cf6551515cc5d20b2231962c221010d473a28974978c2707225f30ea176cac"
+  },
+  "CMI": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "98d3d4fd1022a96c5f8aac9a003fe5bd3965cbfd7aaa91d88a89d45fad331162"
+  },
+  "COS": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "368ef6c9ca510d467fea198d3e6ad43ab7885561a9a4e654b22802a8de4e76d3"
+  },
+  "CPR": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "7b9d673378984d983579ec016f8aaf72e35960ed88745e11ac70b6f482beb31e"
+  },
+  "CRP": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "ac2421271323ded4896a2ba46425963312de426ede629828f50cecc9b37acd3d"
+  },
+  "CRW": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "c05a6b0cdefc01688ca0da6b618b7e88298cc0e770dacb01bc6261579b770c51"
+  },
+  "CVG": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "f9986819179f0cb3b65f606d6b39e663749f32e35dda851a11cf0dbc08957ecb"
+  },
+  "D01": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "861421fa82ecc197c174ee517c56c9a891583e1099beccab156fe2a2b45cfdbd"
+  },
+  "D10": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "0bfff276f712c06ffe7a6612067061b32fab9067b8a676ec14b76d4fef90c05f"
+  },
+  "D21": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "9d92ead2d7bf705d7354f3480241d833abc32e99b59aff4c4d8048e221af3c50"
+  },
+  "DAB": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "7b7c6e43c1babe9a729c03aaa9b57bf333a0d5be1c496e8a45cffc0522b0be45"
+  },
+  "DLH": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "2f073eb1afe768d3ee609322919702e47179ff7f8a48512786501b00f389579a"
+  },
+  "DSM": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "02675de5955a0489767685e5392ce98c05893b75235211bbf2dedff60fea226a"
+  },
+  "EGE": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "034aa67e38a580ad4b2148d427ebe892d685280be174bb3e59ee2b01eb6974ba"
+  },
+  "ELM": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "c3fdb4f71af523491bb8ce6c35fe17a9195897363b72bc447fc4e780f60e5096"
+  },
+  "ELP": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "28e5eb20dc63b07eb3c31ee0098e7b97ce86887e2d346c9a58634e7972f635e9"
+  },
+  "EUG": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "9d34a891caa8fee2a5517b5ca5802ac457a79f3511decb41db134e6fa80943f6"
+  },
+  "EVV": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "5ccb3cad5f567277d15f8eb4167a11c97d2e2b434cdb9181cd172d45834acdef"
+  },
+  "F11": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "143dd6ec4d6fa37752bc3cefbf406cfd40844b6c63b77a65747d8d456e50ab99"
+  },
+  "FAI": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "432d8cf081164c3abcda38ad1e3ec5970bfd06971cacfc195de6ab85dccd2cdd"
+  },
+  "FAR": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "8cdbf465101d956c248a0e300e83382b4ad6d442ef3702cae1cb098967a8fb5c"
+  },
+  "FAT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "9205f3e15a0ea614376d8ab8a7b814473396da229fdbf0c6b83850b01493ee87"
+  },
+  "FAY": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "431a365746e0cc5ca93157eb9b3aec7235126ca518b379d702123a8012a3e174"
+  },
+  "FLO": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "8e4be6f01d377c09072cc5d5d8a02a5a1bc042bff8ef308b96b101a80b3d02d4"
+  },
+  "FSD": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "c6f094158c2d262f408a708f1be7d449cd26919b1aa2c996f5354b099d79d154"
+  },
+  "FSM": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "bf8f2bd632b7fd75287a2fa23dd65dd6906ff25fac8dd4fe560b101182326dd1"
+  },
+  "FWA": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "a79e50c4deaf2b4e4ddd8125227dd20947607b76703f6dbe59bf909049c36485"
+  },
+  "GEG": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "2ddb1f3e68c49fc4131e373e0a1e4ebbab6c2807e69093acb22176acd2be33d6"
+  },
+  "GGG": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "2be25c852997dd59a1f3b89387b623c780e1bfec3e2616ef46289e2060fe9f1b"
+  },
+  "GPT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "1433fb026974bc5ee0392b80f42cd3cff72ae4c713a8d735e43d069f3fa505b9"
+  },
+  "GRB": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "54dc554997e5c439ebe7a39c443af2ec097fa37018b27dacf1c1a8cba390f392"
+  },
+  "GSO": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "78eab7d5dc515b151c79f178e7e3a5e98f48331c16a0356d7dfb6b3e76cef846"
+  },
+  "GSP": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "26b33502fb820680235f7d31798d041bc6eb0c4ff9791437a68b0f5edf03426b"
+  },
+  "GTF": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "c6383b7fc281c39a216e5cc0f7cb45db8f0f3a6071ccf96e0ee23ac00ede114a"
+  },
+  "GUM": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "9f4040bee2fcb75217c56b788202814dbe116e997dba10e3c48b49de629df8ee"
+  },
+  "HNL": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "1c902ab7f553d7428e6f503930c4d5e9c804819739b0d04386978928b907d12e"
+  },
+  "HSV": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "0a280da19ba123358e467d59f4bfa3760c81ec91ac7d4fe7395b56cab0a19b6d"
+  },
+  "HTS": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "bb72d228bb3a8b594a071df2b36bc2d4dd4c32a86cb55bf5bd4b910fad65ee03"
+  },
+  "HUF": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "871c3998f4b5432297528da649a538a5854a0e48f7308eb1973f45d75d188f36"
+  },
+  "I90": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "0e16abe782251500c056496c09aad8283ad65ebacea70b024f9d92be4b70c284"
+  },
+  "ICT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "312eab9a403be79dd1f59bc8a6b5164b58517d3b4050d65fffea5fd06393b4cf"
+  },
+  "ILM": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "35eb05d7bb3e728ef56c572ccba31fc2e42a34f4fc07b6803b8dd9242751fa6d"
+  },
+  "IND": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "4b87299906a4cb3adc7aa7e1399b09d5eb74096670273ed23694a38efbdd6a8b"
+  },
+  "ITO": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "c90bb2e3a867e373775941345a3ff9ec948e585dfcdc2090a514d4a082761a4f"
+  },
+  "JAN": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "13fb9cd7ed06b37f0b23186e8ad2e9a26897150d34120bb8c2808f336641a15a"
+  },
+  "JAX": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "e5c4d87701ca493f909efcfd59ad770c857f04bc37c6f12ef26c1d54e52831b1"
+  },
+  "JCF": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "868e587502a960fe5ca0682e2973e95da31b5a02b9fa05adbfadbb0c3d4ad26a"
+  },
+  "L30": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "99b498027d6d43873c134357fc64cbd704a042fb5d234f857ae1a19d21064b9a"
+  },
+  "LAN": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "815f6f8d2ddb93c072986ef39e079834ffc585e3b16ec5ada1f73c7a1bd37d5f"
+  },
+  "LBB": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "976db56119d19b14ed4dbd37e9eb7d211e69a954af6d4abdb120eab30865c191"
+  },
+  "LCH": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "0c0c8c6f8034b06e7790fe72136bae5cb91e29ab16c2ba90848b5f5cf96cc55f"
+  },
+  "LEX": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "5eca63b14d547a152db217ef264eecac0b9af5c75871c9812a941b537e129c76"
+  },
+  "LFT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "5ec1ff07583db1801ab9f6417be51832e64ce41b7df8f0af895513d46728ec3c"
+  },
+  "LIT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "e448c877639480663b11573453ab0e5893bf508e9a48a6e61b05d0034b4df6a9"
+  },
+  "LMT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "fe9bcad75eec308790c65becb33fc1d4f0efb6f692facafbcc05bf484ebdc4a6"
+  },
+  "M03": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "49a7281d6eaef8d58321802154d193c60678ec5a1204a1d7be63dfbc23f54887"
+  },
+  "M98": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "24902749e60648081eb781010c63f90022c900d1908759a18d4b85d1467f46a0"
+  },
+  "MAF": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "1688da165575bc1e1b5e76038052bbf205426d3aedfcf738592ebe0e3992e224"
+  },
+  "MC1": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "59ea47810860d27674c59b289c154fe54fd699aaae57995126c2ecda1acfcf48"
+  },
+  "MCI": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "2151851a3637d3463883b61a720705128eed057d2774bc37b946d5ec1238d8ed"
+  },
+  "MDT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "8b557d4d7aaa1b56912e520341f11934fa4a4fc354b2bcb69caf3e8823fba209"
+  },
+  "MGM": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "543dbdb34e601e8d4b01b50f9d4f62bc19f96fc8ffe118eabc9bc10cc3e9d8e7"
+  },
+  "MIA": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "81d5ec77350acd9b57ca5c341d3c19509d6f95c8d63a940bf1cd14cc199be111"
+  },
+  "MKE": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "e6f4ec96373fb05fd70fa7bf10c66a0e38e4968779e7a7c95e528a22d3cfc1a6"
+  },
+  "MLI": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "5271d3333053c87f60328f8e0ad26dac84d9c512ff82eac8bc7fcb0e0dbff794"
+  },
+  "MLU": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "cdf06c21eef4e4a498dfde05886512a77a91d87f29260d6bb188e4e1dd179b20"
+  },
+  "MOB": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "49f32d79e045824a44bab8ad1c2d2ce399257e34a20f1e4390664db8536c02a3"
+  },
+  "MR1": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "138a8e7fabef9e94a1857c228c39cdec7ca06de49dbb44d4446d4b47f707b1c4"
+  },
+  "MSN": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "73b7eabb4509e040d53978716adda0cd54679a93251c929b5991df7bea2fc34d"
+  },
+  "MSO": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "a5da2f312fc531a784f6b3a868faa5b871b31de021f5a1d2a793a5af6a764c06"
+  },
+  "MSY": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "5ef9028784ae6dafda988d27ba38f49ad7cc3ddd276e7aec9ddd582cd28f8d50"
+  },
+  "MWH": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "d90a55d3d1ab5308197e7c0ae9abe5e927b67b4386df4725d19b0b901027e262"
+  },
+  "MYR": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "f612cba50031193eb597c8edf1f270426c923ddefe3332e1eeb680ba424586b7"
+  },
+  "N90": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "775feb4184f95ac61708b16ea83c0d5879b74ed44fe4b42c192b5f526befdfbf"
+  },
+  "NCT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "d279a33a52d2b6b59b135dde9400014975dad8b8f2154db4e7c579296613143a"
+  },
+  "NSD": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "fd8094fd6a2ec111cb9508b3b2496eab1c6857130ef5f4897abfbb63e658acb7"
+  },
+  "O90": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "95e8e0828110ac4128f5ed89274faebde900ee9af3656a479bb9f780505011a7"
+  },
+  "OGG": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "92f634f244739facf1b808faa9e41a0f3f2b4c4ec016c27851fd819ab7f9644d"
+  },
+  "OKC": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "257da1fa3664eb35efa770812a446b6893497df6ed080bc31202b8d01312b126"
+  },
+  "ORF": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "9be1271ad7a3689b7d784a17ad1d6f9ebb0cd8ddd955e1cb8ebbbe17de91ed77"
+  },
+  "P31": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "3f3903817889d25278ec0cf10a6816cfb2b9f40ae39f0fd9b1a57221027b198b"
+  },
+  "P50": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "5221822ae1dbf0f2593c75bc905f690a53a218cd92b947d66d57a0b90553f532"
+  },
+  "P80": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "cb334cb99ba8a030b883d7f0bd62b1eee4ff63a464a443028d21e599be803ccd"
+  },
+  "PAM": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "3c9ec75e5697ce8e759b1bd15912479f6fb008818f316abe5153c08d6065cc1f"
+  },
+  "PBI": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "289b602cda0daf3258428189b078e2f28bbde2f85ba9ed0621efd80f1b4062ba"
+  },
+  "PCT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "6534c89739f69a9c830ffd96e55377882adcd92ad11dd78a64ad02985d8e5062"
+  },
+  "PHL": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "baff5ae56ac73542a33e80daadca6b7b22465dd1dbd8342e570676311956dc21"
+  },
+  "PIT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "3fd67f3f4682209a5d97d3e7c10870c1748c09a5581873e515905ab095d90298"
+  },
+  "PLE": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "cabd2ff82afd7026ed67bf1580c4a4690ae5ffc34c7fd2403b40829f26ae33c7"
+  },
+  "PVD": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "cf3d9c68e9e2a52dbc60fcc8d12dd765fe6fc1ea498e475458ab3adde2c5b51c"
+  },
+  "PWM": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "9915e21a6feb675c8a9930f57bedbf80f30c2adea25589896207ae57fc2da094"
+  },
+  "R90": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "71d3fef281676298f98c4ce916352fc324f25e8cc6b6263714f33927cefb80bc"
+  },
+  "RDU": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "7de2f73c6779679dd9948c40ebdb3a56beeac6a159db29c745ae7817d053afb6"
+  },
+  "RFD": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "96f96c1fe6417c17612c2dcd67edcb9067d04cd61f95b059f4262a602389dbdf"
+  },
+  "ROA": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "b52378e09ed4f7885512c85a2e671089cd605cba54e48d1e9c912bedb9afe999"
+  },
+  "ROC": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "8509dd7ff0ef3238bae737279a33c5761a9dea5a0699a1e1bcd8c9d21b222be4"
+  },
+  "ROW": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "d5ecd9d7a908b1a0192d4b53ace20da75e36f2aba6596b2efbfc1b29bc943926"
+  },
+  "RST": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "40323f867545b6911afb39bfa83c347ec039fd38bcf6d5399bea80e1bc648b47"
+  },
+  "RSW": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "2990bc6faab08afc923a184c637b4c2bbb85fc99a6a39cda33b1913817a29172"
+  },
+  "S46": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "764d9a05b048bf6547bcc9b650b29d59c4887e540e74d452ab9696a6927bf528"
+  },
+  "S56": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "5eca4b4c402d228efad8d44725802457451fdfb603780cacb677c38634d77154"
+  },
+  "SAT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "c9ac837fc2ff32109cbdf24b7542212fc5c7938285e598399746e31d2e6ef4e7"
+  },
+  "SAV": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "1fdf677307c264a4ee65aa46bc26413bb1b1d25e4e7e8f82e8a94252bea4f7ff"
+  },
+  "SBA": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "2db84e7fff62fcd9c8981cead026f185519c8bc80355559734feb8d4648dfbf2"
+  },
+  "SBN": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "acc7b493453034cbcbb995b7415841824e52140a1783fe4790deacca756205fe"
+  },
+  "SC1": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "63b7e9dd83b5fe19847e5fd62977fa5a3208648ca2bfb54e81e3400572bb1155"
+  },
+  "SCT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "ba295bba6589472e7d30e784563f94652ff17a5a7e09521deda018076e889a99"
+  },
+  "SDF": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "2ec8d4a1c16bb2e1c636a7bab0849ba5d396e0c3321db7f4b8f833762451ca10"
+  },
+  "SGF": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "afaececb4d73c20671a0b964606cb86c7b515472b622458aa56143007e2bc65e"
+  },
+  "SHV": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "caef669dd85f677942e4c7e7166bc2363fe7df97573716abebf9bc786ba096f9"
+  },
+  "SJA": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "db4459f6b2a8a7beb493971a471f2029979d8ab0c8a3206fe469de47ec01f885"
+  },
+  "SUX": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "0b0354b455c321acdd387c0cc123ce6cf15b97b36957819bb5733c6680e20e7e"
+  },
+  "SYR": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "59dd3c90d6bd6b049f65eeae92c3842ce24c329f1ed7e96017e5053181a65d18"
+  },
+  "T75": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "2a7b8f8c1894066cb17a01970e44391f62f4fd6b1adf8a35594f2b87462845b5"
+  },
+  "TLH": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "cd11dcf07fc9b42d85bd69e50aa6a44bcf34ccf46d116c4e3b2377b67973c534"
+  },
+  "TOL": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "c3afdff1f49f97295f85accf799a02dc2d5951a6894082e1d48be6b11e52536a"
+  },
+  "TPA": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "e99123caabecba43045ed7f0d7d63b120ff1ca64b0c39cb13f27b6b9afb70eb9"
+  },
+  "TRI": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "406bd925175a7b80c10691cd1f5d67fa060b67e9d256bc6f82022ba7e2c7bf7f"
+  },
+  "TUL": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "065645b5e41beba9e2906ee916174215adb9e1a290ec824fb500e0fe22d286d7"
+  },
+  "TYS": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "da9fb26957a73a728b5fcd32a27298ef20e5312248c1198fbd96a531d66f4344"
+  },
+  "U90": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "a04a0ab8f171fc30536e7120ad0956071ac05381e31961e2ce18055006f0b4e4"
+  },
+  "VLD": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "fac78ca36a28d7008d194d891103b988d5fe007b2c5d5369becbf4d92f17ae0a"
+  },
+  "VPS": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "554db7879a3b972036204f4df39c745ca8fb1ce2a3124a46a04dff849e2391ec"
+  },
+  "Y90": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "07953eedc1c5058ecd57c088f12d9b0d774ef77769dcd104c12199757a0d9b6e"
+  },
+  "YNG": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "22b87b0b081ad6db7e3eff97e9598971c40bd2ad8638f9d2ca797141de8f0812"
+  }
+}

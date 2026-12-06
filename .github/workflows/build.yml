@@ -27,6 +27,13 @@ jobs:
           arch: clang_64
           modules: qtshadertools
           cache: true
+      - name: Cache verified CRC map bundles
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/reds/videomaps
+          key: videomaps-${{ hashFiles('resources/videomaps.json', 'stars/tests/reference/videomaps.json') }}
+          restore-keys: videomaps-
+
       - name: Build the release application
         run: ./build.sh --build-only
       - name: Build tests
