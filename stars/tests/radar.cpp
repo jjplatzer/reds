@@ -1994,9 +1994,10 @@ class RadarTest : public QObject {
     net::Traffic reference;
     const auto tick = [&](int offset) {
       const auto ms = (sec + offset) * 1000;
-      reference.advance(cache, ms);
-      owner.updateTraffic(cache, ms);
-      other.updateTraffic(cache, ms);
+      QTRY_VERIFY((reference.advance(cache, ms), owner.updateTraffic(cache, ms),
+                   other.updateTraffic(cache, ms),
+                   reference.processedThrough(ms) && owner.trafficCurrent() &&
+                       other.trafficCurrent()));
     };
     QTRY_VERIFY((tick(0), reference.initialized() &&
                               owner.trafficInitialized() &&
