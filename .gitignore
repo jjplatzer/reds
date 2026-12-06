@@ -49,7 +49,9 @@ coverage.out
 *.gcda
 *.gcno
 
-# Interrupted video-map exports (completed resource bundles stay trackable)
+# Local CRC exports and interrupted conversions
+/resources/videomaps/
+/cmd/crc2stars/__pycache__/
 .crc2stars-*
 .reds2stars-*
 .nasr2stars-*

@@ -49,6 +49,12 @@ if(BUILD_TESTING)
     set_target_properties(stars_radar_tests PROPERTIES AUTOMOC ON)
     target_link_libraries(stars_radar_tests PRIVATE stars_scope Qt6::Test stars_zstd)
     target_compile_definitions(stars_radar_tests PRIVATE STARS_MAP_REFERENCE="${CMAKE_CURRENT_SOURCE_DIR}/tests/reference/maps.json")
+    set(test_maps "${CMAKE_CURRENT_BINARY_DIR}/test-resources")
+    add_custom_target(stars_reference_maps
+        COMMAND "${Python3_EXECUTABLE}" "${stars_map_script}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/reference/videomaps.json" "${test_maps}/videomaps"
+        VERBATIM)
+    add_dependencies(stars_radar_tests stars_reference_maps)
     add_test(NAME stars_radar COMMAND stars_radar_tests)
-    set_tests_properties(stars_radar PROPERTIES ENVIRONMENT "STARS_RESOURCES=${PROJECT_SOURCE_DIR}/resources")
+    set_tests_properties(stars_radar PROPERTIES ENVIRONMENT "STARS_RESOURCES=${test_maps}")
 endif()

@@ -1,0 +1,67 @@
+name: Update CRC video maps
+on:
+  schedule:
+    - cron: '37 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crc-videomaps
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: videomaps-${{ github.run_id }}-${{ github.run_attempt }}
+      BASE: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test converter and stage CRC update
+        run: |
+          go test ./cmd/crc2stars
+          python3 cmd/crc2stars/test_maps.py
+          python3 cmd/crc2stars/update.py "$RUNNER_TEMP/maps" "$TAG"
+      - name: Publish changed assets and propose the new pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          work="$RUNNER_TEMP/maps"
+          assets=("$work"/assets/*.json.zst)
+          configs=("$work"/config/*.json.zst)
+          cp "$work/videomaps.json" resources/videomaps.json
+          if (( ${#configs[@]} )); then cp "${configs[@]}" resources/config/; fi
+          git add resources/videomaps.json resources/config
+          if git diff --cached --quiet; then exit 0; fi
+
+          existing=$(gh pr list --base "$BASE" --state open --json headRefName --jq '.[] | select(.headRefName | startswith("data/videomaps-")) | .headRefName')
+          if [[ -n "$existing" ]]; then
+            echo "Map update already awaiting review: $existing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if (( ${#assets[@]} )); then
+            gh release create "$TAG" "${assets[@]}" --target "$GITHUB_SHA" --latest=false \
+              --title "CRC video maps ($TAG)" --notes "Changed per-facility STARS video map bundles."
+          fi
+          branch="data/$TAG"
+          git switch -c "$branch"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'chore(data): refresh CRC video maps'
+          git push origin "$branch"
+          gh pr create --base "$BASE" --head "$branch" --title 'chore(data): refresh CRC video maps' \
+            --body "Updates CRC map references and geometry. Changed bundles: ${#assets[@]}. Updated configurations: ${#configs[@]}."
+          # PRs opened with GITHUB_TOKEN need an explicit build dispatch.
+          gh workflow run build.yml --ref "$branch"
