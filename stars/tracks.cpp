@@ -8,6 +8,8 @@ namespace {
 constexpr qint64 kSpcToneDurationMs = 10000;
 }  // namespace
 QPointF STARSPane::displayPosition(const net::RadarTrack& target) const {
+  if (target.report.frozen || target.specialCoast)
+    return *target.report.location;
   const auto* view = fusion_.display(target.report.number);
   return view ? view->position : *target.report.location;
 }
@@ -151,7 +153,16 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
       cache, ms,
       fusion_.assisted() && fusion_.mode() != ReconstructionMode::Original
           ? &fusion_.recoveries()
-          : nullptr);
+          : nullptr,
+      [&](const net::RadarTrack& track) {
+        if (!track.report.plan || track.report.plan->suspended ||
+            specialCondition(track.report.beacon).isEmpty())
+          return false;
+        const auto ack =
+            alertSite_->acknowledged.constFind(track.report.number);
+        return ack == alertSite_->acknowledged.cend() ||
+               !ack->applies(track, ms);
+      });
   const bool wasAvailable = archiveAvailable_;
   archiveAvailable_ = cache.availableAt(ms / 1000) && traffic_.initialized();
   if (automaticConsolidation_ && (changed || wasAvailable != archiveAvailable_))
@@ -281,8 +292,9 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
     const auto position = displayPosition(target);
     const auto c = screen(position);
     const auto d = trackDatablock(target);
-    if (d.visible && prefs_.brightness.history > 0 &&
-        !r.status.startsWith("coast")) {
+    const bool extent =
+        !target.specialCoast && !r.frozen && !r.status.startsWith("coast");
+    if (d.visible && prefs_.brightness.history > 0 && extent) {
       if (fusion_.mode() != ReconstructionMode::Original) {
         const auto* display = fusion_.display(r.number);
         const auto trail =
@@ -310,7 +322,8 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
     const auto* fused = fusion_.display(r.number);
     const auto& velocity =
         fused && fused->velocity ? fused->velocity : r.velocity;
-    if (prefs_.ptlHalfMinutes && prefs_.brightness.lines && velocity) {
+    if (extent && prefs_.ptlHalfMinutes && prefs_.brightness.lines &&
+        velocity) {
       const auto selection = selections_.constFind(r.number);
       if (automaticPtl(target) ||
           (selection != selections_.cend() && selection->singlePtl)) {
@@ -327,7 +340,7 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
         }
       }
     }
-    if (prefs_.brightness.primarySymbols)
+    if (extent && prefs_.brightness.primarySymbols)
       octagon(targets, c, primaryTargetRadius,
               colors::brightness(palette_.TrackGeometry,
                                  prefs_.brightness.primarySymbols));

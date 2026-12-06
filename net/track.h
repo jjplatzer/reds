@@ -5,6 +5,7 @@
 #include <QPointF>
 #include <QSet>
 #include <QString>
+#include <functional>
 #include <optional>
 
 namespace stars::net {
@@ -46,7 +47,7 @@ struct RadarTrack {
   qint64 acceptedMs{}, firstMrtMs{}, beaconSinceMs{}, associationSinceMs{};
   std::optional<bool> adsbSupported;
   qint64 adsbLossMs{};
-  bool pending{};
+  bool pending{}, specialCoast{};
 };
 // A flight plan can be received before acquisition and outlive the radar
 // return.
@@ -58,6 +59,7 @@ struct ListedPlan {
   qint64 pendingObservationMs{};
   bool pending = true, frozen = false, coasting = false;
   std::optional<int> altitude;
+  qint64 removedFrozenMs{};
   qint64 firstSeen{}, vfrSince{}, suspendSince{}, lastMrt{}, sourceMs{};
 };
 struct Delivery;
@@ -76,9 +78,12 @@ class Traffic {
  public:
   ~Traffic();
   void reset();
+  bool removeFrozen(const QString& number, qint64 ms);
   bool acknowledgeHandoff(const QString& number, const QString& tcp);
-  bool advance(const TaisCache& cache, qint64 ms,
-               const TrackRecoveries* recoveries = nullptr);
+  bool advance(
+      const TaisCache& cache, qint64 ms,
+      const TrackRecoveries* recoveries = nullptr,
+      const std::function<bool(const RadarTrack&)>& retainSpecial = {});
   bool receiving(qint64 ms) const {
     return lastReceipt_ && *lastReceipt_ <= ms &&
            ms - *lastReceipt_ < coastSeconds * 1000;

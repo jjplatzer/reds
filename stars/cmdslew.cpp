@@ -242,6 +242,21 @@ void STARSPane::selectTrack(const QString& key) {
       }
   }
   if (acknowledgedLA || acknowledgedConflict || acknowledgedSPC) return;
+  if (owned && r.frozen && !track->pending && !plan->suspended) {
+    const auto& conflicts = conflictPlayback_.events();
+    const bool conflict = std::any_of(
+        conflicts.keyBegin(), conflicts.keyEnd(), [&](const auto& pair) {
+          return (pair.first == key || pair.second == key) &&
+                 localConflict(pair);
+        });
+    if (conflict || msawAlert(*track) || !specialCondition(r.beacon).isEmpty())
+      response_ = beaconReadout(*track);
+    else if (traffic_.removeFrozen(key, trafficMs_)) {
+      tracks_.remove(key);
+      updateListRows();
+    }
+    return;
+  }
   if (!plan) {
     selection.readout.setRemainingTime(5000);
   } else if (owned && !plan->deleted && !plan->suspended && !r.frozen &&

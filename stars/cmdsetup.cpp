@@ -188,7 +188,7 @@ void STARSPane::updateListRows() {
   struct Candidate {
     QString identity;
     const net::ListedPlan* p;
-    bool coast, suspend;
+    bool coast, suspend, coastedOut;
     qint64 entered;
   };
   QList<Candidate> candidates;
@@ -197,16 +197,20 @@ void STARSPane::updateListRows() {
   for (auto it = plans.cbegin(); it != plans.cend(); ++it) {
     const auto& p = *it;
     const auto& f = p.plan;
-    const bool coast =
+    const auto visible = traffic_.tracks().constFind(p.track);
+    const bool coastedOut =
         p.lastMrt &&
-        trafficMs_ >= p.lastMrt + net::Traffic::coastSeconds * 1000;
+        trafficMs_ >= p.lastMrt + net::Traffic::coastSeconds * 1000 &&
+        (visible == traffic_.tracks().cend() || visible->specialCoast);
+    const bool coast = p.removedFrozenMs || coastedOut;
     const bool own = !tcp_.isEmpty() &&
                      (p.owner == tcp_ || (p.track.isEmpty() && f.cps == tcp_));
     const bool suspend = f.suspended && own;
     const bool showCoast =
         !f.suspended && coast &&
-        (own || (!tcp_.isEmpty() && (p.formerOwner == tcp_ ||
-                                     (f.ocr == "PENDING" && f.cps == tcp_))));
+        (own ||
+         (!tcp_.isEmpty() && !localTCPs_.contains(p.owner) &&
+          (p.formerOwner == tcp_ || (f.ocr == "PENDING" && f.cps == tcp_))));
     if (p.pending || !p.track.isEmpty() || f.suspended) {
       if (!f.acid.isEmpty()) ++acids[f.acid];
       if (!f.assignedBeacon.isEmpty() && f.assignedBeacon != "0000")
@@ -215,8 +219,9 @@ void STARSPane::updateListRows() {
     if (f.suspended && !suspend) continue;
     if (!p.pending && !f.vfr && !suspend && !showCoast) continue;
     const auto identity = it.key() + '@' + QString::number(p.firstSeen);
-    candidates.append({identity, &p, showCoast, suspend,
-                       suspend ? p.suspendSince
+    candidates.append({identity, &p, showCoast, suspend, coastedOut,
+                       suspend             ? p.suspendSince
+                       : p.removedFrozenMs ? p.removedFrozenMs
                        : showCoast
                            ? p.lastMrt + net::Traffic::coastSeconds * 1000
                            : p.firstSeen});
@@ -273,11 +278,11 @@ void STARSPane::updateListRows() {
     if (c.coast || c.suspend) {
       QString beacon = c.coast ? p.beacon : f.assignedBeacon;
       if (beacon.isEmpty()) beacon = c.coast ? f.assignedBeacon : p.beacon;
-      const QString detail = c.suspend && p.coasting ? "CST"
-                             : p.track.isEmpty()     ? "NT"
-                             : p.frozen              ? "ZZ"
-                             : p.altitude            ? altitude(p.altitude)
-                                                     : QString{};
+      const QString detail = c.suspend && (p.coasting || c.coastedOut) ? "CST"
+                             : p.track.isEmpty()                       ? "NT"
+                             : p.frozen                                ? "ZZ"
+                             : p.altitude ? altitude(p.altitude)
+                                          : QString{};
       const auto text = number + ' ' + acid + (c.coast ? " C " : " S ") +
                         beacon.rightJustified(4);
       entries["TC"].append({c.entered, f.acid, c.identity,

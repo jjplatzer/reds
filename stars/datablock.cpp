@@ -99,8 +99,9 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   if (!d.visible || !level) return d;
 
   const auto altitude =
-      r.status.startsWith("coast") ? QString("CST")
-      : !r.altitude                ? QString("   ")
+      r.frozen                                           ? QString("ZZ")
+      : (t.specialCoast || r.status.startsWith("coast")) ? QString("CST")
+      : !r.altitude                                      ? QString("   ")
       : *r.altitude < 0
           ? "N" + digits(int(std::round(-double(*r.altitude) / 100)), 2)
           : digits(int(std::round(*r.altitude / 100.)), 3);

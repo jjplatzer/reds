@@ -157,6 +157,17 @@ void Traffic::reset() {
   cursor_.reset();
   lastReceipt_.reset();
 }
+bool Traffic::removeFrozen(const QString& number, qint64 ms) {
+  auto plan = plans_.find(trackPlans_.value(number));
+  if (plan == plans_.end() || !plan->frozen || !tracks_.contains(number))
+    return false;
+  plan->removedFrozenMs = ms;
+  if (hidden_.isEmpty()) visible_ = tracks_;
+  hidden_.insert(number);
+  visible_.remove(number);
+  return true;
+}
+
 bool Traffic::acknowledgeHandoff(const QString& number, const QString& tcp) {
   auto it = tracks_.find(number);
   if (hidden_.contains(number) || tcp.isEmpty() || it == tracks_.end() ||
@@ -194,6 +205,7 @@ void Traffic::updatePlan(const TrackReport& r, qint64 receipt) {
         (previous != key || r.status == "drop" || (fp && fp->deleted))) {
       if (auto old = plans_.find(previous); old != plans_.end()) {
         old->track.clear();
+        old->removedFrozenMs = 0;
         old->pending = false;
         old->lastMrt = 0;
         old->altitude.reset();
@@ -241,6 +253,7 @@ void Traffic::updatePlan(const TrackReport& r, qint64 receipt) {
     p.pending = false;
     if (r.status == "drop") return;
     if (!p.track.isEmpty() && p.track != r.number) detachRadar(p.track);
+    if (!r.frozen || r.newTrack || r.number != p.track) p.removedFrozenMs = 0;
     p.track = r.number;
     trackPlans_[r.number] = key;
     p.altitude = r.altitude;
@@ -307,6 +320,7 @@ void Traffic::apply(const TrackReport& r, qint64 receipt, bool history,
         t.adsbLossMs = receipt;
       t.adsbSupported = r.adsb;
     }
+    t.specialCoast = false;
     t.report = r;
     it = tracks_.find(key);
   }
@@ -342,8 +356,9 @@ void Traffic::apply(const TrackReport& r, qint64 receipt, bool history,
   }
 }
 
-bool Traffic::advance(const TaisCache& cache, qint64 ms,
-                      const TrackRecoveries* recovery) {
+bool Traffic::advance(
+    const TaisCache& cache, qint64 ms, const TrackRecoveries* recovery,
+    const std::function<bool(const RadarTrack&)>& retainSpecial) {
   static const TrackRecoveries empty;
   const auto& recoveries = recovery ? *recovery : empty;
   const qint64 through = ms * 1000000 + 1;
@@ -371,7 +386,20 @@ bool Traffic::advance(const TaisCache& cache, qint64 ms,
   QSet<QString> hidden;
   const auto expired = tracks_.removeIf([&](auto it) {
     const auto& r = it.value().report;
+    if (r.frozen && r.plan && !r.plan->suspended) {
+      const auto plan = plans_.constFind(trackPlans_.value(it.key()));
+      if (plan != plans_.cend() && plan->removedFrozenMs)
+        hidden.insert(it.key());
+      return false;
+    }
     if (r.mrtMs + coastSeconds * 1000 > ms) return false;
+    if (retainSpecial && retainSpecial(it.value()) &&
+        (!recovery || !recoveries.contains(it.key()) ||
+         !recoveries.value(it.key()).matches(r))) {
+      changed |= !it.value().specialCoast;
+      it.value().specialCoast = true;
+      return false;
+    }
     if (!recovery || r.address.isEmpty() || r.frozen || r.pseudo ||
         r.status.startsWith("coast") ||
         ms - r.mrtMs > TrackRecovery::maxDurationMs)
