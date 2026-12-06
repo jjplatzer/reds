@@ -7,6 +7,10 @@
     "release": "videomaps-v0.2.0",
     "sha256": "775feb4184f95ac61708b16ea83c0d5879b74ed44fe4b42c192b5f526befdfbf"
   },
+  "NCT": {
+    "release": "videomaps-v0.2.0",
+    "sha256": "d279a33a52d2b6b59b135dde9400014975dad8b8f2154db4e7c579296613143a"
+  },
   "SCT": {
     "release": "videomaps-v0.2.0",
     "sha256": "ba295bba6589472e7d30e784563f94652ff17a5a7e09521deda018076e889a99"
