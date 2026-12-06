@@ -51,6 +51,8 @@ endif()
 qt_add_executable(stars MACOSX_BUNDLE main.cpp ../log/log.cpp ../log/log.h)
 set_target_properties(stars PROPERTIES
     CXX_EXTENSIONS OFF
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_BUNDLE_NAME "STARS"
     MACOSX_BUNDLE_GUI_IDENTIFIER "com.jjplatzer.stars"
 )
