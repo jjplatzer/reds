@@ -3,11 +3,57 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <list>
 #include <stdexcept>
 #include <unordered_set>
 
 namespace stars::renderer {
 namespace {
+// Expanded line vertices depend on clip coordinates, pixel scale and color.
+struct LineKey {
+  const std::size_t* buffer;
+  std::size_t command;
+  Mat4 projection;
+  std::array<float, 4> color;
+  float width;
+  int viewportWidth, viewportHeight;
+  bool operator==(const LineKey&) const = default;
+};
+
+class LineCache {
+ public:
+  bool append(const LineKey& key, std::vector<Vertex>& out) {
+    auto entry = std::find_if(entries.begin(), entries.end(),
+                              [&](const Entry& e) { return e.key == key; });
+    if (entry == entries.end()) return false;
+    out.insert(out.end(), entry->vertices.begin(), entry->vertices.end());
+    entries.splice(entries.begin(), entries, entry);
+    return true;
+  }
+  void save(const LineKey& key,
+            const std::shared_ptr<const std::size_t>& identity,
+            std::span<const Vertex> vertices) {
+    constexpr std::size_t limit = (32 * 1024 * 1024) / sizeof(Vertex);
+    if (vertices.size() > limit) return;
+    while (entries.size() >= 128 || size + vertices.size() > limit) {
+      size -= entries.back().vertices.size();
+      entries.pop_back();
+    }
+    entries.push_front({key, identity, {vertices.begin(), vertices.end()}});
+    size += vertices.size();
+  }
+
+ private:
+  struct Entry {
+    LineKey key;
+    // Keep only the identity alive so a recycled buffer address cannot hit.
+    std::shared_ptr<const std::size_t> identity;
+    std::vector<Vertex> vertices;
+  };
+  std::list<Entry> entries;
+  std::size_t size{};
+};
+
 class Replay {
  public:
   Replay(int w, int h, ThinLines thinLines)
@@ -232,8 +278,28 @@ class Replay {
     const bool nativeLines =
         lines && lineWidth == 1 && thinLines == ThinLines::Native;
     if (lines && !nativeLines) {
-      for (std::size_t i = 0; i < indices.size(); i += 2)
-        line(get(indices[i]), get(indices[i + 1]));
+      auto expand = [&] {
+        for (std::size_t i = 0; i < indices.size(); i += 2)
+          line(get(indices[i]), get(indices[i + 1]));
+      };
+      if (buffer.lineCacheId() && c.indexOffset < *buffer.lineCacheId() &&
+          c.op == Op::Lines) {
+        static thread_local LineCache cache;
+        const LineKey key{buffer.lineCacheId().get(),
+                          c.indexOffset,
+                          projection,
+                          {color.r, color.g, color.b, color.a},
+                          lineWidth,
+                          viewport.w,
+                          viewport.h};
+        if (!cache.append(key, result.vertices)) {
+          expand();
+          cache.save(key, buffer.lineCacheId(),
+                     std::span(result.vertices).subspan(first));
+        }
+      } else {
+        expand();
+      }
     } else {
       for (auto i : indices) result.vertices.push_back(get(i));
     }

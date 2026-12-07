@@ -54,6 +54,7 @@ std::shared_ptr<const renderer::CmdBuffer> STARSPane::geometry(
   }
   auto commands = std::make_shared<renderer::CmdBuffer>();
   lines.generateCommands(*commands);
+  commands->cacheStaticLines();
   return commands;
 }
 void STARSPane::loadBundle(const QJsonObject& bundle) {

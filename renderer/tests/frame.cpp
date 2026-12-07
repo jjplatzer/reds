@@ -1,6 +1,7 @@
 #include "frame.h"
 
 #include <cmath>
+#include <cstring>
 #include <iostream>
 #include <stdexcept>
 
@@ -18,8 +19,35 @@ void triangle(CmdBuffer& cb) {
   b.addTriangle({0, 0}, {100, 0}, {0, 100});
   b.generateCommands(cb);
 }
+void cachedLines() {
+  auto plain = std::make_shared<CmdBuffer>();
+  std::array<PointVertex, 2> points{{{-2, 0}, {.5f, .5f}}};
+  std::array<std::uint32_t, 2> indices{0, 1};
+  plain->drawLines(points, indices);
+  auto cached = std::make_shared<CmdBuffer>(*plain);
+  cached->cacheStaticLines();
+  for (int step = 0; step < 8; ++step) {
+    auto replay = [&](const std::shared_ptr<CmdBuffer>& child) {
+      CmdBuffer root;
+      auto projection = identity();
+      if (step >= 2) projection[12] = .25f;
+      if (step >= 3) projection[0] = .75f;
+      root.loadProjectionMatrix(projection);
+      root.viewport({0, 0, step >= 4 ? 150 : 100, 100});
+      root.setRGB({step >= 5 ? .3f : 1.f, .2f, 0});
+      root.lineWidth(step >= 6 ? 2.f : 1.f);
+      root.call(child);
+      return prepare(root, 200, 200);
+    };
+    auto expected = replay(plain), actual = replay(cached);
+    check(actual.vertices.size() == 6 && expected.vertices.size() == 6);
+    check(std::memcmp(expected.vertices.data(), actual.vertices.data(),
+                      6 * sizeof(Vertex)) == 0);
+  }
+}
 int main() {
   try {
+    cachedLines();
     ZCmdBuffer z;
     auto child = std::make_shared<CmdBuffer>();
     child->setRGB({1, 0, 0});
