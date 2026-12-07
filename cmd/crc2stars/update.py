@@ -57,8 +57,10 @@ def prepare(work, tag):
             else:
                 old["starsConfiguration"].pop(key, None)
         if json.dumps(old, sort_keys=True) != before:
-            subprocess.run(["zstd", "-q", "-o", configs / name],
-                           input=json.dumps(old, separators=(",", ":")).encode(), check=True)
+            raw = json.dumps(old, separators=(",", ":")).encode()
+            # The runtime validates the decompressed size before allocating.
+            subprocess.run(["zstd", "-q", f"--stream-size={len(raw)}", "-o", configs / name],
+                           input=raw, check=True)
         if need_geometry:
             changed.append(facility)
             center = new["artcc"]
