@@ -8,6 +8,7 @@
 
 namespace stars::renderer {
 void CmdBuffer::reset() {
+  lineCacheId_.reset();
   commands_.clear();
   points_.clear();
   colored_.clear();

@@ -76,6 +76,11 @@ struct Command {
 // Static child buffers are shared so a recorded call cannot dangle.
 class CmdBuffer {
  public:
+  // Opt in after recording static geometry. A reset starts a new identity.
+  void cacheStaticLines() {
+    lineCacheId_ = std::make_shared<const std::size_t>(indices_.size());
+  }
+  const auto& lineCacheId() const { return lineCacheId_; }
   void reset();
   bool empty() const { return commands_.empty(); }
   void resetState();
@@ -115,6 +120,7 @@ class CmdBuffer {
   std::span<const std::uint32_t> indices() const { return indices_; }
 
  private:
+  std::shared_ptr<const std::size_t> lineCacheId_;
   template <class V>
   void draw(Command command, std::vector<V>& destination,
             std::span<const V> vertices, std::span<const std::uint32_t> indices,
