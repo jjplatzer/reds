@@ -88,8 +88,8 @@
     "sha256": "ae10d0020162f14e05812411163ca636a0486916ab2675eeec25bcf1bb8eb7d6"
   },
   "BNA": {
-    "release": "videomaps-v0.2.0",
-    "sha256": "d214d8d4bca5052f556cfe2a8c0f7afd81a75753cdde06cd8420bd5e03ee07a9"
+    "release": "videomaps-47879118969-1",
+    "sha256": "792e66c193de0f40ed886f3f02b906689a2e63ef6be66f142b37812beaa6a7fb"
   },
   "BOI": {
     "release": "videomaps-v0.2.0",
@@ -244,8 +244,8 @@
     "sha256": "c6f094158c2d262f408a708f1be7d449cd26919b1aa2c996f5354b099d79d154"
   },
   "FSM": {
-    "release": "videomaps-v0.2.0",
-    "sha256": "bf8f2bd632b7fd75287a2fa23dd65dd6906ff25fac8dd4fe560b101182326dd1"
+    "release": "videomaps-47879118969-1",
+    "sha256": "65216c4d992f7b9a68f7a25bd56a779e14f66fda0110088f46c1693be5be1aa1"
   },
   "FWA": {
     "release": "videomaps-v0.2.0",
@@ -288,8 +288,8 @@
     "sha256": "1c902ab7f553d7428e6f503930c4d5e9c804819739b0d04386978928b907d12e"
   },
   "HSV": {
-    "release": "videomaps-v0.2.0",
-    "sha256": "0a280da19ba123358e467d59f4bfa3760c81ec91ac7d4fe7395b56cab0a19b6d"
+    "release": "videomaps-47879118969-1",
+    "sha256": "ecc61007573b162808f0dfd96bf60460acdcb7233599b675ce053f36c24b746a"
   },
   "HTS": {
     "release": "videomaps-v0.2.0",
@@ -320,8 +320,8 @@
     "sha256": "c90bb2e3a867e373775941345a3ff9ec948e585dfcdc2090a514d4a082761a4f"
   },
   "JAN": {
-    "release": "videomaps-v0.2.0",
-    "sha256": "13fb9cd7ed06b37f0b23186e8ad2e9a26897150d34120bb8c2808f336641a15a"
+    "release": "videomaps-47879118969-1",
+    "sha256": "e3313c8face1ac865ea6f4108ea4140b1cb753c83b3ba401faa9b3a4eb4ba6f2"
   },
   "JAX": {
     "release": "videomaps-v0.2.0",
@@ -356,16 +356,16 @@
     "sha256": "5ec1ff07583db1801ab9f6417be51832e64ce41b7df8f0af895513d46728ec3c"
   },
   "LIT": {
-    "release": "videomaps-v0.2.0",
-    "sha256": "e448c877639480663b11573453ab0e5893bf508e9a48a6e61b05d0034b4df6a9"
+    "release": "videomaps-47879118969-1",
+    "sha256": "5b3076d7b44ecb25a05b55848d41ab7dbd5aaba61e74edbce7bc2b2adc9167ce"
   },
   "LMT": {
     "release": "videomaps-v0.2.0",
     "sha256": "fe9bcad75eec308790c65becb33fc1d4f0efb6f692facafbcc05bf484ebdc4a6"
   },
   "M03": {
-    "release": "videomaps-v0.2.0",
-    "sha256": "49a7281d6eaef8d58321802154d193c60678ec5a1204a1d7be63dfbc23f54887"
+    "release": "videomaps-47879118969-1",
+    "sha256": "2a58b96534abc37ddcc399991bf1f5f1b3930e2b5663509e689d113ac1b8a476"
   },
   "M98": {
     "release": "videomaps-v0.2.0",
@@ -460,8 +460,8 @@
     "sha256": "257da1fa3664eb35efa770812a446b6893497df6ed080bc31202b8d01312b126"
   },
   "ORF": {
-    "release": "videomaps-v0.2.0",
-    "sha256": "9be1271ad7a3689b7d784a17ad1d6f9ebb0cd8ddd955e1cb8ebbbe17de91ed77"
+    "release": "videomaps-47879118969-1",
+    "sha256": "ccd6036b45e46713d414e4f9bf9e0d39cb26e6f6972bb60904061561693a29d4"
   },
   "P31": {
     "release": "videomaps-v0.2.0",
