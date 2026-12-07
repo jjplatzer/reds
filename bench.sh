@@ -72,7 +72,7 @@ while ((SECONDS < seconds)); do
         sample "$pid" 3 10 -file "$out/stacks.txt" > "$out/profiler.txt" 2>&1 &
         profiler=$!
     fi
-    row=$(ps -M -p "$pid" -o time= 2>/dev/null | wc -l) || row=0
+    row=$(ps -M -p "$pid" -o time= 2>/dev/null | awk 'NR > 1 {count++} END {print count+0}') || row=0
     metrics=$(ps -p "$pid" -o %cpu=,time=,rss=) || break
     read -r cpu time rss <<< "$metrics"
     printf '%s\t%s\t%s\t%s\t%d\n' "$(date -u +%FT%TZ)" "$cpu" "$time" "$rss" "$row" >> "$out/samples.txt"
