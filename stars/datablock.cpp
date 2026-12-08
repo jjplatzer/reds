@@ -48,11 +48,12 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   const auto& br = prefs.brightness;
   const bool dim =
       (inbound || (accepted && ms < t.acceptedMs + 5000)) && ms / 500 % 2 == 0;
-  const int level = slew.dwelled ? 100
-                                 : (attention ? br.fullDatablocks
-                                    : full    ? br.otherTracks
-                                              : br.limitedDatablocks) /
-                                       (dim ? 2 : 1);
+  const int level = slew.highlighted ? br.fullDatablocks
+                    : slew.dwelled   ? 100
+                                     : (attention ? br.fullDatablocks
+                                        : full    ? br.otherTracks
+                                                  : br.limitedDatablocks) /
+                                           (dim ? 2 : 1);
   const auto color =
       (attention || plus) ? palette.OwnedDatablock : palette.UnownedDatablock;
   Datablock d;
@@ -63,7 +64,8 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   if (reported >= 0 && (!owned || slew.taisLeaderDirection))
     d.direction = reported;
   if (p && slew.direction) d.direction = *slew.direction;
-  d.color = colors::brightness(color, level);
+  d.color = colors::brightness(
+      slew.highlighted ? palette.SelectedDatablock : color, level);
   const auto owner = t.owner.isEmpty() && p ? p->cps : t.owner;
   d.symbol = symbolTCP(owner);
   if (!d.symbol.isEmpty() && subsetSymbols.contains(owner))
@@ -81,11 +83,14 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
     else
       d.symbol = "*";
   }
-  const int symbolLevel =
-      attention && !slew.dwelled ? br.positions / (dim ? 2 : 1) : level;
+  const int symbolLevel = slew.highlighted ? br.positions
+                          : attention && !slew.dwelled
+                              ? br.positions / (dim ? 2 : 1)
+                              : level;
   d.symbolColor =
-      colors::brightness((attention || plus) ? palette.PositionSymbolOwned
-                                             : palette.UnownedDatablock,
+      colors::brightness(slew.highlighted      ? palette.SelectedDatablock
+                         : (attention || plus) ? palette.PositionSymbolOwned
+                                               : palette.UnownedDatablock,
                          symbolLevel);
   d.showSymbol = symbolLevel > 0;
   d.leaderColor = d.color;
