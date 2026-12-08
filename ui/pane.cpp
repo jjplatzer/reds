@@ -931,6 +931,8 @@ struct Pane::Impl {
     return cb;
   }
   void tick() {
+    cursors->setScope(scope->palette().Cursor,
+                      scope->preferences().charSize.datablocks);
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_EVENT_QUIT) {
@@ -994,7 +996,8 @@ Pane::Pane(const QString& title, QObject* parent, const QString& position,
   p.fitDisplay(area, true);
   require(SDL_ShowWindow(p.window));
   require(SDL_SetWindowHitTest(p.window, Impl::hit, &p));
-  p.cursors = std::make_unique<Cursors>();
+  p.cursors = std::make_unique<Cursors>(
+      p.scope->palette().Cursor, p.scope->preferences().charSize.datablocks);
   require(SDL_ShowCursor());
   require(SDL_AddEventWatch(Impl::cursorEvent, &p));
   p.watching = true;
@@ -1071,7 +1074,9 @@ void Pane::setAdaptation(const ColorOverrides& overrides,
                          std::function<void(const ColorOverrides&)> save) {
   const auto& defaults = impl_->scope->defaultPalette();
   const auto palette = adaptedPalette(defaults, overrides);
-  if (impl_->cursors) impl_->cursors->setScopeColor(palette.Cursor);
+  if (impl_->cursors)
+    impl_->cursors->setScope(palette.Cursor,
+                             impl_->scope->preferences().charSize.datablocks);
   impl_->scope->setPalette(palette);
   impl_->adaptation.configure(
       paletteColors(defaults), overrides,
@@ -1079,11 +1084,14 @@ void Pane::setAdaptation(const ColorOverrides& overrides,
                                      const ColorOverrides& updated) {
         const auto palette =
             adaptedPalette(impl_->scope->defaultPalette(), updated);
-        impl_->cursors->setScopeColor(palette.Cursor);
+        impl_->cursors->setScope(
+            palette.Cursor, impl_->scope->preferences().charSize.datablocks);
         try {
           if (save) save(changes);
         } catch (...) {
-          impl_->cursors->setScopeColor(impl_->scope->palette().Cursor);
+          impl_->cursors->setScope(
+              impl_->scope->palette().Cursor,
+              impl_->scope->preferences().charSize.datablocks);
           throw;
         }
         impl_->scope->setPalette(palette);

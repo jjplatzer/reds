@@ -12,11 +12,12 @@ namespace stars {
 // is alive; the host retains responsibility for native cursor ownership/focus.
 class Cursors {
  public:
-  Cursors();
-  void setScopeColor(renderer::RGB color);
+  Cursors(renderer::RGB color, int size);
+  void setScope(renderer::RGB color, int size);
   SDL_Cursor* at(QPointF mouse, QSizeF size, bool showDcb = true) const;
 
  private:
+  int scopeSize_{};
   renderer::RGB scopeColor_{};
   std::unique_ptr<SDL_Cursor, decltype(&SDL_DestroyCursor)> dcb_{
       nullptr, SDL_DestroyCursor};

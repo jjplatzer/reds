@@ -40,6 +40,7 @@
 #include "pane.h"
 #include "playback.h"
 #include "select.h"
+#include "stars/cursors.h"
 #include "theme.h"
 #include "window.h"
 
@@ -92,6 +93,20 @@ class ProfileUiTest : public QObject {
     if (!qEnvironmentVariableIsSet("STARS_TEST_PANE"))
       QSKIP("Requires native SDL access");
     Pane first("Cursor One"), second("Cursor Two");
+    {
+      stars::Cursors cursors({1, 1, 1}, -1);
+      const auto crosshair = [&] { return cursors.at({50, 200}, {500, 500}); };
+      const auto smallest = crosshair();
+      const auto dcb = cursors.at({50, 1}, {500, 500});
+      cursors.setScope({1, 1, 1}, 0);
+      QCOMPARE(crosshair(), smallest);
+      cursors.setScope({1, 1, 1}, 4);
+      const auto largest = crosshair();
+      QVERIFY(largest != smallest);
+      cursors.setScope({1, 1, 1}, 5);
+      QCOMPARE(crosshair(), largest);
+      QCOMPARE(cursors.at({50, 1}, {500, 500}), dcb);
+    }
 #ifdef __APPLE__
     struct RestoreMouse {
       float x, y;
