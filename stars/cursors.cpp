@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -63,20 +64,22 @@ SDL_Cursor* loadCursor(const QString& path, unsigned size,
   return makeCursor(bitmap);
 }
 }  // namespace
-Cursors::Cursors() {
+Cursors::Cursors(renderer::RGB color, int size) {
   dcb_.reset(loadCursor(":/resources/cur/dcb.bin.zst", 0));
-  setScopeColor({1, 1, 1});
+  setScope(color, size);
 }
-void Cursors::setScopeColor(renderer::RGB color) {
-  if (scope_ && color.r == scopeColor_.r && color.g == scopeColor_.g &&
-      color.b == scopeColor_.b)
+void Cursors::setScope(renderer::RGB color, int size) {
+  size = std::clamp(size, 0, 4);
+  if (scope_ && size == scopeSize_ && color.r == scopeColor_.r &&
+      color.g == scopeColor_.g && color.b == scopeColor_.b)
     return;
   decltype(scope_) next(
-      loadCursor(":/resources/cur/keyboard.bin.zst", 1, color),
+      loadCursor(":/resources/cur/keyboard.bin.zst", size, color),
       SDL_DestroyCursor);
   if (scope_ && SDL_GetCursor() == scope_.get())
     require(SDL_SetCursor(next.get()));
   scope_.swap(next);
+  scopeSize_ = size;
   scopeColor_ = color;
 }
 SDL_Cursor* Cursors::at(QPointF mouse, QSizeF size, bool showDcb) const {
