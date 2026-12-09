@@ -325,10 +325,67 @@ class FusionTest : public QObject {
       QVERIFY(std::abs(view.history[i].y() -
                        expectedLatitude(13.5 - 4.5 * (i + 1))) < 1e-10);
   }
+  void delayedDropHoldsFinalPosition() {
+    // MIA CSG2569, 2026-12-09. Times are milliseconds after 20:25 UTC.
+    auto observation = [](int mrt, int receipt, double lon, double lat,
+                          bool drop = false) {
+      net::Delivery d;
+      d.facility = "MIA";
+      d.body =
+          QString(
+              "<TATrackAndFlightPlan><src>MIA</src><record><track>"
+              "<trackNum>217</trackNum><acAddress>781ebc</acAddress>"
+              "<mrtTime>%1</mrtTime><lon>%2</lon><lat>%3</lat>"
+              "<status>%4</status></track></record></TATrackAndFlightPlan>")
+              .arg(QDateTime::fromMSecsSinceEpoch(base + mrt, QTimeZone::utc())
+                       .toString(Qt::ISODateWithMs),
+                   QString::number(lon, 'f', 5), QString::number(lat, 'f', 5),
+                   drop ? "drop" : "active")
+              .toUtf8();
+      d.receivedNs = (base + receipt) * 1000000;
+      return d;
+    };
+    const auto first = observation(28235, 38765, -80.33675, 25.78522);
+    const auto second = observation(41422, 52501, -80.32614, 25.78561);
+    const auto third = observation(46228, 56600, -80.32225, 25.78581);
+    const auto last = observation(47193, 58393, -80.32144, 25.78581);
+    const auto drop = observation(49142, 60206, -80.31994, 25.78589, true);
+    auto snapshots = window({first, second, third, last, drop});
+    for (auto mode : {ReconstructionMode::Hz1, ReconstructionMode::Hz2}) {
+      Fusion fusion;
+      fusion.setMode(mode);
+      QMap<QString, net::RadarTrack> raw;
+      qsizetype next = 0;
+      const auto& events = snapshots.first()->events;
+      auto tick = [&](int ms) {
+        while (next < events.size() &&
+               events[next].receivedNs <= (base + ms) * 1000000) {
+          const auto report =
+              net::parseTrackReports(events[next++].body, "MIA").first();
+          if (report.status == "drop") {
+            raw.remove(report.number);
+          } else {
+            auto& target = raw[report.number];
+            if (!target.firstMrtMs) target.firstMrtMs = report.mrtMs;
+            target.report = report;
+          }
+        }
+        fusion.update(snapshots, raw, base + ms, 5, true);
+      };
+      QTRY_VERIFY((tick(48000), fusion.display("217")));
+      const QPointF endpoint(-80.32144, 25.78581);
+      for (int ms = 48000; ms < 60206; ms += 500) {
+        tick(ms);
+        QVERIFY(fusion.display("217"));
+        QCOMPARE(fusion.display("217")->position, endpoint);
+      }
+      tick(60206);
+      QVERIFY(!fusion.display("217"));
+    }
+  }
   void discontinuities_data() {
     QTest::addColumn<QString>("flags");
     QTest::addColumn<QString>("address");
-    QTest::newRow("drop") << "<status>drop</status>" << "000000";
     QTest::newRow("new") << "<new>true</new>" << "000000";
     QTest::newRow("address") << "" << "123456";
     QTest::newRow("coast") << "<status>coast</status>" << "000000";

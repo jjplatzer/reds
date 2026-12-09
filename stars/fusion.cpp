@@ -218,7 +218,8 @@ void Fusion::index(QPromise<Index>& work,
         state.continuous = false;
       };
       if (m.drop) {
-        endRun();
+        // Traffic removes the target on receipt. Until then the completed run
+        // supplies its last measured position, even after the drop's MRT.
         state = {};
         state.dropped = time;
         continue;
