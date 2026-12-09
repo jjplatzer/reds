@@ -449,8 +449,37 @@ struct Pane::Impl {
       SDL_MaximizeWindow(window);
     dirty = true;
   }
+  void activatePlay() {
+    if (playback.loading()) return;
+    if (playback.selected()) {
+      playback.toggle(QDateTime::currentSecsSinceEpoch());
+      dirty = true;
+      emit owner->playRequested();
+    } else {
+      openRecording();
+    }
+  }
+  SDL_Keycode pendingShift = SDLK_UNKNOWN;
   void event(const SDL_Event& e) {
     if (closing) return;
+    if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+      const bool shift = e.key.key == SDLK_LSHIFT || e.key.key == SDLK_RSHIFT;
+      pendingShift = shift &&
+                             !(e.key.mod &
+                               (SDL_KMOD_CTRL | SDL_KMOD_GUI | SDL_KMOD_ALT)) &&
+                             (e.key.mod & SDL_KMOD_SHIFT) != SDL_KMOD_SHIFT
+                         ? e.key.key
+                         : SDLK_UNKNOWN;
+    } else if (e.type == SDL_EVENT_KEY_UP) {
+      const bool play =
+          pendingShift != SDLK_UNKNOWN && pendingShift == e.key.key;
+      pendingShift = SDLK_UNKNOWN;
+      if (play) activatePlay();
+    } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+               e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+               e.type == SDL_EVENT_MOUSE_WHEEL) {
+      pendingShift = SDLK_UNKNOWN;
+    }
     if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
       closing = true;
       QCoreApplication::quit();
@@ -674,14 +703,7 @@ struct Pane::Impl {
             emit owner->seekRequested(seconds);
           }
         }
-        if (b == Play && !playback.loading()) {
-          if (playback.selected()) {
-            playback.toggle(now);
-            dirty = true;
-            emit owner->playRequested();
-          } else
-            openRecording();
-        }
+        if (b == Play) activatePlay();
         if (b == Close) {
           closing = true;
           QCoreApplication::quit();
@@ -823,8 +845,11 @@ struct Pane::Impl {
                          Qt::AlignLeft | Qt::AlignVCenter, tr(action.label));
         if (action.shortcut.key() == Qt::Key_unknown) continue;
         painter.setPen(QColor(190, 190, 200));
-        const auto shortcut =
+        auto shortcut =
             QKeySequence(action.shortcut).toString(QKeySequence::NativeText);
+#ifdef __APPLE__
+        shortcut.replace(QStringLiteral("⇧⌘"), QStringLiteral("⌘⇧"));
+#endif
         painter.drawText(row.adjusted(0, 0, -14, 0),
                          Qt::AlignRight | Qt::AlignVCenter, shortcut);
       }
