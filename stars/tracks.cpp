@@ -7,7 +7,7 @@ namespace stars {
 namespace {
 constexpr qint64 kSpcToneDurationMs = 10000;
 // Circumradii in logical pixels, estimated from DESIREE displays.
-constexpr float primaryTargetRadius = 6.75f;
+constexpr float primaryTargetRadius = 7.5f;
 constexpr float historyTargetRadius = 4.0f;
 
 renderer::FontSize makeTrackMasks() {
