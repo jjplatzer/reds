@@ -98,8 +98,8 @@ class DisplayTest : public QObject {
       QSKIP("Requires native SDL GPU access");
     Native native;
     constexpr int width = 32, height = 16;
-    constexpr std::array primaryRows{0,  6,  8,  10, 12, 12, 12,
-                                     12, 12, 12, 10, 8,  6,  0};
+    constexpr std::array primaryRows{0,  6,  8,  10, 12, 14, 14, 14,
+                                     14, 14, 14, 12, 10, 8,  6,  0};
     constexpr std::array historyRows{4, 6, 8, 8, 8, 8, 6, 4};
     for (int scale : {1, 2}) {
       CmdBuffer cb;
@@ -114,7 +114,7 @@ class DisplayTest : public QObject {
       const auto image = native.render(cb, width * scale, height * scale);
       for (int y = 0; y < image.height(); ++y) {
         const int row = y / scale;
-        const int p = row >= 1 && row < 15 ? primaryRows[row - 1] / 2 : 0;
+        const int p = primaryRows[row] / 2;
         const int h = row >= 4 && row < 12 ? historyRows[row - 4] / 2 : 0;
         for (int x = 0; x < image.width(); ++x) {
           const int col = x / scale;

@@ -305,7 +305,7 @@ class RadarTest : public QObject {
       }
       return false;
     };
-    QVERIFY(hasStamp(pixel, 7));
+    QVERIFY(hasStamp(pixel, 8));
     QVERIFY(hasStamp(pane.screen(position(9), size), 4));  // First history dot.
     QCOMPARE(pane.trackDatablock(raw).symbolColor.r,
              pane.palette().PositionSymbolOwned.r);

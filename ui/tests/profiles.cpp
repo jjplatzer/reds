@@ -46,6 +46,7 @@
 
 using namespace stars::ui;
 #ifdef __APPLE__
+void postNativeShift(SDL_Window*, bool right);
 void postNativeKey(SDL_Window*, SDL_Keycode, bool shortcut = false,
                    bool option = false);
 bool postGermanDeadGrave(SDL_Window*);
@@ -1033,6 +1034,9 @@ class ProfileUiTest : public QObject {
       return nullptr;
     };
 #ifdef __APPLE__
+    postNativeShift(SDL_GetWindowFromID(id), false);
+    QTRY_VERIFY(recordingDialog());
+    recordingDialog()->reject();
     postNativeKey(SDL_GetWindowFromID(id), SDLK_S, true, true);
 #else
     SDL_Event shortcut{};
@@ -1192,7 +1196,16 @@ class ProfileUiTest : public QObject {
     const auto running = pane->snapshot().copy(clockArea);
     QVERIFY(running != image.copy(clockArea));
     QTRY_VERIFY_WITH_TIMEOUT(pane->snapshot().copy(clockArea) != running, 2000);
-    clickDcb(70, 12);  // Pause before comparing radar layers.
+#ifdef __APPLE__
+    postNativeShift(SDL_GetWindowFromID(id), false);
+    QTRY_COMPARE(play.size(), 2);
+    postNativeShift(SDL_GetWindowFromID(id), true);
+    QTRY_COMPARE(play.size(), 3);
+    postNativeShift(SDL_GetWindowFromID(id), true);
+    QTRY_COMPARE(play.size(), 4);
+#else
+    clickDcb(70, 12);
+#endif
     const auto stopped = pane->snapshot().copy(clockArea);
     QTest::qWait(1050);
     QCOMPARE(pane->snapshot().copy(clockArea), stopped);

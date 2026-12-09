@@ -459,9 +459,12 @@ struct Pane::Impl {
       openRecording();
     }
   }
+#ifndef __APPLE__
   SDL_Keycode pendingShift = SDLK_UNKNOWN;
+#endif
   void event(const SDL_Event& e) {
     if (closing) return;
+#ifndef __APPLE__
     if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
       const bool shift = e.key.key == SDLK_LSHIFT || e.key.key == SDLK_RSHIFT;
       pendingShift = shift &&
@@ -480,6 +483,7 @@ struct Pane::Impl {
                e.type == SDL_EVENT_MOUSE_WHEEL) {
       pendingShift = SDLK_UNKNOWN;
     }
+#endif
     if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
       closing = true;
       QCoreApplication::quit();
@@ -1039,6 +1043,10 @@ Pane::Pane(const QString& title, QObject* parent, const QString& position,
       std::make_unique<NativeMouse>(p.window, &p, Impl::nativeMotion,
                                     [](void* context, const QString& entry) {
                                       auto& host = *static_cast<Impl*>(context);
+                                      if (entry == "TogglePlayback") {
+                                        host.activatePlay();
+                                        return true;
+                                      }
                                       if (entry == "SwitchProfile") {
                                         host.switchProfile();
                                         return true;

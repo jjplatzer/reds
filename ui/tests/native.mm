@@ -1,6 +1,7 @@
 // Exercise Cocoa -> SDL -> cursor watch without pumping the render timer.
 #import <Cocoa/Cocoa.h>
 #include <SDL3/SDL.h>
+#include <initializer_list>
 
 bool sendNativeMouseMove(SDL_Window* window, float x, float y) {
   NSWindow* native = (__bridge NSWindow*)SDL_GetPointerProperty(
@@ -73,4 +74,22 @@ void postNativeKey(SDL_Window* window, SDL_Keycode code, bool shortcut, bool opt
                                       : code == SDLK_BACKSPACE ? 51
                                                                : (code == SDLK_ESCAPE ? 53 : 0)];
   [NSApp postEvent:event atStart:NO];
+}
+
+void postNativeShift(SDL_Window* window, bool right) {
+  NSWindow* native = (__bridge NSWindow*)SDL_GetPointerProperty(
+      SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
+  for (bool down : {true, false}) {
+    NSEvent* event = [NSEvent keyEventWithType:NSEventTypeFlagsChanged
+                                      location:NSZeroPoint
+                                 modifierFlags:down ? NSEventModifierFlagShift : 0
+                                     timestamp:NSProcessInfo.processInfo.systemUptime
+                                  windowNumber:native.windowNumber
+                                       context:nil
+                                    characters:@""
+                   charactersIgnoringModifiers:@""
+                                     isARepeat:NO
+                                       keyCode:right ? 60 : 56];
+    [NSApp postEvent:event atStart:NO];
+  }
 }
