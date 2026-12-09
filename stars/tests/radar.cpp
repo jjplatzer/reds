@@ -2014,6 +2014,25 @@ class RadarTest : public QObject {
     QVERIFY(db(owner, 1)
                 .rows[1]
                 .isEmpty());  // Start in the dark half of the blink.
+    const auto pixel = owner.screen(QPointF(-74 + 3 * .14, 40), size);
+    const auto savedBrightness = owner.preferences().brightness;
+    owner.preferences().brightness.fullDatablocks = 35;
+    owner.preferences().brightness.limitedDatablocks = 80;
+    const auto original = db(owner, 3);
+    owner.toggleHighlight(pixel, size);
+    const auto highlighted = db(owner, 3);
+    const auto cyan =
+        colors::brightness(owner.palette().SelectedDatablock,
+                           owner.preferences().brightness.fullDatablocks);
+    QCOMPARE(highlighted.color.b, cyan.b);
+    QCOMPARE(highlighted.leaderColor.g, cyan.g);
+    QCOMPARE(highlighted.full, original.full);
+    QCOMPARE(db(other, 3).color.b, original.color.b);
+    owner.toggleHighlight(pixel, size);
+    QCOMPARE(db(owner, 3).color.b, original.color.b);
+    owner.preferences().brightness = savedBrightness;
+    other.toggleHighlight(other.screen(QPointF(-74 + 8 * .14, 40), size), size);
+    QVERIFY(other.preview().startsWith("ILL FNCT"));
     QVERIFY(owner.spcAudioWanted(size));
     clickTrack(owner, 1);
     // The owned MI is acknowledged; the unassociated HJ is still sounding.

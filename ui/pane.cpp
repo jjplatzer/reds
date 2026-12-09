@@ -599,6 +599,15 @@ struct Pane::Impl {
                    SDL_GetModState() & SDL_KMOD_CTRL,
                    {double(w), double(h - barHeight)});
     } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+               e.button.button == SDL_BUTTON_MIDDLE) {
+      if (!menuOpen && e.button.y >= barHeight) {
+        int w, h;
+        SDL_GetWindowSize(window, &w, &h);
+        scope->toggleHighlight({e.button.x, e.button.y - barHeight},
+                               {double(w), double(h - barHeight)});
+        dirty = true;
+      }
+    } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                e.button.button == SDL_BUTTON_LEFT) {
       int w, h;
       SDL_GetWindowSize(window, &w, &h);

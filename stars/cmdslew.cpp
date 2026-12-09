@@ -62,6 +62,7 @@ Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
     display.beacon = selection->beacon;
     display.temporaryBeacon = !report.plan && !selection->readout.hasExpired();
     display.direction = selection->direction;
+    display.highlighted = selection->highlighted;
     display.quickLook = selection->quickLook;
     requested = selection->requestedAltitude.value_or(requested);
   }
@@ -73,6 +74,35 @@ Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
                    vfrSymbolOverride_.value_or(vfrSymbol_), beaconReadout_,
                    requested, trafficMs_, atpa_.display(track, prefs_), display,
                    hideAssignedAltitudes_, subsetSymbols_);
+}
+
+void STARSPane::toggleHighlight(QPointF mouse, QSizeF size) {
+  if (mouse.y() < dcbHeight()) return;
+  const auto key = closestTrack(mouse, size);
+  const auto t = traffic_.tracks().constFind(key);
+  if (t == traffic_.tracks().cend()) return;
+  const auto& plan = t->report.plan;
+  if (plan && plan->suspended) {
+    response_ = "ILL TRK";
+    return;
+  }
+  if (plan && t->pending && !tcp_.isEmpty() && plan->cps == tcp_) {
+    response_ = "ILL FNCT";
+    return;
+  }
+  const auto d = trackDatablock(*t);
+  const auto existing = selections_.constFind(key);
+  if (!d.visible || (!d.showLeader && (existing == selections_.cend() ||
+                                       !existing->highlighted))) {
+    response_ = "ILL TRK";
+    return;
+  }
+  auto& state = selections_[key];
+  state.firstMrt = t->firstMrtMs;
+  state.address = t->report.address;
+  state.associationSince = t->associationSinceMs;
+  state.highlighted = !state.highlighted;
+  response_.clear();
 }
 
 void STARSPane::clearBeaconOverrides() {
@@ -97,6 +127,7 @@ void STARSPane::pruneSelections() {
       it->singlePtl = false;
       it->beacon.reset();
       it->readout = QDeadlineTimer(0);
+      it->highlighted = false;
       it->quickLook = false;
       it->associationSince = t->associationSinceMs;
     }
@@ -107,8 +138,11 @@ void STARSPane::pruneSelections() {
     if (it->acknowledged && (it->acknowledged->code != t->report.beacon ||
                              t->beaconSinceMs > it->acknowledged->at))
       it->acknowledged.reset();
-    if (!it->direction && !it->requestedAltitude && !it->singlePtl &&
-        !it->beacon && !it->quickLook && !it->acknowledged &&
+    if (t->report.plan && (t->report.plan->suspended ||
+                           (t->pending && t->report.plan->cps == tcp_)))
+      it->highlighted = false;
+    if (!it->highlighted && !it->direction && !it->requestedAltitude &&
+        !it->singlePtl && !it->beacon && !it->quickLook && !it->acknowledged &&
         it->readout.hasExpired())
       it = selections_.erase(it);
     else

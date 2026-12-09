@@ -197,6 +197,7 @@ class STARSPane {
   void motion(QPointF mouse, QPointF movement, QSizeF size, bool rightButton,
               bool canPan);
   void wheel(QPointF mouse, float delta, bool control, QSizeF size);
+  void toggleHighlight(QPointF mouse, QSizeF size);
   void press(QPointF mouse, QSizeF size);
   void release(QPointF mouse, QSizeF size = {});
   void cancelPointer() {
@@ -280,7 +281,7 @@ class STARSPane {
     QString planId, acid;
     std::optional<int> direction;
     std::optional<bool> requestedAltitude;
-    bool singlePtl = false, quickLook = false;
+    bool singlePtl = false, quickLook = false, highlighted = false;
     std::optional<Acknowledgement> acknowledged;
   };
   QMap<QString, SlewSelection> selections_;
