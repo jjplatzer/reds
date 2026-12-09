@@ -10,6 +10,7 @@ struct NativeMouse::Impl {
   void* context;
   Hook hook;
   bool inside = false;
+  int pendingShift = -1;
   void leave() {
     if (inside) {
       inside = false;
@@ -29,13 +30,42 @@ NativeMouse::NativeMouse(SDL_Window* window, void* context, Hook hook, KeyHook k
   state->window = (__bridge NSWindow*)SDL_GetPointerProperty(
       SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
   if (!state->window) throw std::runtime_error("Missing native STARS window");
-  const auto mask = NSEventMaskKeyDown | NSEventMaskMouseMoved | NSEventMaskLeftMouseDragged |
-                    NSEventMaskRightMouseDragged | NSEventMaskOtherMouseDragged |
-                    NSEventMaskMouseEntered | NSEventMaskMouseExited;
+  const auto clicks = NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown |
+                      NSEventMaskOtherMouseDown | NSEventMaskScrollWheel;
+  const auto mask = NSEventMaskFlagsChanged | clicks | NSEventMaskKeyDown | NSEventMaskMouseMoved |
+                    NSEventMaskLeftMouseDragged | NSEventMaskRightMouseDragged |
+                    NSEventMaskOtherMouseDragged | NSEventMaskMouseEntered | NSEventMaskMouseExited;
   state->monitor = [NSEvent
       addLocalMonitorForEventsMatchingMask:mask
                                    handler:^NSEvent*(NSEvent* event) {
+                                     if (event.type == NSEventTypeFlagsChanged) {
+                                       const int pending = state->pendingShift;
+                                       state->pendingShift = -1;
+                                       if (event.window != state->window) return event;
+                                       const auto flags = event.modifierFlags;
+                                       if (event.keyCode == 56 || event.keyCode == 60) {
+                                         if (flags & (NSEventModifierFlagControl |
+                                                      NSEventModifierFlagCommand |
+                                                      NSEventModifierFlagOption))
+                                           return event;
+                                         if (flags & NSEventModifierFlagShift) {
+                                           // A second Shift cancels the first tap.
+                                           if (pending == -1)
+                                             state->pendingShift = event.keyCode;
+                                           else
+                                             state->pendingShift = -2;
+                                         } else if (pending == event.keyCode) {
+                                           key(state->context, "TogglePlayback");
+                                         }
+                                       }
+                                       return event;
+                                     }
+                                     if (NSEventMaskFromType(event.type) & clicks) {
+                                       state->pendingShift = -1;
+                                       return event;
+                                     }
                                      if (event.type == NSEventTypeKeyDown) {
+                                       state->pendingShift = -1;
                                        if (event.window != state->window) return event;
                                        const auto modifiers =
                                            event.modifierFlags &
@@ -169,13 +199,14 @@ NativeMouse::NativeMouse(SDL_Window* window, void* context, Hook hook, KeyHook k
                                        state->leave();
                                      return event;
                                    }];
-  state->resign = [NSNotificationCenter.defaultCenter
-      addObserverForName:NSApplicationDidResignActiveNotification
-                  object:NSApp
-                   queue:nil
-              usingBlock:^(NSNotification*) {
-                state->leave();
-              }];
+  state->resign =
+      [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidResignKeyNotification
+                                                      object:state->window
+                                                       queue:nil
+                                                  usingBlock:^(NSNotification*) {
+                                                    state->pendingShift = -1;
+                                                    state->leave();
+                                                  }];
 }
 NativeMouse::~NativeMouse() = default;
 }  // namespace stars::ui
