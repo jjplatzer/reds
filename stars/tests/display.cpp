@@ -59,6 +59,12 @@ struct Native {
   }
   QImage render(STARSPane& pane, int scale) {
     const int width = 1600 * scale, height = 1000 * scale;
+    CmdBuffer cb;
+    cb.clearRGB({0, 0, 0});
+    pane.draw(cb, fonts, 1600, 1000, width, height, 0);
+    return render(cb, width, height);
+  }
+  QImage render(const CmdBuffer& cb, int width, int height) {
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
     info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -69,9 +75,6 @@ struct Native {
     info.num_levels = 1;
     auto* target = SDL_CreateGPUTexture(device, &info);
     if (!target) throw std::runtime_error(SDL_GetError());
-    CmdBuffer cb;
-    cb.clearRGB({0, 0, 0});
-    pane.draw(cb, fonts, 1600, 1000, width, height, 0);
     auto* command = SDL_AcquireGPUCommandBuffer(device);
     if (!command) throw std::runtime_error(SDL_GetError());
     gpu->encode(command, target, info.format, width, height,
@@ -90,6 +93,40 @@ struct Native {
 class DisplayTest : public QObject {
   Q_OBJECT
  private slots:
+  void trackMaskPixels() {
+    if (!qEnvironmentVariableIsSet("STARS_TEST_DISPLAY"))
+      QSKIP("Requires native SDL GPU access");
+    Native native;
+    constexpr int width = 32, height = 16;
+    constexpr std::array primaryRows{0,  6,  8,  10, 12, 12, 12,
+                                     12, 12, 12, 10, 8,  6,  0};
+    constexpr std::array historyRows{4, 6, 8, 8, 8, 8, 6, 4};
+    for (int scale : {1, 2}) {
+      CmdBuffer cb;
+      cb.clearRGB(rgb8(3, 5, 7));
+      cb.viewport({0, 0, width * scale, height * scale});
+      cb.loadProjectionMatrix(screenOrtho(width, height));
+      TextBuilder stamps;
+      const auto& masks = Fonts::trackMasks();
+      stamps.addText(masks, "P", {8, 8}, {rgb8(11, 33, 99).rgba()});
+      stamps.addText(masks, "H", {24, 8}, {rgb8(8, 16, 32).rgba()});
+      stamps.generateCommands(cb, native.fonts.trackTexture);
+      const auto image = native.render(cb, width * scale, height * scale);
+      for (int y = 0; y < image.height(); ++y) {
+        const int row = y / scale;
+        const int p = row >= 1 && row < 15 ? primaryRows[row - 1] / 2 : 0;
+        const int h = row >= 4 && row < 12 ? historyRows[row - 4] / 2 : 0;
+        for (int x = 0; x < image.width(); ++x) {
+          const int col = x / scale;
+          QRgb expected = qRgb(3, 5, 7);
+          if (col >= 8 - p && col < 8 + p) expected = qRgb(11, 33, 99);
+          if (col >= 24 - h && col < 24 + h) expected = qRgb(8, 16, 32);
+          QCOMPARE(image.pixel(x, y), expected);
+        }
+      }
+    }
+  }
+
   void nexradLevels() {
     QFile source(QFINDTESTDATA("reference/weather.grib2.gz"));
     QVERIFY(source.open(QIODevice::ReadOnly));

@@ -51,6 +51,9 @@ Fonts::Fonts(bool setB) : hollowAdsGlyph(setB ? "\xC3\xB7" : "\x09") {
   }
 }
 void Fonts::upload(renderer::Gpu& gpu) {
+  const auto& masks = trackMasks();
+  trackTexture = gpu.texture(masks.atlasWidth, masks.atlasHeight,
+                             SDL_GPU_TEXTUREFORMAT_R8_UNORM, masks.pixels);
   for (unsigned i = 0; i < sizes.size(); ++i) {
     const auto& o = outlines[i];
     outlineTextures[i] = gpu.texture(o.atlasWidth, o.atlasHeight,

@@ -274,20 +274,39 @@ class RadarTest : public QObject {
     pane.preferences().brightness.lines = 100;
     pane.hover(pixel);
     renderer::CmdBuffer geometry;
-    pane.draw(geometry, Fonts{}, size.width(), size.height(), size.width(),
+    Fonts fonts;
+    fonts.trackTexture = 42;
+    pane.draw(geometry, fonts, size.width(), size.height(), size.width(),
               size.height(), 0);
     const auto hasVertex = [&](QPointF expected) {
       return std::ranges::any_of(geometry.coloredPoints(), [&](const auto& v) {
         return std::hypot(v.x - expected.x(), v.y - expected.y()) < .005;
       });
     };
-    QVERIFY(hasVertex(pixel));  // Target symbol and PTL origin.
+    QVERIFY(hasVertex(pixel));  // PTL origin.
     QVERIFY(hasVertex(pixel +
                       QPointF(17, 0)));  // Leader endpoint for east, length 1.
     const double lonScale = radar::longitudeScaleFactorForLat(40);
     QVERIFY(hasVertex(pane.screen(
         position(15.5) + QPointF(420. / 3600 / lonScale, 0), size)));
-    QVERIFY(hasVertex(pane.screen(position(9), size)));  // First history dot.
+    const auto hasStamp = [&](QPointF center, int half) {
+      const auto x = std::round(center.x()), y = std::round(center.y());
+      for (const auto& cmd : geometry.commands()) {
+        if (cmd.op != renderer::Op::FontTriangles ||
+            cmd.texture != fonts.trackTexture)
+          continue;
+        for (unsigned i = 0; i + 3 < cmd.vertexCount; i += 4) {
+          const auto& a = geometry.fontPoints()[cmd.vertexOffset + i];
+          const auto& b = geometry.fontPoints()[cmd.vertexOffset + i + 2];
+          if (a.x == x - half && a.y == y - half && b.x == x + half &&
+              b.y == y + half)
+            return true;
+        }
+      }
+      return false;
+    };
+    QVERIFY(hasStamp(pixel, 7));
+    QVERIFY(hasStamp(pane.screen(position(9), size), 4));  // First history dot.
     QCOMPARE(pane.trackDatablock(raw).symbolColor.r,
              pane.palette().PositionSymbolOwned.r);
     pane.press(pixel, size);
