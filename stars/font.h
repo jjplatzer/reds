@@ -12,6 +12,8 @@ struct Fonts {
   std::array<renderer::TextureID, 6> outlineTextures{};
   const std::string_view hollowAdsGlyph;
   explicit Fonts(bool setB = true);
+  static const renderer::FontSize& trackMasks();
+  renderer::TextureID trackTexture{};
   void upload(renderer::Gpu& gpu);
 };
 }  // namespace stars

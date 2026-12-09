@@ -6,7 +6,48 @@
 namespace stars {
 namespace {
 constexpr qint64 kSpcToneDurationMs = 10000;
+// Circumradii in logical pixels, estimated from DESIREE displays.
+constexpr float primaryTargetRadius = 6.75f;
+constexpr float historyTargetRadius = 4.0f;
+
+renderer::FontSize makeTrackMasks() {
+  renderer::FontSize atlas;
+  const auto add = [&](char slot, float radius) {
+    const int half = static_cast<int>(std::ceil(radius));
+    const auto side = static_cast<unsigned>(2 * half);
+    atlas.glyphs[slot] = {atlas.atlasWidth, 0, side, side, -half, -half, 0};
+    atlas.atlasWidth += side;
+    atlas.atlasHeight = std::max(atlas.atlasHeight, side);
+  };
+  add('P', primaryTargetRadius);
+  add('H', historyTargetRadius);
+  atlas.glyphCount = 'P' + 1;
+  atlas.pixels.resize(atlas.atlasWidth * atlas.atlasHeight);
+  const auto rasterize = [&](char slot, float radius) {
+    const auto& g = atlas.glyphs[slot];
+    // Test texel centers against the axis-aligned and diagonal edges of
+    // the regular octagon with its first vertex at pi/8.
+    constexpr float a = .92387953f, b = .38268343f;
+    for (unsigned y = 0; y < g.height; ++y) {
+      for (unsigned x = 0; x < g.width; ++x) {
+        const float dx = std::abs(float(x) + .5f + g.offsetX);
+        const float dy = std::abs(float(y) + .5f + g.offsetY);
+        if (std::max(dx, dy) <= a * radius && dx + dy <= (a + b) * radius)
+          atlas.pixels[y * atlas.atlasWidth + g.x + x] = 255;
+      }
+    }
+  };
+  rasterize('P', primaryTargetRadius);
+  rasterize('H', historyTargetRadius);
+  return atlas;
+}
 }  // namespace
+
+const renderer::FontSize& Fonts::trackMasks() {
+  static const auto masks = makeTrackMasks();
+  return masks;
+}
+
 QPointF STARSPane::displayPosition(const net::RadarTrack& target) const {
   if (target.report.frozen || target.specialCoast)
     return *target.report.location;
@@ -257,7 +298,7 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
                             QSizeF size, float dpi) const {
   if (traffic_.tracks().isEmpty()) return;
   using namespace renderer;
-  ColoredTrianglesBuilder dots, targets;
+  TextBuilder dots, targets;
   ColoredLinesBuilder leaders, ptls;
   TextBuilder outlines, symbols, text;
   const int ps = prefs_.charSize.positionSymbols,
@@ -268,19 +309,11 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
     auto p = projection.screen(location);
     return PointVertex{float(p.x()), float(p.y())};
   };
-  // Estimated from photographs of operational STARS displays.
-  constexpr float primaryTargetRadius = 7.5f;
-  constexpr float historyTargetRadius = 4.0f;
-  const auto octagon = [](ColoredTrianglesBuilder& builder, PointVertex c,
-                          float radius, RGB color) {
-    constexpr float a = .92387953f, b = .38268343f;
-    constexpr PointVertex offsets[] = {{a, b},   {b, a},   {-b, a}, {-a, b},
-                                       {-a, -b}, {-b, -a}, {b, -a}, {a, -b}};
-    for (int i = 0; i < 8; ++i) {
-      const auto v = offsets[i], w = offsets[(i + 1) % 8];
-      builder.addTriangleRGB(c, {c.x + v.x * radius, c.y + v.y * radius},
-                             {c.x + w.x * radius, c.y + w.y * radius}, color);
-    }
+  const auto stamp = [](TextBuilder& builder, PointVertex center,
+                        std::string_view glyph, RGB color) {
+    builder.addText(Fonts::trackMasks(), glyph,
+                    {std::round(center.x), std::round(center.y)},
+                    {color.rgba()});
   };
   const float length =
       std::array{0, 17, 32, 47, 62, 77, 114, 152}[prefs_.leaderLength];
@@ -300,19 +333,19 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
         const auto trail =
             display ? display->history : fusion_.history(r.number);
         for (qsizetype age = 0; age < trail.size(); ++age)
-          octagon(dots, screen(trail[age]), historyTargetRadius,
-                  colors::brightness(
-                      palette_.TrackHistory[std::min<qsizetype>(age, 4)],
-                      prefs_.brightness.history));
+          stamp(dots, screen(trail[age]), "H",
+                colors::brightness(
+                    palette_.TrackHistory[std::min<qsizetype>(age, 4)],
+                    prefs_.brightness.history));
       } else {
         auto n = target.history.size();
         for (int age = 0; age < prefs_.historyCount; ++age) {
           const auto cutoff = r.mrtMs - 4500 * (age + 1);
           while (n > 0 && target.history[n - 1].time > cutoff) --n;
           if (!n) break;
-          octagon(dots, screen(target.history[--n].point), historyTargetRadius,
-                  colors::brightness(palette_.TrackHistory[std::min(age, 4)],
-                                     prefs_.brightness.history));
+          stamp(dots, screen(target.history[--n].point), "H",
+                colors::brightness(palette_.TrackHistory[std::min(age, 4)],
+                                   prefs_.brightness.history));
         }
       }
     }
@@ -341,9 +374,9 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
       }
     }
     if (extent && prefs_.brightness.primarySymbols)
-      octagon(targets, c, primaryTargetRadius,
-              colors::brightness(palette_.TrackGeometry,
-                                 prefs_.brightness.primarySymbols));
+      stamp(targets, c, "P",
+            colors::brightness(palette_.TrackGeometry,
+                               prefs_.brightness.primarySymbols));
     if (d.showSymbol) {
       const auto symbol = d.symbol.toStdString();
       const auto glyph = [&](TextBuilder& builder, const FontSize& f,
@@ -400,8 +433,8 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
   cb.loadProjectionMatrix(screenOrtho(size.width(), size.height()));
   cb.lineWidth(std::max(1.f, dpi));
   ptls.generateCommands(cb);
-  dots.generateCommands(cb);
-  targets.generateCommands(cb);
+  dots.generateCommands(cb, fonts.trackTexture);
+  targets.generateCommands(cb, fonts.trackTexture);
   cb.lineWidth(std::max(1.f, dpi));
   leaders.generateCommands(cb);
   outlines.generateCommands(cb, fonts.outlineTextures[ps]);
