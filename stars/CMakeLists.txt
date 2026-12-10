@@ -42,7 +42,7 @@ if(BUILD_TESTING)
 
     qt_add_executable(stars_display_tests tests/display.cpp)
     set_target_properties(stars_display_tests PROPERTIES AUTOMOC ON)
-    target_link_libraries(stars_display_tests PRIVATE stars_scope Qt6::Test Qt6::Gui)
+    target_link_libraries(stars_display_tests PRIVATE stars_scope Qt6::Test Qt6::Gui stars_zstd)
     add_test(NAME stars_display COMMAND stars_display_tests)
 
     qt_add_executable(stars_radar_tests tests/radar.cpp)

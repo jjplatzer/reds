@@ -6,6 +6,7 @@
 #include <QtTest>
 
 #include "../renderer/frame.h"
+#include "net/tests/window.h"
 #include "stars.h"
 
 using namespace stars;
@@ -41,7 +42,7 @@ struct Native {
   SDL_GPUDevice* device{};
   std::unique_ptr<Gpu> gpu;
   Fonts fonts;
-  Native() {
+  explicit Native(bool setB = true) : fonts(setB) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
       throw std::runtime_error(SDL_GetError());
     device = SDL_CreateGPUDevice(Gpu::shaderFormats, false, nullptr);
@@ -127,6 +128,109 @@ class DisplayTest : public QObject {
     }
   }
 
+  void positionSymbolPixels_data() {
+    QTest::addColumn<bool>("setB");
+    QTest::addColumn<int>("size");
+    QTest::addColumn<QString>("symbol");
+    QTest::addColumn<QPoint>("pen");
+    // Pen relative to the primary bitmap center, measured from the shipped
+    // regular and outline atlases. Includes bearings and transparent padding.
+    QTest::newRow("B1 K") << true << 1 << QString("K") << QPoint(-5, -6);
+    QTest::newRow("A2 K") << false << 2 << QString("K") << QPoint(-5, -8);
+    QTest::newRow("A0 K") << false << 0 << QString("K") << QPoint(-3, -5);
+    QTest::newRow("A1 K") << false << 1 << QString("K") << QPoint(-4, -6);
+    QTest::newRow("B2 K") << true << 2 << QString("K") << QPoint(-5, -7);
+    QTest::newRow("B1 2K") << true << 1 << QString("2K") << QPoint(-10, -6);
+    QTest::newRow("A2 2K") << false << 2 << QString("2K") << QPoint(-10, -8);
+  }
+  void positionSymbolPixels() {
+    if (!qEnvironmentVariableIsSet("STARS_TEST_DISPLAY"))
+      QSKIP("Requires native SDL GPU access");
+    QFETCH(bool, setB);
+    QFETCH(int, size);
+    QFETCH(QString, symbol);
+    QFETCH(QPoint, pen);
+    Native native(setB);
+    STARSPane pane(config(), "", "2K");
+    if (symbol.size() == 2) pane.setSubsetSymbols({"2K"});
+    auto& prefs = pane.preferences();
+    prefs.charSize.positionSymbols = size;
+    prefs.brightness.primarySymbols = prefs.brightness.positions = 100;
+    prefs.brightness.fullDatablocks = prefs.brightness.rangeRings = 0;
+    prefs.brightness.backgroundContrast = 0;
+    auto palette = pane.palette();
+    palette.Background = rgb8(12, 24, 36);
+    pane.setPalette(palette);
+    const QSize viewport(1600, 1000);
+    const QPointF location = pane.geographic({840.25, 530.75}, viewport);
+    const QString stamp = "2027-01-15T08:00:00Z";
+    const QString body =
+        QString(
+            "<TATrackAndFlightPlan><src>N90</src><record>"
+            "<track><trackNum>7</trackNum><mrtTime>%1</mrtTime><lon>%2</"
+            "lon><lat>%3</lat>"
+            "</track><flightPlan><sfpn>7</sfpn><acid>TEST</acid><cps>2K</cps>"
+            "</flightPlan></record></TATrackAndFlightPlan>")
+            .arg(stamp, QString::number(location.x(), 'g', 16),
+                 QString::number(location.y(), 'g', 16));
+    const auto second =
+        QDateTime::fromString(stamp, Qt::ISODate).toSecsSinceEpoch();
+    QTemporaryDir dir;
+    net::test::part(dir, second, 1,
+                    QJsonDocument(QJsonObject{{"version", 1},
+                                              {"facility", "N90"},
+                                              {"writer", "test"},
+                                              {"queue", "N90"},
+                                              {"sequence", 1},
+                                              {"receivedAt", stamp},
+                                              {"encoding", "text"},
+                                              {"body", body}})
+                            .toJson(QJsonDocument::Compact) +
+                        '\n');
+    net::TaisCache cache("N90", {dir.path(), {}});
+    cache.prepare(second, net::Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY(cache.ready());
+    QTRY_VERIFY(
+        (pane.updateTraffic(cache, second * 1000), pane.trafficInitialized()));
+
+    QImage expected(32, 32, QImage::Format_RGB32);
+    expected.fill(qRgb(12, 24, 36));
+    constexpr std::array rows{0,  6,  8,  10, 12, 14, 14, 14,
+                              14, 14, 14, 12, 10, 8,  6,  0};
+    for (int y = 0; y < 16; ++y)
+      for (int x = 16 - rows[y] / 2; x < 16 + rows[y] / 2; ++x)
+        expected.setPixel(x, 8 + y, qRgb(30, 120, 255));
+    const auto paint = [&](const FontSize& f, QRgb color) {
+      auto origin = QPoint(16, 16) + pen;
+      for (QChar c : symbol) {
+        const auto& g = *f.glyph(c.unicode());
+        for (unsigned y = 0; y < g.height; ++y)
+          for (unsigned x = 0; x < g.width; ++x)
+            if (f.pixels[(g.y + y) * f.atlasWidth + g.x + x])
+              expected.setPixel(
+                  origin + QPoint(g.offsetX + int(x), g.offsetY + int(y)),
+                  color);
+        origin.rx() += g.advance;
+      }
+    };
+    paint(native.fonts.outlines[size], qRgb(0, 0, 0));
+    paint(native.fonts.sizes[size], qRgb(255, 255, 255));
+    for (QPointF sample : {QPointF(840.49, 530.51), QPointF(840.51, 530.49),
+                           QPointF(844.75, 533.25)}) {
+      pane.zoom(1, false, QPointF(800, 500), viewport);
+      pane.pan(sample - pane.screen(location, viewport), viewport);
+      const auto center = pane.screen(location, viewport).toPoint();
+      for (int scale : {1, 2}) {
+        const auto actual =
+            native.render(pane, scale)
+                .copy((center.x() - 16) * scale, (center.y() - 16) * scale,
+                      32 * scale, 32 * scale);
+        for (int y = 0; y < actual.height(); ++y)
+          for (int x = 0; x < actual.width(); ++x)
+            QCOMPARE(actual.pixel(x, y), expected.pixel(x / scale, y / scale));
+      }
+    }
+  }
   void nexradLevels() {
     QFile source(QFINDTESTDATA("reference/weather.grib2.gz"));
     QVERIFY(source.open(QIODevice::ReadOnly));
