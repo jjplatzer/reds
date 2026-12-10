@@ -48,7 +48,29 @@ Fonts::Fonts(bool setB) : hollowAdsGlyph(setB ? "\xC3\xB7" : "\x09") {
   for (unsigned i = 0; i < sizes.size(); ++i) {
     sizes[i] = strip(regular.sizes[i]);
     outlines[i] = strip(outline.sizes[i]);
+    const auto& f = sizes[i];
+    for (unsigned code = 0; code < f.glyphCount; ++code) {
+      const auto& g = f.glyphs[code];
+      QRect& ink = inkBounds_[i][code];
+      for (unsigned y = 0; y < g.height; ++y)
+        for (unsigned x = 0; x < g.width; ++x)
+          if (f.pixels[(g.y + y) * f.atlasWidth + g.x + x])
+            ink |= QRect(g.offsetX + int(x), g.offsetY + int(y), 1, 1);
+    }
   }
+}
+QPoint Fonts::positionSymbolOffset(unsigned size, QStringView symbol) const {
+  QRect ink;
+  int pen = 0;
+  for (QChar c : symbol) {
+    if (const auto* g = sizes[size].glyph(c.unicode())) {
+      ink |= inkBounds_[size][c.unicode()].translated(pen, 0);
+      pen += g->advance;
+    }
+  }
+  // REDS biases the center (+0.5, -0.5). Odd ink dimensions need
+  // that half pixel; even dimensions can center exactly on the target.
+  return {-ink.x() - ink.width() / 2, -ink.y() - (ink.height() + 1) / 2};
 }
 void Fonts::upload(renderer::Gpu& gpu) {
   const auto& masks = trackMasks();

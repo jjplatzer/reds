@@ -1,4 +1,7 @@
 #pragma once
+#include <QRect>
+#include <QStringView>
+
 #include "../renderer/font.h"
 #include "../renderer/gpu.h"
 
@@ -15,5 +18,9 @@ struct Fonts {
   static const renderer::FontSize& trackMasks();
   renderer::TextureID trackTexture{};
   void upload(renderer::Gpu& gpu);
+  QPoint positionSymbolOffset(unsigned size, QStringView symbol) const;
+
+ private:
+  std::array<std::array<QRect, 256>, 6> inkBounds_;
 };
 }  // namespace stars

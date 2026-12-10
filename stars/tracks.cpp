@@ -309,11 +309,12 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
     auto p = projection.screen(location);
     return PointVertex{float(p.x()), float(p.y())};
   };
+  const auto snap = [](PointVertex p) -> PointVertex {
+    return {std::round(p.x), std::round(p.y)};
+  };
   const auto stamp = [](TextBuilder& builder, PointVertex center,
                         std::string_view glyph, RGB color) {
-    builder.addText(Fonts::trackMasks(), glyph,
-                    {std::round(center.x), std::round(center.y)},
-                    {color.rgba()});
+    builder.addText(Fonts::trackMasks(), glyph, center, {color.rgba()});
   };
   const float length =
       std::array{0, 17, 32, 47, 62, 77, 114, 152}[prefs_.leaderLength];
@@ -324,6 +325,7 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
     const auto& r = target.report;
     const auto position = displayPosition(target);
     const auto c = screen(position);
+    const auto anchor = snap(c);
     const auto d = trackDatablock(target);
     const bool extent =
         !target.specialCoast && !r.frozen && !r.status.startsWith("coast");
@@ -333,7 +335,7 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
         const auto trail =
             display ? display->history : fusion_.history(r.number);
         for (qsizetype age = 0; age < trail.size(); ++age)
-          stamp(dots, screen(trail[age]), "H",
+          stamp(dots, snap(screen(trail[age])), "H",
                 colors::brightness(
                     palette_.TrackHistory[std::min<qsizetype>(age, 4)],
                     prefs_.brightness.history));
@@ -343,7 +345,7 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
           const auto cutoff = r.mrtMs - 4500 * (age + 1);
           while (n > 0 && target.history[n - 1].time > cutoff) --n;
           if (!n) break;
-          stamp(dots, screen(target.history[--n].point), "H",
+          stamp(dots, snap(screen(target.history[--n].point)), "H",
                 colors::brightness(palette_.TrackHistory[std::min(age, 4)],
                                    prefs_.brightness.history));
         }
@@ -374,22 +376,16 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
       }
     }
     if (extent && prefs_.brightness.primarySymbols)
-      stamp(targets, c, "P",
+      stamp(targets, anchor, "P",
             colors::brightness(palette_.TrackGeometry,
                                prefs_.brightness.primarySymbols));
     if (d.showSymbol) {
       const auto symbol = d.symbol.toStdString();
-      const auto glyph = [&](TextBuilder& builder, const FontSize& f,
-                             RGB color) {
-        const auto* g = f.glyph(d.symbol.front().unicode());
-        if (!g) return;
-        const PointVertex origin{
-            c.x + .5f - f.measure(symbol).x * .5f - g->offsetX,
-            c.y - .5f - g->height * .5f - g->offsetY};
-        builder.addText(f, symbol, origin, {color.rgba()});
-      };
-      glyph(outlines, fonts.outlines[ps], palette_.PositionSymbolOutline);
-      glyph(symbols, fonts.sizes[ps], d.symbolColor);
+      const auto offset = fonts.positionSymbolOffset(ps, d.symbol);
+      const PointVertex origin{anchor.x + offset.x(), anchor.y + offset.y()};
+      outlines.addText(fonts.outlines[ps], symbol, origin,
+                       {palette_.PositionSymbolOutline.rgba()});
+      symbols.addText(fonts.sizes[ps], symbol, origin, {d.symbolColor.rgba()});
     }
     if (!d.visible) continue;
     const bool west = d.direction >= 4;
