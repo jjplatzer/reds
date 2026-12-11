@@ -1,0 +1,35 @@
+[Unit]
+Description=REDS nationwide FAA TFR collector and playback service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=reds-tfr
+Group=reds-tfr
+ExecStart=/opt/stars/reds-tfr
+Environment=TFR_STATE_PATH=/var/lib/reds-tfr/snapshot.json
+Environment=AWS_PAGER=
+Environment=AWS_RETRY_MODE=standard
+Environment=AWS_MAX_ATTEMPTS=3
+Environment=GOMEMLIMIT=192MiB
+EnvironmentFile=/etc/stars/tfr.env
+ExecStartPre=/bin/sh -c 'test -n "$TFR_BUCKET"'
+StateDirectory=reds-tfr
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=10
+Nice=5
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

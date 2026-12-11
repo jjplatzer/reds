@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::BUCKET",
+      "Condition": {"StringEquals": {"s3:prefix": "tfr/v1/index/"}}
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": [
+        "arn:aws:s3:::BUCKET/tfr/v1/snapshots/*",
+        "arn:aws:s3:::BUCKET/tfr/v1/index/*",
+        "arn:aws:s3:::BUCKET/tfr/v1/latest.json.zst"
+      ]
+    }
+  ]
+}
