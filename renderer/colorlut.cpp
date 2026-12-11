@@ -63,7 +63,7 @@ std::string displayProfileName(ProfileBytes bytes, ProfileUse use) {
 namespace {
 void transform(ProfileBytes source, ProfileBytes destination,
                bool preserveWhite, std::span<RGB> values, float blackFraction,
-               bool bounded) {
+               bool bounded, bool linearOutput = false) {
   if (!(blackFraction >= 0 && blackFraction < 1))
     throw std::invalid_argument("Invalid reference black fraction");
   if (values.size() > UINT32_MAX)
@@ -72,6 +72,12 @@ void transform(ProfileBytes source, ProfileBytes destination,
   cmsSetAdaptationStateTHR(ctx.get(), preserveWhite ? 0.0 : 1.0);
   auto src = profile(ctx.get(), source);
   auto dst = profile(ctx.get(), destination);
+  if (linearOutput) {
+    auto linear = own<cmsFreeToneCurve>(cmsBuildGamma(ctx.get(), 1.0));
+    for (auto tag : {cmsSigRedTRCTag, cmsSigGreenTRCTag, cmsSigBlueTRCTag})
+      if (!cmsWriteTag(dst.get(), tag, linear.get()))
+        throw std::runtime_error("Cannot create linear presentation profile");
+  }
   auto xyz = own<cmsCloseProfile>(cmsCreateXYZProfileTHR(ctx.get()));
   auto intent = preserveWhite ? INTENT_ABSOLUTE_COLORIMETRIC
                               : INTENT_RELATIVE_COLORIMETRIC;
@@ -128,7 +134,11 @@ void transformColors(ProfileBytes source, ProfileBytes destination,
   transform(source, destination, preserveWhite, values, blackFraction, true);
 }
 ColorLut makeColorLut(ProfileBytes source, ProfileBytes destination,
-                      bool preserveWhite, float blackFraction, bool fitted) {
+                      bool preserveWhite, float blackFraction, bool fitted,
+                      float opticalSpread) {
+  if (!(opticalSpread >= 0 && opticalSpread <= .04f) ||
+      (opticalSpread > 0 && !destination.empty()))
+    throw std::invalid_argument("Invalid optical spread for sRGB presentation");
   const int n = fitted ? ColorLut::fittedSide : ColorLut::side;
   std::vector<RGB> values;
   values.reserve(n * n * n);
@@ -140,9 +150,11 @@ ColorLut makeColorLut(ProfileBytes source, ProfileBytes destination,
   // Interpolate across sRGB gamut boundaries before the UNORM presentation
   // clamp.
   transform(source, destination, preserveWhite, values, blackFraction,
-            !fitted || !destination.empty());
+            opticalSpread == 0 && (!fitted || !destination.empty()),
+            opticalSpread > 0);
   ColorLut lut;
   lut.dimension = n;
+  lut.opticalSpread = opticalSpread;
   lut.texels.reserve(values.size());
   for (auto c : values) lut.texels.push_back(c.rgba());
   return lut;

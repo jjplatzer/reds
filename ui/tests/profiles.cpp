@@ -331,6 +331,33 @@ class ProfileUiTest : public QObject {
     buttons->button(QDialogButtonBox::RestoreDefaults)->click();
     buttons->button(QDialogButtonBox::Apply)->click();
     QVERIFY(!saved["display"].toObject()["enabled"].toBool());
+    QCOMPARE(open(), dialog);
+    auto* spread = dialog->findChild<QCheckBox*>("opticalSpread");
+    auto* coefficient = dialog->findChild<QDoubleSpinBox*>("spreadCoefficient");
+    QVERIFY(spread && coefficient && !spread->isChecked());
+    QCOMPARE(coefficient->value(), .005);
+    QCOMPARE(coefficient->minimum(), 0.);
+    QCOMPARE(coefficient->maximum(), .04);
+    spread->setChecked(true);
+    coefficient->setValue(.02);
+    buttons->button(QDialogButtonBox::Apply)->click();
+    QCOMPARE(saved["display"].toObject()["spreadCoefficient"].toDouble(), .02);
+    QVERIFY(saved["display"].toObject()["opticalSpread"].toBool());
+    const auto spreadImage = pane.snapshot(true);
+    const auto plain = pane.snapshot();
+    int logicalHeight;
+    QVERIFY(
+        SDL_GetWindowSize(SDL_GetWindowFromID(id), nullptr, &logicalHeight));
+    const int chromeHeight = qRound(24. * plain.height() / logicalHeight);
+    bool scopeChanged = false;
+    for (int y = 0; y < plain.height(); ++y)
+      for (int x = 0; x < plain.width(); ++x) {
+        if (y < chromeHeight)
+          QCOMPARE(spreadImage.pixel(x, y), plain.pixel(x, y));
+        else if (spreadImage.pixel(x, y) != plain.pixel(x, y))
+          scopeChanged = true;
+      }
+    QVERIFY(scopeChanged);
   }
   void itwsMenu() {
     if (!qEnvironmentVariableIsSet("STARS_TEST_PANE"))

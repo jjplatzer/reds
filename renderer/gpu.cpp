@@ -31,6 +31,7 @@ struct Gpu::Impl {
   SDL_GPUBuffer* vertices{};
   SDL_GPUTransferBuffer* transfer{};
   Uint32 capacity{};
+  float opticalSpread{};
   SDL_GPUTexture *lut{}, *radar{};
   SDL_GPUGraphicsPipeline* correction{};
   int radarWidth{}, radarHeight{};
@@ -86,7 +87,7 @@ struct Gpu::Impl {
     info.stage =
         frag ? SDL_GPU_SHADERSTAGE_FRAGMENT : SDL_GPU_SHADERSTAGE_VERTEX;
     info.num_samplers = frag ? (color ? 2 : 1) : 0;
-    info.num_uniform_buffers = frag && !color ? 1 : 0;
+    info.num_uniform_buffers = frag ? 1 : 0;
     auto* result = SDL_CreateGPUShader(device, &info);
     check(result, "create shader");
     return result;
@@ -355,11 +356,13 @@ void Gpu::setColorLut(const ColorLut& lut, SDL_GPUTextureFormat presentation) {
   if (p.lut) SDL_ReleaseGPUTexture(p.device, p.lut);
   if (p.correction) SDL_ReleaseGPUGraphicsPipeline(p.device, p.correction);
   p.lut = texture;
+  p.opticalSpread = lut.opticalSpread;
   p.correction = pipeline;
 }
 
 void Gpu::encodeColor(SDL_GPUCommandBuffer* command, SDL_GPUTexture* target,
-                      int width, int height, const Frame& frame) {
+                      int width, int height, const Frame& frame,
+                      PointVertex pixelScale) {
   auto& p = *impl_;
   constexpr auto format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
   if (!p.radar || width != p.radarWidth || height != p.radarHeight) {
@@ -389,6 +392,8 @@ void Gpu::encodeColor(SDL_GPUCommandBuffer* command, SDL_GPUTexture* target,
   SDL_GPUTextureSamplerBinding bindings[] = {{p.radar, p.nearest},
                                              {p.lut, p.linear}};
   SDL_BindGPUFragmentSamplers(pass, 0, bindings, 2);
+  const float parameters[]{pixelScale.x, pixelScale.y, p.opticalSpread, 0};
+  SDL_PushGPUFragmentUniformData(command, 0, parameters, sizeof(parameters));
   SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
   SDL_EndGPURenderPass(pass);
 }

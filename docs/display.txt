@@ -122,3 +122,15 @@ to the FAA intervals. This is a regularization preference, not new evidence
 about the monitor. See docs/barco/constrained/report.txt and palette.png for
 the reopened ICC checks and the comparison at default workstation brightness.
 Generate the bundled ICC with the same cmd/barco generator using --constrained.
+
+Barco Optical Spread is an independent Display Settings option for the STARS
+scope. It defaults to off. Its coefficient a ranges from 0 to 0.04 and
+defaults to 0.005. Photographic fits from Nashville, IAD and LCD close-ups
+support this experimental default. A calibrated measurement of the Barco
+display's point spread function is unavailable.
+
+The same three weights [a, 1-2a, a] apply horizontally and vertically. Their
+outer product conserves energy. Samples are one logical STARS pixel apart on
+each axis. The filter mixes linear-light RGB after reference color conversion
+and before gamut clipping and sRGB encoding. Application chrome is composited
+after the scope and stays sharp.

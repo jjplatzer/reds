@@ -49,7 +49,8 @@ class Gpu {
   void clearColorLut();
   bool colorManaged() const;
   void encodeColor(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
-                   int width, int height, const Frame& radar);
+                   int width, int height, const Frame& radar,
+                   PointVertex pixelScale = {1, 1});
 
  private:
   ThinLines thinLines_ = ThinLines::Expand;

@@ -28,6 +28,7 @@ class Window {
     gpu_.setColorLut(lut, SDL_GetGPUSwapchainTextureFormat(device_, window_));
   }
   PointVertex pixels() const;
+  PointVertex pixelScale(int width, int height) const;
   const Stats& stats() const { return stats_; }
 
  private:

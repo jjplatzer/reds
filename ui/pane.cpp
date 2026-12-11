@@ -1282,7 +1282,8 @@ QImage Pane::snapshot(bool simulated) {
     if (managed)
       p.output->gpu().encodeColor(
           command, texture, info.width, info.height,
-          p.output->gpu().prepare(cb, info.width, info.height));
+          p.output->gpu().prepare(cb, info.width, info.height),
+          p.output->pixelScale(info.width, info.height));
     p.output->gpu().encode(command, texture, info.format, info.width,
                            info.height,
                            p.output->gpu().prepare(managed ? chrome : cb,
