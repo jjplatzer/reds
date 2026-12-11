@@ -34,6 +34,12 @@ PointVertex Window::pixels() const {
   check(SDL_GetWindowSizeInPixels(window_, &w, &h), "query framebuffer size");
   return {float(w), float(h)};
 }
+PointVertex Window::pixelScale(int width, int height) const {
+  int w, h;
+  check(SDL_GetWindowSize(window_, &w, &h) && w > 0 && h > 0,
+        "query logical window dimensions");
+  return {float(width) / w, float(height) / h};
+}
 template <class Buffer>
 bool Window::present(const Buffer& buffer, bool wait, const CmdBuffer* chrome) {
   stats_ = {};
@@ -60,7 +66,8 @@ bool Window::present(const Buffer& buffer, bool wait, const CmdBuffer* chrome) {
     auto frame = gpu_.prepare(buffer, int(width), int(height));
     auto format = SDL_GetGPUSwapchainTextureFormat(device_, window_);
     if (chrome && gpu_.colorManaged())
-      gpu_.encodeColor(commands, swapchain, width, height, frame);
+      gpu_.encodeColor(commands, swapchain, width, height, frame,
+                       pixelScale(width, height));
     else
       gpu_.encode(commands, swapchain, format, width, height, frame);
     stats_ = frame.stats;

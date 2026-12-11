@@ -30,7 +30,9 @@ class DisplaySettings final : public QDialog {
   QJsonObject saved_;
   QByteArray lastSource_;
   bool lastPreserve_{}, lastFitted_{};
-  float lastBlack_{};
+  float lastBlack_{}, lastSpread_{};
+  QCheckBox* spread_;
+  QDoubleSpinBox* coefficient_;
   QCheckBox* finite_;
   QDoubleSpinBox *contrast_, *ambient_;
   QString detected_, status_, destinationName_;

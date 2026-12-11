@@ -119,6 +119,20 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
   fields->addRow(note);
   layout->addRow(model);
   update();
+  spread_ = new QCheckBox(tr("Barco Optical Spread"));
+  spread_->setObjectName("opticalSpread");
+  layout->addRow(spread_);
+  coefficient_ = new QDoubleSpinBox;
+  coefficient_->setObjectName("spreadCoefficient");
+  coefficient_->setDecimals(4);
+  coefficient_->setRange(0, .04);
+  coefficient_->setSingleStep(.001);
+  coefficient_->setToolTip(
+      tr("The experimental coefficient is supported by Nashville, IAD and LCD "
+         "close-up photographic fits. A calibrated Barco PSF measurement is "
+         "unavailable."));
+  layout->addRow(tr("Spread coefficient"), coefficient_);
+  connect(spread_, &QCheckBox::toggled, coefficient_, &QWidget::setEnabled);
   info_ = new QLabel;
   info_->setWordWrap(true);
   info_->setTextFormat(Qt::PlainText);
@@ -139,6 +153,8 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
           [this] {
             QJsonObject next{
                 {"enabled", enabled_->isChecked()},
+                {"opticalSpread", spread_->isChecked()},
+                {"spreadCoefficient", coefficient_->value()},
                 {"reference", reference_->currentData().toString()},
                 {"referenceProfilePath", sourcePath_->text()},
                 {"destination", destination_->currentData().toString()},
@@ -160,6 +176,9 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
   refresh();
 }
 void DisplaySettings::populate(const QJsonObject& s) {
+  spread_->setChecked(s["opticalSpread"].toBool());
+  coefficient_->setValue(s["spreadCoefficient"].toDouble(.005));
+  coefficient_->setEnabled(spread_->isChecked());
   contrast_->setValue(s["contrastRatio"].toDouble(550));
   ambient_->setValue(s["ambientLuminance"].toDouble(0));
   finite_->setChecked(s["finiteBlack"].toBool(true));
@@ -233,13 +252,17 @@ bool DisplaySettings::apply(const QJsonObject& s) {
             : QString::fromStdString(renderer::displayProfileName(
                   bytes(readProfile(s["destinationProfilePath"].toString()))));
     auto ref = s["reference"].toString("barco471");
+    const float spread =
+        s["opticalSpread"].toBool() ? s["spreadCoefficient"].toDouble(.005) : 0;
+    const bool emulate = s["enabled"].toBool();
+    if (!emulate) ref = "srgb";
     QByteArray source;
     if (ref == "custom") {
       source = readProfile(s["referenceProfilePath"].toString());
       renderer::displayProfileName(bytes(source),
                                    renderer::ProfileUse::Reference);
     }
-    if (!s["enabled"].toBool()) {
+    if (!emulate && spread == 0) {
       fail(tr("Emulation disabled"));
       return true;
     }
@@ -263,15 +286,17 @@ bool DisplaySettings::apply(const QJsonObject& s) {
     bool preserve = s["preserveWhitePoint"].toBool(true);
     if (!output_.gpu().colorManaged() || source != lastSource_ ||
         preserve != lastPreserve_ || black != lastBlack_ ||
-        fitted != lastFitted_) {
-      output_.setColorLut(
-          renderer::makeColorLut(bytes(source), {}, preserve, black, fitted));
+        fitted != lastFitted_ || spread != lastSpread_) {
+      output_.setColorLut(renderer::makeColorLut(bytes(source), {}, preserve,
+                                                 black, fitted, spread));
+      lastSpread_ = spread;
       lastFitted_ = fitted;
       lastBlack_ = black;
       lastSource_ = source;
       lastPreserve_ = preserve;
     }
-    status_ = tr("Reference display emulation active");
+    status_ = emulate ? tr("Reference display emulation active")
+                      : tr("Optical spread active");
     report();
     return true;
   } catch (const std::exception& e) {

@@ -20,7 +20,8 @@ struct ColorLut {
   static constexpr int side = 33;
   static constexpr int fittedSide = 49;
   int dimension = side;
-  // Red varies fastest, then green, then blue. RGB is encoded for presentation.
+  float opticalSpread{};  // Positive coefficients use linear sRGB texels.
+  // Red varies fastest, then green, then blue.
   std::vector<RGBA> texels;
 };
 // Direct colorimetric reference for offline conversion and LUT verification.
@@ -29,5 +30,5 @@ void transformColors(ProfileBytes source, ProfileBytes destination,
                      float blackFraction = 0);
 ColorLut makeColorLut(ProfileBytes source, ProfileBytes destination,
                       bool preserveWhite, float blackFraction = 0,
-                      bool fitted = false);
+                      bool fitted = false, float opticalSpread = 0);
 }  // namespace stars::renderer

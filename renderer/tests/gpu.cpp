@@ -57,13 +57,14 @@ struct Target {
     SDL_ReleaseGPUTexture(device, texture);
   }
   std::array<std::uint8_t, 64 * 64 * 4> draw(Gpu& gpu, const auto& cb,
-                                             bool managed = false) {
+                                             bool managed = false,
+                                             PointVertex scale = {1, 1}) {
     auto* command = SDL_AcquireGPUCommandBuffer(device);
     require(command, "acquire commands");
     try {
       auto frame = gpu.prepare(cb, 64, 64);
       if (managed)
-        gpu.encodeColor(command, texture, 64, 64, frame);
+        gpu.encodeColor(command, texture, 64, 64, frame, scale);
       else
         gpu.encode(command, texture, format, 64, 64, frame);
     } catch (...) {
@@ -252,6 +253,36 @@ void test(SDL_GPUDevice* device) {
   colorAccuracy(gpu, target, false);
   colorAccuracy(gpu, target, true);
   colorAccuracy(gpu, target, true, true);
+  for (float a : {.005f, .04f}) {
+    auto linear = makeColorLut({}, {}, false, 0, false, a);
+    // An over-range red primary must still contribute to its neighbors.
+    for (auto& texel : linear.texels) texel.r *= 2;
+    gpu.setColorLut(linear, target.format);
+    CmdBuffer impulse;
+    impulse.clearRGB({0, 0, 0});
+    impulse.loadProjectionMatrix(screenOrtho(64, 64));
+    impulse.setRGB({1, .5f, 0});
+    quad(impulse, 32, 32, 33, 33);
+    for (float scale : {1.f, 1.5f, 2.f}) {
+      auto image = target.draw(gpu, impulse, true, {scale, scale});
+      for (int y = -3; y <= 3; ++y)
+        for (int x = -3; x <= 3; ++x) {
+          auto k = [&](int d) {
+            if (d == 0) return 1 - 2 * a;
+            return a * std::max(0.f, 1.f - std::abs(std::abs(d) - scale));
+          };
+          const float w = k(x) * k(y);
+          auto encode = [](double v) {
+            return int(std::round(
+                255 * (v <= .0031308 ? 12.92 * v
+                                     : 1.055 * std::pow(v, 1 / 2.4) - .055)));
+          };
+          pixel(image, 32 + x, 32 + y,
+                {encode(std::min(1.f, 2 * w)), encode(.21586 * w), 0, 255}, 1);
+        }
+    }
+  }
+  gpu.clearColorLut();
   colorCost(device, gpu);
   CmdBuffer cb;
   cb.clear({1, 0, 0, 1});
