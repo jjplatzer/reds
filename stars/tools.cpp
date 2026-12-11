@@ -44,6 +44,9 @@ void STARSPane::drawCompass(renderer::CmdBuffer& cb, const Fonts& fonts,
       colors::brightness(palette_.Compass, prefs_.brightness.compass);
   LinesBuilder ticks;
   TextBuilder labels;
+  constexpr float compassTickDepth = 18.0f;
+  constexpr float compassLabelGap = 10.0f;
+  constexpr float compassLabelOffset = compassTickDepth + compassLabelGap;
   enum Edge { Left, Right, Top, Bottom };
   for (int heading = 5; heading <= 360; heading += 5) {
     const double angle = heading * std::numbers::pi / 180;
@@ -65,14 +68,17 @@ void STARSPane::drawCompass(renderer::CmdBuffer& cb, const Fonts& fonts,
     if (!std::isfinite(distance)) continue;
 
     const float x = cx + distance * dx, y = cy + distance * dy;
-    ticks.addLine({x, y}, {x - 10 * dx, y - 10 * dy});
+    const float normal = std::abs(edge == Top || edge == Bottom ? dy : dx);
+    const float tickLength = compassTickDepth / normal;
+    ticks.addLine({x, y}, {x - tickLength * dx, y - tickLength * dy});
     if (heading % 10) continue;
     const char label[] = {char('0' + heading / 100),
                           char('0' + heading / 10 % 10), '0', 0};
     float advance = 0;
     for (char digit : std::string_view(label))
       if (auto glyph = font.glyph(digit)) advance += glyph->advance;
-    PointVertex origin{x - 14 * dx, y - 14 * dy};
+    const float labelDistance = compassLabelOffset / normal;
+    PointVertex origin{x - labelDistance * dx, y - labelDistance * dy};
     switch (edge) {
       case Right:
         origin.x -= advance;

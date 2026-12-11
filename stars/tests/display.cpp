@@ -478,13 +478,30 @@ class DisplayTest : public QObject {
     QCOMPARE(edge(180), QPointF(800, 1000));
     QCOMPARE(edge(270), QPointF(0, 500));
     QCOMPARE(edge(360), QPointF(800, 72));
-    for (size_t i = 0; i < points.size(); i += 2)
-      QVERIFY(std::abs(std::hypot(points[i].x - points[i + 1].x,
-                                  points[i].y - points[i + 1].y) -
-                       10) < .001);
     QVERIFY(++ticks != commands.end());
     QCOMPARE(ticks->op, Op::FontTriangles);
     QCOMPARE(ticks->vertexCount, 36u * 3 * 4);
+    const auto labels =
+        cb.fontPoints().subspan(ticks->vertexOffset, ticks->vertexCount);
+    const auto& font = fonts.sizes[pane.preferences().charSize.tools];
+    for (int heading = 5; heading <= 360; heading += 5) {
+      const auto outer = edge(heading);
+      const auto inner = points[2 * (heading / 5 - 1) + 1];
+      const bool side = outer.x() < .001 || outer.x() > 1599.999;
+      const double depth = side ? outer.x() - inner.x : outer.y() - inner.y;
+      QVERIFY(std::abs(std::abs(depth) - 18) < .001);
+      if (heading % 10) continue;
+      const auto text = QByteArray::number(heading).rightJustified(3, '0');
+      const auto& first = labels[(heading / 10 - 1) * 12];
+      const auto* glyph = font.glyph(text[0]);
+      double anchor =
+          side ? first.x - glyph->offsetX : first.y - glyph->offsetY;
+      if (side && outer.x() > 800)
+        for (char digit : text) anchor += font.glyph(digit)->advance;
+      if (!side && outer.y() > 500) anchor += font.lineHeight;
+      const double inset = (side ? outer.x() : outer.y()) - anchor;
+      QVERIFY(std::abs(std::abs(inset) - 28) < .001);
+    }
   }
   void rblCommands() {
     STARSPane pane;
