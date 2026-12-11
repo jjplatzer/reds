@@ -5,10 +5,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.concurrent.Semaphore;
 
 final class Shared {
-    record Queue(String queue, Path spool, String usernameEnv, String passwordEnv) {}
+    record Queue(String queue, Path spool, String jmsUrlEnv, String usernameEnv, String passwordEnv) {}
 
     static List<Queue> read(Path config) throws Exception {
         var entries = Delivery.JSON.readTree(config.toFile());
@@ -26,7 +28,8 @@ final class Shared {
             path = path.toRealPath();
             if (!Files.isDirectory(path) || !Files.isWritable(path) || !paths.add(path))
                 throw new IllegalArgumentException("Expected a distinct writable spool for " + name);
-            queues.add(new Queue(name, path, entry.path("usernameEnv").asText("SCDS_USERNAME"),
+            queues.add(new Queue(name, path, entry.path("jmsUrlEnv").asText("TAIS_JMS_URL"),
+                    entry.path("usernameEnv").asText("SCDS_USERNAME"),
                     entry.path("passwordEnv").asText("SCDS_PASSWORD")));
         }
         return queues;
@@ -48,9 +51,27 @@ final class Shared {
         }
     }
 
+    static Map<Queue, String> brokerUrls(List<Queue> queues, Map<String, String> env) {
+        var urls = new HashMap<Queue, String>();
+        for (var q : queues) {
+            String url = env.get(q.jmsUrlEnv());
+            if (url == null || url.isBlank())
+                throw new IllegalArgumentException("Missing " + q.jmsUrlEnv() + " for " + q.queue());
+            try {
+                // Use Solace's parser to retain support for broker host lists.
+                new com.solacesystems.jms.property.HostInfo(url);
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid broker URL in " + q.jmsUrlEnv() + " for " + q.queue());
+            }
+            urls.put(q, url);
+        }
+        return urls;
+    }
+
     static void run(Path config) throws Exception {
         var queues = read(config);
-        String host = Recorder.env("TAIS_JMS_URL"), vpn = Recorder.env("TAIS_VPN");
+        var urls = brokerUrls(queues, System.getenv());
+        String vpn = Recorder.env("TAIS_VPN");
         String bucket = Recorder.env("TAIS_BUCKET");
         for (var q : queues) {
             Recorder.env(q.usernameEnv());
@@ -64,7 +85,7 @@ final class Shared {
             }).start(() -> {
                 while (true) {
                     try {
-                        Recorder.run("TAIS", host, vpn, Recorder.env(q.usernameEnv()),
+                        Recorder.run("TAIS", urls.get(q), vpn, Recorder.env(q.usernameEnv()),
                                 Recorder.env(q.passwordEnv()), q.queue(), bucket, q.spool(),
                                 Main.ARCHIVE, uploads);
                     } catch (Exception e) {

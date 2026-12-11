@@ -92,6 +92,30 @@ class SharedTest {
         assertEquals(1, ack.get());
     }
 
+    @Test void resolvesDefaultAndOverriddenBrokerBeforeStartup() throws Exception {
+        var entries = Delivery.JSON.createArrayNode();
+        entries.addObject().put("queue", "a").put("spool", dir.toString());
+        entries.addObject().put("queue", "b").put("spool", Files.createDirectory(dir.resolve("b")).toString())
+                .put("jmsUrlEnv", "SECONDARY");
+        Path config = dir.resolve("queues.json");
+        Delivery.JSON.writeValue(config.toFile(), entries);
+        var queues = Shared.read(config);
+        var env = java.util.Map.of("TAIS_JMS_URL", "smfs://primary:55443", "SECONDARY", "smfs://secondary:55443");
+        var urls = Shared.brokerUrls(queues, env);
+        assertEquals(env.get("TAIS_JMS_URL"), urls.get(queues.get(0)));
+        assertEquals(env.get("SECONDARY"), urls.get(queues.get(1)));
+        for (var key : env.keySet()) {
+            var missing = new java.util.HashMap<>(env);
+            missing.remove(key);
+            assertTrue(assertThrows(IllegalArgumentException.class,
+                    () -> Shared.brokerUrls(queues, missing)).getMessage().contains(key));
+        }
+        assertThrows(IllegalArgumentException.class, () -> Shared.brokerUrls(queues,
+                java.util.Map.of("TAIS_JMS_URL", " ", "SECONDARY", "smfs://secondary")));
+        assertThrows(IllegalArgumentException.class, () -> Shared.brokerUrls(queues,
+                java.util.Map.of("TAIS_JMS_URL", "smfs://primary", "SECONDARY", ",")));
+    }
+
     @Test void rejectDuplicateQueuesAndAliasedSpoolsBeforeStartingConsumers() throws Exception {
         var link = Files.createSymbolicLink(dir.resolve("alias"), dir);
         var path = dir.resolve("queues.json");
