@@ -307,6 +307,20 @@ class RadarTest : public QObject {
     };
     QVERIFY(hasStamp(pixel, 8));
     QVERIFY(hasStamp(pane.screen(position(9), size), 4));  // First history dot.
+    const QPointF anchor(std::round(pixel.x()), std::round(pixel.y()));
+    constexpr QPointF offsets[] = {{0, -8}, {8, -8}, {8, 0},  {8, 8},
+                                   {0, 8},  {-8, 8}, {-8, 0}, {-8, -8}};
+    for (int direction = 0; direction < 8; ++direction) {
+      pane.preferences().leaderDirection = direction;
+      geometry.reset();
+      pane.draw(geometry, fonts, size.width(), size.height(), size.width(),
+                size.height(), 0);
+      const auto offset = offsets[direction];
+      QVERIFY(hasVertex(anchor + offset));
+      QVERIFY(hasVertex(pixel +
+                        offset * (17. / std::hypot(offset.x(), offset.y()))));
+    }
+    pane.preferences().leaderDirection = 2;
     QCOMPARE(pane.trackDatablock(raw).symbolColor.r,
              pane.palette().PositionSymbolOwned.r);
     pane.press(pixel, size);

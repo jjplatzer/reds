@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 
 #include "net/tais.h"
@@ -9,6 +10,7 @@ constexpr qint64 kSpcToneDurationMs = 10000;
 // Circumradii in logical pixels, estimated from DESIREE displays.
 constexpr float primaryTargetRadius = 7.5f;
 constexpr float historyTargetRadius = 4.0f;
+constexpr float leaderHalfExtent = 8.0f;
 
 renderer::FontSize makeTrackMasks() {
   renderer::FontSize atlas;
@@ -391,9 +393,13 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
     const bool west = d.direction >= 4;
     const auto v = directions[d.direction];
     PointVertex end{c.x + v.x * length, c.y + v.y * length};
-    if (length && d.showLeader)
-      leaders.addLineRGB({c.x + v.x * 6.5f, c.y + v.y * 6.5f}, end,
-                         d.leaderColor);
+    if (length && d.showLeader) {
+      // Intersect the leader ray with the square around the snapped symbol.
+      const float norm = std::max(std::abs(v.x), std::abs(v.y));
+      leaders.addLineRGB({anchor.x + leaderHalfExtent * v.x / norm,
+                          anchor.y + leaderHalfExtent * v.y / norm},
+                         end, d.leaderColor);
+    }
     if (!length) end.x += west ? -10.5f : 10.5f;
     for (int i = 0; i < 5; ++i) {
       const auto& row = d.rows[i];
