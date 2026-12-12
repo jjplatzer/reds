@@ -61,9 +61,26 @@ QString title(const QJsonObject& p) {
   }
   return category.left(32);
 }
-TfrPolygon polygon(const QJsonArray& coordinates, const QJsonObject& schedule) {
-  using namespace renderer;
-  TfrPolygon part;
+QString limit(const QJsonObject& limits, const QString& side) {
+  bool ok = false;
+  int value = limits[side].toString().toInt(&ok);
+  auto unit = limits[side + "Unit"].toString();
+  if (!ok || value < 0) return {};
+  if (unit == "FT") {
+    if (side == "lower" && value == 0 && limits["lowerReference"] == "HEI")
+      return "SFC";
+    if (value % 100) return QString::number(value) + "FT";
+    value /= 100;
+  } else if (unit != "FL")
+    return {};
+  return QString::number(value).rightJustified(3, '0');
+}
+QString altitudeRange(const QJsonObject& limits) {
+  auto lower = limit(limits, "lower"), upper = limit(limits, "upper");
+  if (lower.isEmpty() || upper.isEmpty() || upper == "000") return {};
+  return lower + " TO " + upper;
+}
+void readSchedule(const QJsonObject& schedule, TfrSchedule& part) {
   part.known = schedule["known"].toBool();
   part.indefinite = schedule["indefinite"].toBool();
   for (auto item : schedule["intervals"].toArray()) {
@@ -71,6 +88,21 @@ TfrPolygon polygon(const QJsonArray& coordinates, const QJsonObject& schedule) {
     auto start = timestamp(interval["start"]), end = timestamp(interval["end"]);
     if (start >= end) throw std::invalid_argument("invalid TFR interval");
     part.intervals.append({start, end});
+  }
+}
+TfrPolygon polygon(const QJsonArray& coordinates, const QJsonObject& schedule,
+                   const QJsonArray& areas) {
+  using namespace renderer;
+  TfrPolygon part;
+  readSchedule(schedule, part);
+  // Several FAA areas can share a footprint but have different hours and
+  // ceilings.
+  for (auto index : schedule["areaIndices"].toArray()) {
+    auto area = areas.at(index.toInt(-1)).toObject();
+    TfrBand band;
+    readSchedule(area["schedule"].toObject(), band);
+    band.text = altitudeRange(area["altitudes"].toObject());
+    part.bands.append(band);
   }
   LinesBuilder lines;
   std::vector<std::vector<PointVertex>> rings;
@@ -160,7 +192,7 @@ QFuture<TfrResult> requestAt(qint64 ms) {
   return future;
 }
 }  // namespace
-TfrState TfrPolygon::state(qint64 ms) const {
+TfrState TfrSchedule::state(qint64 ms) const {
   if (indefinite) return TfrState::Active;
   for (const auto& [start, end] : intervals)
     if (start <= ms && ms < end) return TfrState::Active;
@@ -212,10 +244,16 @@ TfrResult decodeTfr(const QByteArray& data, int status, qint64 requested) {
       auto& notice = snapshot->notices[id];
       notice.title = title(p);
       notice.artcc = p["ARTCC"].toString();
+      auto areas = s["details"]
+                       .toObject()
+                       .value(id.section('-', 0, 0))
+                       .toObject()
+                       .value("areas")
+                       .toArray();
       for (int j = 0; j < groups.size(); ++j) {
         if (!cached)
           notice.polygons.append(
-              polygon(groups[j].toArray(), schedules[j].toObject()));
+              polygon(groups[j].toArray(), schedules[j].toObject(), areas));
         const auto& notices = cached ? (*cached)->notices : snapshot->notices;
         auto it = notices.constFind(id);
         int index = offsets[id]++;
@@ -317,12 +355,26 @@ void TfrPlayback::evaluate(qint64 ms) {
     TfrArea area;
     double lat = 0, sine = 0, cosine = 0;
     int count = 0;
-    for (const auto& part : notice.polygons) {
-      for (const auto& [start, end] : part.intervals) {
+    std::optional<QString> range;
+    bool consistent = true;
+    auto trackBoundary = [&](const TfrSchedule& schedule) {
+      for (const auto& [start, end] : schedule.intervals) {
         if (start > ms) nextChange_ = std::min(nextChange_, start);
         if (end > ms) nextChange_ = std::min(nextChange_, end);
       }
+    };
+    for (const auto& part : notice.polygons) {
+      trackBoundary(part);
       if (part.state(ms) != TfrState::Active) continue;
+      bool matched = false;
+      for (const auto& band : part.bands) {
+        trackBoundary(band);
+        if (band.state(ms) != TfrState::Active) continue;
+        matched = true;
+        if (!range) range = band.text;
+        if (*range != band.text) consistent = false;
+      }
+      if (!matched) consistent = false;
       area.polygons.append(&part);
       lat += part.latitude;
       sine += part.sine;
@@ -333,6 +385,7 @@ void TfrPlayback::evaluate(qint64 ms) {
     area.serial = "TFR/" + it.key();
     area.artcc = notice.artcc;
     area.text = {notice.title, it.key().section('-', 0, 0)};
+    if (consistent && range && !range->isEmpty()) area.text[1] += " " + *range;
     area.label = {std::atan2(sine, cosine) * 180 / std::numbers::pi,
                   lat / count};
     areas_.insert(it.value(), area);

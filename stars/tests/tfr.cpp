@@ -190,6 +190,26 @@ class TfrTests : public QObject {
     QVERIFY(view.areas().empty());
     QCOMPARE(requests, 3);
   }
+  void altitudeLabels() {
+    auto data = sample();
+    data.replace(
+        R"("lastSuccess":"2024-01-01T00:00:00Z")",
+        R"("lastSuccess":"2023-12-31T23:59:59Z","details":{"4/1234":{"areas":[
+    {"altitudes":{"lower":"0","lowerUnit":"FT","lowerReference":"HEI","upper":"15000","upperUnit":"FT"},
+     "schedule":{"known":true,"intervals":[{"start":"2024-01-01T00:00:00Z","end":"2024-01-01T00:00:02Z"}]}},
+    {"altitudes":{"lower":"2000","lowerUnit":"FT","lowerReference":"ALT","upper":"180","upperUnit":"FL"},
+     "schedule":{"known":true,"intervals":[{"start":"2024-01-01T00:00:02Z","end":"2024-01-01T00:00:05Z"}]}}
+    ]}})");
+    data.replace(R"("TFR_PART_SCHEDULES":[{)",
+                 R"("TFR_PART_SCHEDULES":[{"areaIndices":[0,1],)");
+    TfrPlayback playback;
+    playback.apply(decodeTfr(data, 200, start), start);
+    QCOMPARE(playback.areas().value(101).text.value(1), "4/1234 SFC TO 150");
+    playback.update(start + 2000);
+    QCOMPARE(playback.areas().value(101).text.value(1), "4/1234 020 TO 180");
+    playback.update(start + 5000);
+    QCOMPARE(playback.areas().value(101).text.value(1), "4/1234");
+  }
   void temporal() {
     auto first = decodeTfr(sample(), 200, start);
     QCOMPARE(first.status, TfrResult::Ready);

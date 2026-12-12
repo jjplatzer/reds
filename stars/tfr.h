@@ -12,14 +12,20 @@
 
 namespace stars {
 enum class TfrState { Active, Inactive, Unknown };
-struct TfrPolygon {
+struct TfrSchedule {
+  bool known{}, indefinite{};
+  QList<std::pair<qint64, qint64>> intervals;
+  TfrState state(qint64 ms) const;
+};
+struct TfrBand : TfrSchedule {
+  QString text;
+};
+struct TfrPolygon : TfrSchedule {
+  QList<TfrBand> bands;
   QPointF origin;
   double latitude{}, sine{}, cosine{};
   int count{};
   std::shared_ptr<const renderer::CmdBuffer> outline, fill, highFill;
-  bool known{}, indefinite{};
-  QList<std::pair<qint64, qint64>> intervals;
-  TfrState state(qint64 ms) const;
 };
 struct TfrNotice {
   QString artcc, title;

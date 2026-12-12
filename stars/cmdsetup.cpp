@@ -550,10 +550,13 @@ QStringList STARSPane::systemListText(const QString& id) const {
     for (auto it = system.cbegin(); it != system.cend(); ++it) {
       if (it->artcc.compare(artcc_, Qt::CaseInsensitive) != 0) continue;
       auto setting = prefs_.restrictionDisplay.value(it->serial, {true, true});
+      const auto& detail = it->text[1];
+      auto descriptor =
+          it->text[0].left(31 - detail.size()).trimmed() + " " + detail;
       result.append(QString("%1%2 %3")
                         .arg(setting.hidden ? ' ' : '>')
                         .arg(it.key(), -3)
-                        .arg(it->text.join(' ').left(32)));
+                        .arg(descriptor));
     }
     return result;
   }
