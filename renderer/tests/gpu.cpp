@@ -253,7 +253,7 @@ void test(SDL_GPUDevice* device) {
   colorAccuracy(gpu, target, false);
   colorAccuracy(gpu, target, true);
   colorAccuracy(gpu, target, true, true);
-  for (float a : {.005f, .04f}) {
+  for (float a : {.005f, .04f, .5f}) {
     auto linear = makeColorLut({}, {}, false, 0, false, a);
     // An over-range red primary must still contribute to its neighbors.
     for (auto& texel : linear.texels) texel.r *= 2;

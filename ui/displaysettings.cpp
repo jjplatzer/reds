@@ -125,7 +125,7 @@ DisplaySettings::DisplaySettings(SDL_Window* window, renderer::Window& output,
   coefficient_ = new QDoubleSpinBox;
   coefficient_->setObjectName("spreadCoefficient");
   coefficient_->setDecimals(4);
-  coefficient_->setRange(0, .04);
+  coefficient_->setRange(0, renderer::maxOpticalSpread);
   coefficient_->setSingleStep(.001);
   coefficient_->setToolTip(
       tr("The experimental coefficient is supported by Nashville, IAD and LCD "

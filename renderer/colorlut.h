@@ -12,6 +12,8 @@ namespace stars::renderer {
 // Empty profile bytes select built-in sRGB. All transforms are local.
 using ProfileBytes = std::span<const std::uint8_t>;
 inline constexpr std::size_t maxProfileBytes = 16 * 1024 * 1024;
+// Each axis uses [a, 1 - 2a, a]. Keep every weight nonnegative.
+inline constexpr float maxOpticalSpread = .5f;
 enum class ProfileUse { Reference, Monitor };
 std::string displayProfileName(ProfileBytes profile,
                                ProfileUse use = ProfileUse::Monitor);

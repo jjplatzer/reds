@@ -337,11 +337,11 @@ class ProfileUiTest : public QObject {
     QVERIFY(spread && coefficient && !spread->isChecked());
     QCOMPARE(coefficient->value(), .005);
     QCOMPARE(coefficient->minimum(), 0.);
-    QCOMPARE(coefficient->maximum(), .04);
+    QCOMPARE(coefficient->maximum(), .5);
     spread->setChecked(true);
-    coefficient->setValue(.02);
+    coefficient->setValue(.5);
     buttons->button(QDialogButtonBox::Apply)->click();
-    QCOMPARE(saved["display"].toObject()["spreadCoefficient"].toDouble(), .02);
+    QCOMPARE(saved["display"].toObject()["spreadCoefficient"].toDouble(), .5);
     QVERIFY(saved["display"].toObject()["opticalSpread"].toBool());
     const auto spreadImage = pane.snapshot(true);
     const auto plain = pane.snapshot();
