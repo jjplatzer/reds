@@ -546,6 +546,15 @@ QStringList STARSPane::systemListText(const QString& id) const {
                         .arg(it.key(), -3)
                         .arg(it->text.value(0)));
     }
+    const auto& system = restrictions_.tfr.areas();
+    for (auto it = system.cbegin(); it != system.cend(); ++it) {
+      if (it->artcc.compare(artcc_, Qt::CaseInsensitive) != 0) continue;
+      auto setting = prefs_.restrictionDisplay.value(it->serial, {true, true});
+      result.append(QString("%1%2 %3")
+                        .arg(setting.hidden ? ' ' : '>')
+                        .arg(it.key(), -3)
+                        .arg(it->text.join(' ').left(32)));
+    }
     return result;
   }
   if (id == "TL") {
