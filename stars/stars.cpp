@@ -42,6 +42,7 @@ void STARSPane::updateWeatherHistory() {
 }
 
 void STARSPane::beginPlayback(qint64 second) {
+  seekTfr();
   if (!dcb_.hasSelectedSet()) prefs_.resetSsaFilters();
   resetTraffic();
   resetWeather();

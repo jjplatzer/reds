@@ -121,6 +121,8 @@ class STARSPane {
     hideAssignedAltitudes_ = !hideAssignedAltitudes_;
   }
   void setBeaconReadout(bool held) { beaconReadout_ = held; }
+  void updateTfr(qint64 ms) { restrictions_.tfr.update(ms); }
+  void seekTfr() { restrictions_.tfr.seek(); }
   void beginPlayback(qint64 second);
   void setAltimeters(aviation::Altimeters readings, qint64 second);
   struct AirportSetting {

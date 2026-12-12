@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "prefs.h"
+#include "tfr.h"
 
 namespace stars {
 struct Restriction {
@@ -17,6 +18,7 @@ struct Restriction {
 };
 class Restrictions {
  public:
+  TfrPlayback tfr;
   void configure(const QString& site, bool dod);
   void cancel();
   // On a successful step the caller clears input. A complete command exits F12.
