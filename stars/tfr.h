@@ -3,6 +3,7 @@
 #include <QFuture>
 #include <QMap>
 #include <QPointF>
+#include <QUrl>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -32,6 +33,7 @@ struct TfrResult {
   enum Status { Ready, Missing, Stale, Failed } status = Failed;
   std::shared_ptr<const TfrSnapshot> snapshot;
 };
+QUrl tfrPlaybackUrl(qint64 ms);
 TfrResult decodeTfr(const QByteArray& data, int status, qint64 requested);
 struct TfrArea {
   QString serial, artcc;

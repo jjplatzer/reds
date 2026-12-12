@@ -151,6 +151,14 @@ QByteArray sample() {
 class TfrTests : public QObject {
   Q_OBJECT
  private slots:
+  void playbackUrl() {
+    const auto ms = QDateTime::fromString("2026-12-12T15:18:00Z", Qt::ISODate)
+                        .toMSecsSinceEpoch();
+    QCOMPARE(tfrPlaybackUrl(ms).toEncoded(),
+             QByteArray("https://reds-stdds-live.jjplatzer.com/tfr/v1/"
+                        "playback?at=2026-12-12T15:18:00Z"));
+    QCOMPARE(tfrPlaybackUrl(ms + 17).query(), "at=2026-12-12T15:18:00.017Z");
+  }
   void asynchronousSeek() {
     QPromise<TfrResult> old, current;
     old.start();

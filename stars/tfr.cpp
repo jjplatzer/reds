@@ -22,6 +22,14 @@
 #include "../renderer/tess.h"
 
 namespace stars {
+QUrl tfrPlaybackUrl(qint64 ms) {
+  // A literal '+' in a numeric UTC offset becomes a space in the query.
+  const auto utc = QDateTime::fromMSecsSinceEpoch(ms, QTimeZone::utc());
+  const auto at = utc.toString(ms % 1000 ? "yyyy-MM-dd'T'HH:mm:ss.zzz'Z'"
+                                         : "yyyy-MM-dd'T'HH:mm:ss'Z'");
+  return QUrl("https://reds-stdds-live.jjplatzer.com/tfr/v1/playback?at=" + at);
+}
+
 namespace {
 // Construct before the request pool so workers stop before cache teardown.
 QMutex snapshotMutex;
@@ -110,10 +118,7 @@ TfrPolygon polygon(const QJsonArray& coordinates, const QJsonObject& schedule) {
 }
 TfrResult fetch(qint64 ms) {
   QNetworkAccessManager network;
-  auto at = QDateTime::fromMSecsSinceEpoch(ms, QTimeZone::utc())
-                .toString(Qt::ISODateWithMs);
-  QNetworkRequest request(
-      QUrl("https://reds-stdds-live.jjplatzer.com/tfr/v1/playback?at=" + at));
+  QNetworkRequest request(tfrPlaybackUrl(ms));
   request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                        QNetworkRequest::ManualRedirectPolicy);
   auto* reply = network.get(request);
