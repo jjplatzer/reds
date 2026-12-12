@@ -136,7 +136,7 @@ void transformColors(ProfileBytes source, ProfileBytes destination,
 ColorLut makeColorLut(ProfileBytes source, ProfileBytes destination,
                       bool preserveWhite, float blackFraction, bool fitted,
                       float opticalSpread) {
-  if (!(opticalSpread >= 0 && opticalSpread <= .04f) ||
+  if (!(opticalSpread >= 0 && opticalSpread <= maxOpticalSpread) ||
       (opticalSpread > 0 && !destination.empty()))
     throw std::invalid_argument("Invalid optical spread for sRGB presentation");
   const int n = fitted ? ColorLut::fittedSide : ColorLut::side;
