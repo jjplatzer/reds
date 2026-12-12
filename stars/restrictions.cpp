@@ -212,8 +212,13 @@ QString Restrictions::enter(QString input, std::optional<QPointF> click,
          id > 100))
       return "ILL GEO ID";
     auto it = areas_->find(id);
-    if (it == areas_->end()) return "ILL GEO ID";
-    auto settings = prefs.restrictionDisplay.value(it->serial);
+    const auto system = tfr.areas().constFind(id);
+    if (it == areas_->end() && system == tfr.areas().cend())
+      return "ILL GEO ID";
+    const auto serial = id > 100 ? system->serial : it->serial;
+    auto settings = prefs.restrictionDisplay.value(
+        serial,
+        id > 100 ? RestrictionDisplay{true, true} : RestrictionDisplay{});
     if (op == "T*") {
       if (!dod_) return "ILL FNCT";
       colorId_ = id;
@@ -262,7 +267,7 @@ QString Restrictions::enter(QString input, std::optional<QPointF> click,
         if (settings.forceBlink) settings.stopBlink = false;
       } else if (op.isEmpty()) {
         if (!settings.hidden && !settings.hideText && !settings.stopBlink &&
-            (it->blink || settings.forceBlink)) {
+            ((id <= 100 && it->blink) || settings.forceBlink)) {
           settings.stopBlink = true;
           settings.forceBlink = false;
         } else {
@@ -271,7 +276,7 @@ QString Restrictions::enter(QString input, std::optional<QPointF> click,
         }
       } else
         return "FORMAT";
-      prefs.restrictionDisplay[it->serial] = settings;
+      prefs.restrictionDisplay[serial] = settings;
     }
     complete = true;
     return {};
@@ -339,7 +344,10 @@ void STARSPane::restrictionCommand(std::optional<QPointF> point) {
 void STARSPane::drawRestrictions(renderer::CmdBuffer& cb, const Fonts& fonts,
                                  QSizeF size, float dpi) const {
   using namespace renderer;
-  if (restrictions_.areas().isEmpty() && !restrictions_.draft()) return;
+  const auto& system = restrictions_.tfr.areas();
+  if (system.empty() && restrictions_.areas().isEmpty() &&
+      !restrictions_.draft())
+    return;
   const auto level = prefs_.brightness.videoGroupB;
   if (!level) return;
   cb.loadProjectionMatrix(screenOrtho(size.width(), size.height()));
@@ -399,6 +407,35 @@ void STARSPane::drawRestrictions(renderer::CmdBuffer& cb, const Fonts& fonts,
   const auto& areas = restrictions_.areas();
   for (auto it = areas.cbegin(); it != areas.cend(); ++it) draw(it.key(), *it);
   if (restrictions_.draft()) draw(0, *restrictions_.draft());
+  for (auto it = system.cbegin(); it != system.cend(); ++it) {
+    auto settings = prefs_.restrictionDisplay.value(it->serial, {true, true});
+    if (settings.hidden) continue;
+    cb.setRGB(colors::brightness(palette_.RestrictionAreaGeom[0], level));
+    for (auto* part : it->polygons) {
+      auto transform = transformations(size);
+      transform.center -= part->origin;
+      transform.center.setX(math::normalizeLongitude(transform.center.x()));
+      cb.loadProjectionMatrix(transform.projection());
+      cb.call(dpi > 1.5 ? part->highFill : part->fill);
+      cb.call(part->outline);
+    }
+    auto anchor = pixel(it->label);
+    QString text = QString("[%1]").arg(it.key());
+    if (!settings.hideText)
+      text += " " + it->text[0] + "\n      " + it->text[1];
+    auto width = std::max(text.section('\n', 0, 0).size(),
+                          text.section('\n', 1).size()) *
+                 font.charSize().x;
+    bool blink = settings.forceBlink && !settings.stopBlink && dim;
+    labels.addText(
+        font, text.toStdString(),
+        {anchor.x - .5f * width,
+         anchor.y - (settings.hideText ? .5f : 1.f) * font.lineHeight},
+        {colors::brightness(palette_.RestrictionAreaText,
+                            blink ? level / 2 : level)
+             .rgba()});
+  }
+  cb.loadProjectionMatrix(screenOrtho(size.width(), size.height()));
   labels.generateCommands(cb, fonts.textures[prefs_.charSize.tools]);
 }
 }  // namespace stars

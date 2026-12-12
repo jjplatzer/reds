@@ -132,10 +132,14 @@ void STARSPane::applyPreferenceSnapshot(const QJsonObject& s) {
       anchor && QRectF(0, 0, 1, 1).contains(*anchor))
     next.previewPosition = *anchor;
   const auto restrictions = s.value("restrictionDisplay").toObject();
-  for (const auto& area : restrictions_.areas()) {
-    const auto value = restrictions.value(area.serial).toObject();
+  QSet<QString> serials;
+  for (const auto& area : restrictions_.areas()) serials.insert(area.serial);
+  for (auto it = restrictions.begin(); it != restrictions.end(); ++it)
+    if (it.key().startsWith("TFR/")) serials.insert(it.key());
+  for (const auto& serial : serials) {
+    const auto value = restrictions.value(serial).toObject();
     if (!value.isEmpty())
-      next.restrictionDisplay[area.serial] = {
+      next.restrictionDisplay[serial] = {
           value["hidden"].toBool(), value["hideText"].toBool(),
           value["forceBlink"].toBool(), value["stopBlink"].toBool()};
   }

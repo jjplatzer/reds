@@ -6,7 +6,7 @@ add_library(stars_scope STATIC
     stars.cpp stars.h tracks.cpp datablock.cpp datablock.h
     nexrad.cpp nexrad.h itws.cpp itws.h colors.h
     config.cpp config.h
-    commands.cpp cmdops.cpp cmdslew.cpp cmdsupe.cpp cmdtools.cpp cmdsetup.cpp restrictions.cpp crda.cpp
+    commands.cpp cmdops.cpp cmdslew.cpp cmdsupe.cpp cmdtools.cpp cmdsetup.cpp restrictions.cpp tfr.cpp tfr.h crda.cpp
     prefs.cpp prefs.h
     dcb.cpp dcb.h
     videomap.cpp
@@ -24,6 +24,11 @@ target_link_libraries(stars_scope PRIVATE Qt6::Gui ZLIB::ZLIB PUBLIC stars_net s
 
 if(BUILD_TESTING)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Test Gui)
+    qt_add_executable(stars_tfr_tests tests/tfr.cpp)
+    set_target_properties(stars_tfr_tests PROPERTIES AUTOMOC ON)
+    target_link_libraries(stars_tfr_tests PRIVATE stars_scope Qt6::Test Qt6::Gui)
+    add_test(NAME stars_tfr COMMAND stars_tfr_tests)
+
     qt_add_executable(stars_ca_tests tests/ca.cpp)
     set_target_properties(stars_ca_tests PROPERTIES AUTOMOC ON)
     target_link_libraries(stars_ca_tests PRIVATE stars_scope Qt6::Test)

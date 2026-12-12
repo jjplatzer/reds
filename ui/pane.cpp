@@ -702,6 +702,7 @@ struct Pane::Impl {
           const int seconds = b == Replay10 ? -10 : 10;
           if (playback.canSeek(seconds, now)) {
             playback.seek(seconds, now);
+            scope->seekTfr();
             scope->resetTraffic();
             scope->resetWeather();
             emit owner->seekRequested(seconds);
@@ -879,6 +880,7 @@ struct Pane::Impl {
         weatherBounds = scope->weatherBounds(size);
       }
       const auto playbackMs = playback.currentMs(now);
+      scope->updateTfr(playbackMs);
       const auto position = playbackMs / 1000;
       tais.prepare(position, net::Traffic::ownershipLookbehindSeconds);
       if (tais.configured()) scope->updateTraffic(tais, playbackMs);
