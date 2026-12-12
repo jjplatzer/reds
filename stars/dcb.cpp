@@ -461,8 +461,7 @@ void Dcb::press(float width) {
     }
 }
 void Dcb::adjustMotion(double deltaY) {
-  if (active_ != "Ring spacing" && active_ != "LDR DIR" &&
-      active_ != "LDR LEN" && active_ != "DWELL" && active_ != "VOL" &&
+  if (active_ != "Ring spacing" && active_ != "DWELL" && active_ != "VOL" &&
       active_ != "HISTORY" && active_ != "PTL LNTH")
     return;
   ringMotion_ += deltaY;

@@ -37,6 +37,28 @@ QJsonObject config(const QString& id) {
 class DcbTest : public QObject {
   Q_OBJECT
  private slots:
+  void leaderScrollInput() {
+    Dcb dcb;
+    const auto selected = [&]() -> QString {
+      for (const auto& button : dcb.layout(width))
+        if (button.selected && button.control.startsWith("LDR "))
+          return button.text;
+      return {};
+    };
+    for (const QString& initial :
+         {QString("LDR LEN\n1"), QString("LDR DIR\nN")}) {
+      QVERIFY(click(dcb, initial));
+      QCOMPARE(selected(), initial);
+      dcb.adjustMotion(-24);
+      QCOMPARE(selected(), initial);
+      dcb.wheel(1, width);
+      QVERIFY(selected() != initial);
+      dcb.wheel(-1, width);
+      QCOMPARE(selected(), initial);
+      QVERIFY(click(dcb, initial));
+      QVERIFY(!dcb.adjusting());
+    }
+  }
   void prefDoneOnRelease() {
     Dcb dcb;
     dcb.openPref();
