@@ -132,12 +132,24 @@ func TestArchiveRecovery(t *testing.T) {
 	if !os.SameFile(before, after) || before.ModTime() != after.ModTime() {
 		t.Fatal("recompressed")
 	}
+	if q.stats.archived.Load() != 0 || q.stats.compressedBytes.Load() != 0 {
+		t.Fatal("failed verification advanced totals")
+	}
 	store.mismatch = false
 	check(t, drain())
 	files, err := os.ReadDir(dir)
 	check(t, err)
 	if len(files) != 1 || files[0].Name() != "lock" || len(store.parts) != 2 {
 		t.Fatal(files)
+	}
+	var compressed uint64
+	for _, part := range store.parts {
+		compressed += uint64(len(part))
+	}
+	if q.stats.archived.Load() != 101 || q.stats.compressedBytes.Load() != compressed ||
+		q.stats.received.Load() != 101 || q.stats.redelivered.Load() != 1 ||
+		q.stats.payloadBytes.Load() != uint64(len(text)*100+len(data)) {
+		t.Fatal("wrong delivery or archive totals after retry")
 	}
 	for key, raw := range store.parts {
 		r := zstd.NewReader(bytes.NewReader(raw))
@@ -218,7 +230,7 @@ func TestInterruptedCleanup(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "1797157500_N90_part.ready")
 	check(t, os.WriteFile(path, []byte("{}\n"), 0600))
-	digest, err := compress(path, 1)
+	digest, err := compress(path, 1, new(lines))
 	check(t, err)
 	raw, err := os.ReadFile(path + "." + digest + ".zst")
 	check(t, err)
@@ -253,7 +265,7 @@ func BenchmarkCompression(b *testing.B) {
 			b.SetBytes(input.Size())
 			var digest string
 			for b.Loop() {
-				digest, err = compress(part, level)
+				digest, err = compress(part, level, new(lines))
 				if err != nil {
 					b.Fatal(err)
 				}

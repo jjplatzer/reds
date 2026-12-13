@@ -52,7 +52,22 @@ jobs:
           SCDS_USERNAME=fixture
           SCDS_PASSWORD=fixture
           ENV
-          sudo deploy/drain go
+          # Check the rollback command without shipping the retired recorder.
+          cat > /tmp/Drain.java <<'JAVA'
+          import java.nio.file.*;
+          class Drain {
+            public static void main(String[] args) throws Exception {
+              if (!java.util.Arrays.equals(args, new String[]{"--drain", "/etc/stars/tais-queues.json"}) ||
+                  !"true".equals(System.getenv("AWS_EC2_METADATA_DISABLED")) ||
+                  !Files.readString(Path.of(System.getenv("AWS_SHARED_CREDENTIALS_FILE"))).contains("aws_access_key_id=fixture"))
+                throw new AssertionError();
+            }
+          }
+          JAVA
+          javac --release 17 /tmp/Drain.java
+          jar cfe /tmp/drain.jar Drain -C /tmp Drain.class
+          sudo install -m 0644 /tmp/drain.jar /opt/stars/tais-shared.jar
+          sudo deploy/drain java
           sudo mkdir /etc/stars/trust
           sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
             -addext 'subjectAltName=IP:127.0.0.1' -keyout /etc/stars/test.key -out /etc/stars/trust/test.pem
@@ -74,6 +89,9 @@ jobs:
                   self.end_headers()
           server = http.server.HTTPServer(("127.0.0.1",18080), Storage)
           threading.Thread(target=server.serve_forever, daemon=True).start()
+          subprocess.run(["deploy/drain","go"],check=True)
+          assert server.digest
+          subprocess.run(["sudo","-u","stars-tais","sh","-c","echo '{}' > /var/lib/tais-shared/test/1800000000_N90_second.open"],check=True)
           tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
           tls.load_cert_chain("/etc/stars/trust/test.pem","/etc/stars/test.key")
           with socket.create_server(("127.0.0.1",15543)) as listener:
@@ -88,4 +106,4 @@ jobs:
           PY
           sudo systemctl is-active tais-shared
           test "$(sudo systemctl show -p NRestarts --value tais-shared)" = 0
-          sudo journalctl -u tais-shared | grep 'verified tais/v1/N90/'
+          sudo journalctl -u tais-shared | grep 'verified tais/v1/N90/.*-second.jsonl.zst'

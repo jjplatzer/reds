@@ -42,7 +42,13 @@ type incoming struct {
 func (q *queue) record(in incoming) (int, error) {
 	m := in.msg
 	q.sequence++
+	q.stats.received.Add(1)
 	d := delivery{Version: 1, Received: in.received.UTC(), Queue: q.Queue, Writer: q.writer, Sequence: q.sequence, Redelivered: m.IsRedelivered()}
+	if d.Redelivered {
+		q.stats.redelivered.Add(1)
+	}
+	// Solace JMS maps JMSMessageID to the application ID, not the broker
+	// replication ID, and JMSTimestamp to sender time in milliseconds.
 	if id, ok := m.GetApplicationMessageID(); ok {
 		d.ID = &id
 	}
@@ -73,6 +79,7 @@ func (q *queue) record(in incoming) (int, error) {
 	} else {
 		return 0, errors.New("unsupported Solace body")
 	}
+	q.stats.payloadBytes.Add(uint64(size))
 	if size > maxPayload {
 		return 0, errors.New("delivery exceeds 10 MiB")
 	}
@@ -134,7 +141,18 @@ func (q *queue) consume(ctx context.Context, r solace.PersistentMessageReceiver)
 	if err := r.Start(); err != nil {
 		return err
 	}
+	if q.started {
+		q.stats.reconnects.Add(1)
+	}
+	q.started = true
 	log.Printf("receiving %s", q.Queue)
+	ack := func(m message.InboundMessage) error {
+		if err := r.Ack(m); err != nil {
+			return err
+		}
+		q.stats.acknowledged.Add(1)
+		return nil
+	}
 	b := batch{messages: make([]message.InboundMessage, 0, maxBatch)}
 	defer b.release()
 	timer := time.NewTimer(time.Hour)
@@ -168,7 +186,7 @@ func (q *queue) consume(ctx context.Context, r solace.PersistentMessageReceiver)
 		case <-timer.C:
 		}
 		if len(b.messages) > 0 {
-			if err := b.commit(q.disk.sync, r.Ack); err != nil {
+			if err := b.commit(q.disk.sync, ack); err != nil {
 				return err
 			}
 		}
@@ -197,6 +215,12 @@ func (b broker) serve(parent context.Context, trust string, queues []*queue, fai
 	}
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
+	// Transparent transport recovery keeps the existing receivers alive.
+	svc.AddReconnectionListener(func(solace.ServiceEvent) {
+		for _, q := range queues {
+			q.stats.reconnects.Add(1)
+		}
+	})
 	svc.AddServiceInterruptionListener(func(solace.ServiceEvent) { cancel() })
 	defer svc.Disconnect()
 	if err = svc.Connect(); err != nil {

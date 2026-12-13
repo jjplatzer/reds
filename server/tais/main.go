@@ -13,14 +13,32 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 )
 
+// Process-lifetime totals. The receiver, uploader and SDK callbacks run independently.
+type counters struct {
+	received, acknowledged, redelivered, archived atomic.Uint64
+	payloadBytes, compressedBytes, reconnects     atomic.Uint64
+}
+
+func report(queues []*queue) {
+	for _, q := range queues {
+		c := &q.stats
+		log.Printf("queue=%s received=%d acknowledged=%d redelivered=%d archived=%d payload_bytes=%d compressed_bytes=%d reconnects=%d",
+			q.Queue, c.received.Load(), c.acknowledged.Load(), c.redelivered.Load(), c.archived.Load(), c.payloadBytes.Load(), c.compressedBytes.Load(), c.reconnects.Load())
+	}
+}
+
 type queue struct {
+	stats       counters
+	started     bool
 	Queue       string `json:"queue"`
 	Spool       string `json:"spool"`
 	HostEnv     string `json:"jmsUrlEnv"`
@@ -170,13 +188,27 @@ func run(parent context.Context, args []string) error {
 		}
 		defer q.disk.close()
 	}
+	defer report(queues)
 	if drain {
 		return u.drain(parent, queues)
 	}
 	ctx, cancel := context.WithCancelCause(parent)
 	defer cancel(nil)
 	var wg sync.WaitGroup
-	wg.Add(1)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		tick := time.NewTicker(time.Minute)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				report(queues)
+			}
+		}
+	}()
 	go func() { defer wg.Done(); u.run(ctx, queues) }()
 	for b, group := range groups {
 		wg.Add(1)

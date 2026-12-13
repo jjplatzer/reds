@@ -1,124 +1,208 @@
-# TAIS recorder
+# TAIS shared recorder on Lightsail
 
-Use one pre-provisioned durable FAA queue **per TRACON**. Do not combine
-facility subscriptions or attach another consumer to the same queue.
-Subscription scope is configured at the broker. REDS preserves even unexpected
-facilities and malformed XML. The shared process opens a Solace service per
-distinct TLS host list, VPN, username and password. Each queue has its own
-ordered client-acknowledged flow, writer UUID, sequence, spool lock and retry
-loop. A connection failure affects all flows sharing that service.
+Target Ubuntu 24.04 amd64. Keep one durable FAA subscription per TRACON.
+Only one instance of `tais-shared.service` may consume these queues. Never
+start the single-queue unit, a parallel Java service or a manual Go consumer
+against them. Spool locks cannot protect against a second consumer using
+another directory or host.
 
-## Build and configuration
+## Preflight while Java is running
 
-Build natively on a matching glibc Linux host (amd64 or arm64), with Go
-1.25+, a C toolchain, CA certificates and OpenSSL installed. The official
-Solace SDK and streaming zstd use cgo. From `server/tais` run
+Work from `server/tais`. Keep the existing account `stars-tais`, persistent
+spools below `/var/lib/tais-shared/`, Java runtime, AWS CLI v2 and
+`/opt/stars/tais-shared.jar`. Leave these files in place.
+
+- `/etc/stars/tais-shared.env` supplies TAIS_BUCKET, AWS_REGION, TAIS_VPN,
+  TAIS_JMS_URL, SCDS_USERNAME, SCDS_PASSWORD and named overrides.
+- `/etc/stars/tais-queues.json` contains distinct queue names and absolute
+  existing spool directories. Each entry can select jmsUrlEnv, vpnEnv,
+  usernameEnv and passwordEnv independently. Verify each resolved path
+  stays under the writable tree and is writable by stars-tais.
+- `/etc/stars/awscredentials` stays root-only. The unit uses
+  `LoadCredential=aws:/etc/stars/awscredentials`,
+  `AWS_SHARED_CREDENTIALS_FILE=%d/aws` and `AWS_EC2_METADATA_DISABLED=true`.
+  Both drains use the same LoadCredential and metadata settings, resolving
+  the credential through `$CREDENTIALS_DIRECTORY/aws` inside the transient
+  unit. Avoid conflicting environment overrides. The existing identity
+  needs s3:PutObject and s3:GetObject on `arn:aws:s3:::BUCKET/tais/v1/*`.
+  No bucket, retention or policy changes are part of cutover.
+
+Confirm the assigned **compressed TLS** port with the provider. The SDK
+uses Solace transport compression level 1 (SESSION_COMPRESSION_LEVEL),
+independent of archive compression. smfs:// and tcps:// hosts, including
+comma-separated lists, use TLS 1.2 minimum with chain, expiry and hostname
+checks. The trust directory defaults to /etc/ssl/certs with optional
+TAIS_TRUST_STORE override. See [FAA SCDS guidance §3.1.3](https://www.faa.gov/sites/faa.gov/files/air_traffic/technology/swim/governance/SCDS-Guideline-Document_v1.1_09.11.2024#page=7).
+
+Build natively on a matching Ubuntu builder with Go 1.25+, build-essential
+and cgo. Avoid compiling on a busy recorder. The pinned Solace SDK bundles
+the native client and DataDog/zstd builds its C encoder. Check the target
+for glibc, OpenSSL 3 (libssl3t64) and ca-certificates. OpenSSL can be
+loaded dynamically, so ldd alone does not establish TLS compatibility.
+On the Ubuntu 24.04 amd64 Actions runner, ldd resolved libc.so.6 and
+libm.so.6 via /lib64/ld-linux-x86-64.so.2. The unit passed systemd-analyze
+verify. With disposable credentials it recovered an open journal, signed
+a loopback S3 upload, verified HEAD and negotiated TLS 1.3 twice after a
+forced disconnect. This checks the sandbox without authenticating to FAA.
 
 ```sh
+test "$(dpkg --print-architecture)" = amd64
 go mod verify
 go test -race ./...
 go vet ./...
 CGO_ENABLED=1 go build -trimpath -o /tmp/tais .
+file /tmp/tais
 ldd /tmp/tais
+sha256sum /tmp/tais
+```
+
+Transfer the verified binary to the instance, compare the SHA-256, then
+run the following from the matching checkout. Stop on any error. Review
+the current unit and drop-ins locally without copying secrets into logs.
+The commands assume the Java fragment is /etc/systemd/system/tais-shared.service
+and the unit is enabled. Resolve conflicting ExecStart, credential or
+sandbox overrides before proceeding. Use the actual original enablement
+state when restoring. The unit allows writes under /var/lib/tais-shared,
+uses private temporary directories and hides home directories.
+
+```sh
+systemctl show tais-shared -p FragmentPath -p DropInPaths -p UnitFileState -p User
+sudo -u stars-tais test -r /etc/stars/tais-queues.json
+sudo test -r /opt/stars/tais-shared.jar
+sudo test -r /etc/stars/awscredentials
+df -h /var/lib/tais-shared
 sudo install -m 0755 /tmp/tais /opt/stars/tais
+sudo systemd-analyze verify deploy/tais-shared.service
+sudo install -d -m 0700 /root/tais-java-backup
+sudo test ! -e /root/tais-java-backup/tais-shared.service
+sudo cp -a /etc/systemd/system/tais-shared.service /root/tais-java-backup/
 ```
 
-Keep the existing private bucket, region, retention settings and credentials.
-Use a stable unprivileged `stars-tais` account. Pre-create distinct absolute
-spool directories on persistent local storage, mode 0700 owned by that
-account. Match the unit's ReadWritePaths to their parent directories.
-Keep /etc/stars/tais-shared.env root-owned, mode 0600. Set
+## Staged handover
 
-- `TAIS_JMS_URL` to the FAA-provided **compressed TLS** endpoint (smfs://
-  or tcps://, including the assigned port). Comma-separated hosts are allowed.
-  REDS sets Solace transport compression level 1 and TLS 1.2 minimum with
-  certificate, expiry and hostname checks. `TAIS_TRUST_STORE` can override
-  the default /etc/ssl/certs directory. Confirm the endpoint with the provider
-  before cutover. See [FAA SCDS guidance §3.1.3](https://www.faa.gov/sites/faa.gov/files/air_traffic/technology/swim/governance/SCDS-Guideline-Document_v1.1_09.11.2024#page=7).
-- `TAIS_VPN`, `SCDS_USERNAME`, `SCDS_PASSWORD` and any other variables
-  named by the queue configuration.
-- `TAIS_BUCKET` and `AWS_REGION`. The AWS SDK uses its default credential
-  chain. ProtectHome hides home directories. For file credentials use
-  `AWS_SHARED_CREDENTIALS_FILE=/etc/stars/tais-credentials` readable only
-  by the service account and root. Grant s3:PutObject and s3:GetObject
-  on `arn:aws:s3:::BUCKET/tais/v1/*` for conditional writes and checksum HEAD.
-  No list, delete, public access or AWS CLI is needed by Go.
+1. Record queue depth, redelivery rate, latest verified keys and disk space.
+   Confirm that broker retention and quotas can absorb the outage for **all**
+   queues. Prefer a separate staging subscription for prolonged tests. For
+   a production canary choose a short observation period inside the backlog
+   budget. If the budget cannot cover a canary, use a separate test queue
+   before scheduling the handover.
+2. Disable automatic boot activation temporarily. Stop Java, confirm zero
+   consumers on each queue at the broker and drain with the outgoing JAR.
+   Wait for success. An interrupted PUT may already have committed, and
+   recompression by another encoder can produce a different digest.
 
-Example /etc/stars/tais-queues.json (readable by stars-tais)
-
-```json
-[
-  {"queue":"actual-n90-queue","spool":"/var/lib/tais/n90"},
-  {"queue":"actual-mia-queue","spool":"/var/lib/tais/mia"},
-  {"queue":"actual-a90-queue","spool":"/var/lib/tais/a90","jmsUrlEnv":"SECONDARY_URL","vpnEnv":"SECONDARY_VPN","usernameEnv":"SECONDARY_USER","passwordEnv":"SECONDARY_PASSWORD"}
-]
+```sh
+sudo systemctl disable --now tais-shared.service
+systemctl show tais-shared -p ActiveState -p MainPID  # inactive, 0
+sudo deploy/drain java
+sudo find /var/lib/tais-shared -type f \( -name '*.open' -o -name '*.ready*' \) -print
 ```
 
-All four overrides are optional and independent. Remove credential and VPN
-overrides to share defaults across endpoints. With no arguments the binary
-uses `TAIS_QUEUE` and `TAIS_SPOOL` instead of JSON. The alternative
-tais.service uses /etc/stars/tais.env and its own systemd StateDirectory.
-Never enable both modes for the same queues.
+3. Require an empty pending-file list. Run the Go offline check on the
+   empty spools. Both drain commands run as stars-tais, take spool locks
+   and never connect to Solace. Empty drains cannot prove S3 permissions.
+   Create a temporary one-entry copy of the JSON for a canary. This example
+   selects the first queue. Keep the original file unchanged.
 
-## Cutover and rollback
+```sh
+sudo deploy/drain go
+sudo install -m 0644 deploy/tais-shared.service /etc/systemd/system/
+sudo install -d -m 0755 /run/systemd/system/tais-shared.service.d
+sudo python3 - <<'PY'
+import json, os
+os.umask(0o077)
+with open('/etc/stars/tais-queues.json') as src, open('/run/tais-canary.json', 'x') as out:
+    json.dump([json.load(src)[0]], out)
+PY
+sudo chown stars-tais /run/tais-canary.json
+printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=/opt/stars/tais --queues /run/tais-canary.json' |
+  sudo tee /run/systemd/system/tais-shared.service.d/99-canary.conf
+sudo systemctl daemon-reload
+systemctl show tais-shared -p ExecStart
+sudo systemctl start tais-shared
+sudo journalctl -u tais-shared --since '5 minutes ago'
+```
 
-1. Save the active unit, enablement state, JAR, environment and JSON. Keep
-   Java and AWS CLI v2 available for rollback. The previous sources are at
-   `79e945e`. Check the broker backlog limit and disk space before stopping.
-   Leave ITWS, TFR and the bucket configuration alone.
-2. Stop the old TAIS consumers. Drain with the **outgoing** version before
-   switching encoders. A PUT can already have committed even if HEAD failed,
-   and different zstd implementations can produce different checksums.
-   For an existing shared Java unit run
+4. Verify exactly one intended consumer, advancing ACKs, plausible payload
+   volume and no retry loop. Watch the other queues' backlog. If there is
+   room, observe a verified upload at rollover. Otherwise stop promptly and
+   verify the sealed part during drain. On failure follow rollback below.
+5. Stop the canary, confirm the flow has closed and drain Go using the
+   original full queue file. Remove only the temporary override. Verify
+   the effective ExecStart points at /etc/stars/tais-queues.json.
 
 ```sh
 sudo systemctl stop tais-shared
-sudo systemd-run --wait --collect --pipe --uid=stars-tais \
-  -p EnvironmentFile=/etc/stars/tais-shared.env -p UMask=0077 \
-  --setenv=AWS_PAGER= /usr/bin/java -jar /opt/stars/tais-shared.jar \
-  --drain /etc/stars/tais-queues.json
-```
-
-3. Confirm success and no pending journals. For multiple legacy units,
-   disable them and drain each spool using its original identity and a
-   corresponding one-entry JSON. Use separate spools for incompatible UIDs.
-   From `server/tais` install the reviewed unit
-
-```sh
-sudo systemd-analyze verify deploy/tais-shared.service
-sudo install -m 0644 deploy/tais-shared.service /etc/systemd/system/
+sudo deploy/drain go
+sudo rm -f /run/systemd/system/tais-shared.service.d/99-canary.conf /run/tais-canary.json
 sudo systemctl daemon-reload
+systemctl show tais-shared -p ExecStart
 sudo systemctl enable --now tais-shared
 sudo journalctl -fu tais-shared
 ```
 
-4. Check for one receiving log per queue, broker backlog and redeliveries,
-   verified keys after a five-minute boundary, disk space and oldest
-   .ready age. With a separate read identity verify a logged key
+Verify one attached flow per queue, decreasing backlog, and matching S3
+checksums after at least two full five-minute windows. Check playback across
+both transitions. With a separate read identity inspect a logged object.
 
 ```sh
 aws s3api head-object --bucket "$TAIS_BUCKET" --key "$KEY" --checksum-mode ENABLED
 aws s3 cp "s3://$TAIS_BUCKET/$KEY" - | zstd -t
 ```
 
-5. To roll back, stop Go and use its offline drain (no Solace settings
-   required). Restore the saved unit, identity, configuration and boot
-   enablement, then daemon-reload and start the previous service.
+## Rollback from either Go stage
+
+Stop Go and verify no remaining consumers. If the unit failed, clear the
+failed state after stopping it with `sudo systemctl reset-failed tais-shared`. Require a successful **Go** drain and no
+pending files before restoring Java. Never run either drain while a recorder
+is active. On any drain failure preserve all files, fix the cause and retry
+the same drain. Do not start the other encoder on a pending spool.
 
 ```sh
-sudo systemctl stop tais-shared
-sudo systemd-run --wait --collect --pipe --uid=stars-tais \
-  -p EnvironmentFile=/etc/stars/tais-shared.env -p UMask=0077 \
-  /opt/stars/tais --drain /etc/stars/tais-queues.json
-# After restoring the previous files
+sudo systemctl disable --now tais-shared.service
+systemctl show tais-shared -p ActiveState -p MainPID
+sudo deploy/drain go
+sudo find /var/lib/tais-shared -type f \( -name '*.open' -o -name '*.ready*' \) -print
+# Continue only if empty
+sudo rm -f /run/systemd/system/tais-shared.service.d/99-canary.conf /run/tais-canary.json
+sudo cp -a /root/tais-java-backup/tais-shared.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl start tais-shared
+systemctl show tais-shared -p ExecStart
+sudo systemctl enable --now tais-shared
+sudo journalctl -fu tais-shared
 ```
 
-If either drain fails, retain the entire spool and retry with that binary.
-If immediate resumption is necessary, use separate empty spools and drain
-the originals separately. Never overwrite an existing object. Check playback
-on both sides of the handover.
+Confirm /opt/stars/tais-shared.jar is running, queues are draining and
+verified objects resume. Preserve all existing archive keys.
+
+## Receiver audit and monitoring
+
+Solace JMS SolMessage reads the application ID and sender timestamp.
+JMSDecoder copies the broker redelivery flag. The Go v1.10.1 SDK reads
+the same fields with GetApplicationMessageID, GetSenderTimestamp (Unix
+milliseconds) and IsRedelivered. Missing IDs remain null and absent sender
+times zero. receivedAt is the callback's UTC receipt time. JMS text and
+binary bodies use text and base64 respectively. Confirm actual provider
+messages during canary, especially IDs, facility routing and timestamps.
+
+Java requested a four-message receive window. The pinned Go persistent
+receiver exposes no equivalent setting. Its underlying C flow defaults to
+255 in transit and the SDK stops/resumes at 50/40 queued deliveries.
+Additional in-flight messages can still arrive. The application handoff is
+unbuffered. These are message counts, not a byte ceiling. Check native
+memory and broker unacknowledged limits during backlog recovery.
+
+A service is shared only for identical TLS host list, VPN and credentials.
+Each queue has a separate durable flow. The SDK retries the connection
+up to three times at five-second intervals after a connection loss. A terminal interruption rebuilds
+the group. A lost flow alone retries individually. Each queue logs
+process totals once a minute and on exit. received counts handed-off
+deliveries, redelivered is a subset, payload_bytes counts decoded bytes,
+acknowledged counts successful client ACK calls and reconnects counts
+successful transport recoveries and replacement flow starts. archived
+and compressed_bytes advance after checksum verification and journal
+removal, including pending records recovered from a previous process.
+Counters reset on restart. Do not infer loss from a momentary mismatch.
 
 ## Durability and playback
 
@@ -146,31 +230,32 @@ or at most 4 MiB per queue, with extra allowance for a large record.
 Other writers can still exhaust disk. Failed writes are never acknowledged.
 Losing the spool volume before upload can lose acknowledged messages.
 
-## Local comparison
+## Five-minute replay
 
-macOS arm64, Java 23 (-Xms64m -Xmx512m) versus Go 1.26 (GOMAXPROCS=2).
-Local drivers replayed the same N90 and MIA XML in ten parallel queues,
-five copies each. Each driver restarted the journal halfway and repeated
-one message per queue as redelivered. A loopback S3 stub failed the first
-PUT with 503, checked conditional headers and SHA-256, then served HEAD.
-Both runs verified every body, sequence, message ID, sender timestamp and
-redelivery flag after decompression. No real broker or AWS calls were used.
+One 300-second replay per implementation on macOS arm64, Java 23
+(-Xms64m -Xmx512m) and Go 1.26 (GOMAXPROCS=2). Five queues replayed
+a complete N90 window (522 messages each) and five replayed MIA (557
+each). Both drivers used the original within-window offsets at real speed,
+aligned to a common UTC window. Each recorder produced exactly ten objects,
+one per queue. There were no forced rollovers, disconnects or retries.
+Both runs verified all 5,395 bodies, sequence numbers, sender timestamps,
+message IDs and redelivery flags after decompression.
 
-| workload | recorder | CPU s | median / peak RSS MiB | records/s | journal syncs | compressed bytes |
-|---|---|---:|---:|---:|---:|---:|
-| 3,010 paced | Java | 56.46 | 117.9 / 121.8 | 19.8 | 3,020 | 5,175,120 |
-| 3,010 paced | Go | 2.25 | 19.1 / 22.1 | 29.2 | 3,030 | 5,250,092 |
-| 1,010 catch-up | Java | 25.56 | 129.6 / 130.0 | 39.7 | 1,020 | 1,791,711 |
-| 1,010 catch-up | Go | 0.26 | 25.6 / 28.4 | 1,246 | 87 | 1,792,470 |
+| Recorder | CPU seconds | Median / peak RSS MiB | Elapsed incl. upload | Journal syncs | Compressed bytes |
+|---|---:|---:|---:|---:|---:|
+| Java | 24.21 | 112.1 / 122.1 | 313.2 s | 5,395 | 8,684,000 |
+| Go | 4.50 | 19.5 / 22.8 | 301.9 s | 5,360 | 8,961,643 |
 
-Pacing was 333 ms per queue, matching the sampled peak. Rates include
-startup and draining all parts (40 paced, 20 catch-up). CPU is wait4 user
-plus system time including CLI child work. RSS samples cover the parent
-only. Sync counts include recovery, excluding directories and compressed
-files, counted in Go and derived from Java's per-record force and reopen.
-The high number of AWS CLI launches dominates this comparison. Normal
-five-minute windows, real network latency and SDK flow buffers can materially
-change results. Sparse messages still require individual syncs.
+Both sustained 18.0 deliveries/s combined. Go used 81.4% less CPU and
+produced 3.2% more compressed bytes. Most interarrival times exceeded
+20 ms, so grouping saved few syncs. Go syncs were instrumented and Java
+counts follow its per-message force. Directory and artifact syncs excluded.
+CPU is wait4 user plus system time including Java's 20 AWS CLI launches.
+RSS is parent process only, sampled every half-second with peak from wait4.
+Local drivers used simulated deliveries and loopback S3 with conditional
+PUT and SHA-256 HEAD verification. The results include driver overhead
+but exclude broker buffers, authenticated traffic and real S3 latency.
+These are workload measurements, not a Linux memory or CPU guarantee.
 
 Ten passes over 15,655,415 bytes of N90 JSONL with the Go streaming encoder
 averaged 21.28, 21.28 and 23.51 ms CPU for levels 1, 2 and 3. Outputs were

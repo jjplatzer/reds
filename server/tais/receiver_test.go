@@ -130,3 +130,41 @@ func TestWriteFailureStopsBeforeAck(t *testing.T) {
 	}
 	check(t, s.restart())
 }
+
+// Simulate an interrupted ACK after sync, then redelivery on a new flow.
+// The replacement must keep the original writer sequence and count both lines.
+func TestReconnectAfterAckFailure(t *testing.T) {
+	s, err := openSpool(t.TempDir(), nil)
+	check(t, err)
+	defer s.close()
+	q := queue{Queue: "test", disk: s}
+	const body = "<x><src>N90</src></x>"
+	lost := errors.New("connection lost")
+	for i := range 2 {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		f := flow{produce: func(send solace.MessageHandler) {
+			send(&sample{id: 1, text: body, repeat: i == 1})
+		}, ack: func(*sample) error {
+			if s.active["N90"] != nil && s.active["N90"].dirty {
+				t.Fatal("dirty at ACK")
+			}
+			if i == 0 {
+				return lost
+			}
+			cancel()
+			return nil
+		}}
+		err = q.consume(ctx, &f)
+		cancel()
+		if i == 0 && err != lost || i == 1 && err != context.Canceled {
+			t.Fatal(err)
+		}
+		check(t, s.restart())
+		if q.stats.acknowledged.Load() != uint64(i) || q.stats.reconnects.Load() != uint64(i) {
+			t.Fatal("wrong ACK or reconnect count")
+		}
+	}
+	if q.sequence != 2 || q.stats.received.Load() != 2 || q.stats.redelivered.Load() != 1 || q.stats.payloadBytes.Load() != uint64(2*len(body)) {
+		t.Fatal("wrong delivery totals")
+	}
+}

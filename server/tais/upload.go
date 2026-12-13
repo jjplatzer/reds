@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -43,7 +44,15 @@ func archiveKey(name string) (string, error) {
 	return "tais/v1/" + fields[1] + "/" + time.Unix(sec, 0).UTC().Format("2006/01/02/15/1504") + "-" + fields[2] + ".jsonl.zst", nil
 }
 
-func compress(path string, level int) (string, error) {
+// JSON strings escape newlines, so each LF terminates one delivery.
+type lines uint64
+
+func (n *lines) Write(p []byte) (int, error) {
+	*n += lines(bytes.Count(p, []byte{'\n'}))
+	return len(p), nil
+}
+
+func compress(path string, level int, count *lines) (string, error) {
 	src, err := os.Open(path)
 	if err != nil {
 		return "", err
@@ -58,7 +67,7 @@ func compress(path string, level int) (string, error) {
 	defer f.Close()
 	h := sha256.New()
 	zw := zstd.NewWriterLevel(io.MultiWriter(f, h), level)
-	_, copyErr := io.Copy(zw, src)
+	_, copyErr := io.Copy(zw, io.TeeReader(src, count))
 	if err = errors.Join(copyErr, zw.Close()); err != nil {
 		return "", err
 	}
@@ -76,13 +85,15 @@ func compress(path string, level int) (string, error) {
 	return digest, syncDir(filepath.Dir(path))
 }
 
-func (u *uploader) send(ctx context.Context, path, digest string) error {
+func (u *uploader) send(ctx context.Context, path, digest string, stats *counters) error {
 	key, err := archiveKey(filepath.Base(path))
 	if err != nil {
 		return err
 	}
-	if digest == "" {
-		digest, err = compress(path, u.level)
+	var count lines
+	retry := digest != ""
+	if !retry {
+		digest, err = compress(path, u.level, &count)
 		if err != nil {
 			return err
 		}
@@ -98,6 +109,10 @@ func (u *uploader) send(ctx context.Context, path, digest string) error {
 		return err
 	}
 	defer body.Close()
+	info, err := body.Stat()
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Minute)
 	defer cancel()
 	_, putErr := u.client.PutObject(ctx, &s3.PutObjectInput{
@@ -112,7 +127,22 @@ func (u *uploader) send(ctx context.Context, path, digest string) error {
 	if aws.ToString(head.ChecksumSHA256) != sum {
 		return errors.Join(putErr, fmt.Errorf("checksum mismatch: %s", key))
 	}
-	if err = os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	// A saved retry artifact has no in-memory line count. Scan the journal
+	// only after verification. An orphan means cleanup already removed it.
+	if retry {
+		f, err := os.Open(path)
+		if err == nil {
+			_, err = io.Copy(&count, f)
+			f.Close()
+		}
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	if err = os.Remove(path); err == nil {
+		stats.archived.Add(uint64(count))
+		stats.compressedBytes.Add(uint64(info.Size()))
+	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	if err = syncDir(filepath.Dir(path)); err != nil {
@@ -154,7 +184,7 @@ func (u *uploader) drain(ctx context.Context, queues []*queue) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			err = u.send(ctx, filepath.Join(q.Spool, name), digest)
+			err = u.send(ctx, filepath.Join(q.Spool, name), digest, &q.stats)
 			if err != nil {
 				failure = err
 				break
