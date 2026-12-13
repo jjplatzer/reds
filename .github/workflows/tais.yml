@@ -1,13 +1,22 @@
 name: Go recorders
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
+    inputs:
+      artifact:
+        description: Deployment artifacts (main only)
+        type: choice
+        default: none
+        options: [none, tais, itws, both]
+  push:
+    branches: [main]
+    paths: &recorder_paths
       - server/tais/**
       - server/itws/**
       - server/internal/recorder/**
       - server/go.*
       - .github/workflows/tais.yml
+  pull_request:
+    paths: *recorder_paths
 permissions:
   contents: read
 jobs:
@@ -120,20 +129,50 @@ jobs:
           sudo journalctl -u "$unit" | grep queue=nationwide
           sudo ../itws/deploy/drain
 
-      - name: Package the tested binary and public deployment files
-        working-directory: server/itws
+      - name: Package selected recorders
+        id: package
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.artifact != 'none'
+        working-directory: server
+        env:
+          SELECTION: ${{ inputs.artifact }}
         run: |
-          release=$(mktemp -d)
-          mkdir "$release/deploy"
-          install -m 0755 /tmp/itws "$release"/
-          install -m 0755 deploy/drain "$release"/deploy/
-          install -m 0644 deploy/{reds-itws-recorder.service,README.md,benchmark.md} "$release"/deploy/
-          cd "$release"
-          sha256sum itws deploy/* > SHA256SUMS
-          sha256sum -c SHA256SUMS
-          tar -czf /tmp/itws-linux-amd64.tar.gz itws deploy SHA256SUMS
-      - uses: actions/upload-artifact@v4
+          package_recorder() {
+            local name=$1
+            shift
+            local release
+            release=$(mktemp -d)
+            mkdir "$release/deploy"
+            install -m 0755 "/tmp/$name" "$release/"
+            install -m 0755 "$name/deploy/drain" "$release/deploy/"
+            install -m 0644 "$name/deploy/README.md" "$@" "$release/deploy/"
+            (
+              cd "$release"
+              sha256sum "$name" deploy/* > SHA256SUMS
+              sha256sum -c SHA256SUMS
+              tar -czf "/tmp/$name-linux-amd64.tar.gz" "$name" deploy SHA256SUMS
+              sha256sum "/tmp/$name-linux-amd64.tar.gz"
+            )
+            echo "$name=true" >> "$GITHUB_OUTPUT"
+          }
+          if [[ $SELECTION == tais || $SELECTION == both ]]; then
+            package_recorder tais tais/deploy/tais-shared.service
+          fi
+          if [[ $SELECTION == itws || $SELECTION == both ]]; then
+            package_recorder itws itws/deploy/reds-itws-recorder.service itws/deploy/benchmark.md
+          fi
+      - name: Publish TAIS
+        if: steps.package.outputs.tais == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tais-linux-amd64
+          path: /tmp/tais-linux-amd64.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish ITWS
+        if: steps.package.outputs.itws == 'true'
+        uses: actions/upload-artifact@v4
         with:
           name: itws-linux-amd64
           path: /tmp/itws-linux-amd64.tar.gz
+          retention-days: 7
           if-no-files-found: error

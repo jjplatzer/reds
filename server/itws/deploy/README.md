@@ -6,28 +6,29 @@ per TRACON. The two programs share code in server/internal/recorder only.
 Each process owns its connections, journals, lock, AWS SDK client and
 single streaming level-1 zstd uploader.
 
-## Ubuntu 24.04 amd64
+## Ubuntu 24.04 amd64 release
 
-## Obtain the tested release
+Open **Actions → Go recorders → Run workflow**, select **main**, choose
+`itws` for this recorder and click **Run workflow**. The choices are
+`tais`, `itws`, `both` and the default `none` (tests only). Both services
+are tested before publication. Ordinary pushes and pull requests skip
+packaging and uploads to save storage. Artifacts expire after **seven days**.
+A manual run from another branch only tests.
 
-Use the **Go recorders** workflow on the reviewed revision. It runs on
-Ubuntu 24.04 x86-64 and bundles the exact tested cgo binary, unit, drain
-helper, public guides and SHA-256 manifest. No environment file, drop-in
-or credential is packaged. On a workstation with GitHub CLI access, set
-RUN_ID to the successful run for that revision. Check the run and its
-commit before accepting the archive. For a PR run the checkout may be
-GitHub's test merge. The workflow can also be dispatched after merge.
+On a workstation, set RUN_ID to the successful manual run number from
+the URL (the digits after /runs/). Verify the branch and commit, then
+download the artifact. Alternatively download itws-linux-amd64 from the
+run summary and unzip it.
 
 ```sh
-gh run view "$RUN_ID" -R jjplatzer/reds --json headSha,conclusion,url
+gh run view "$RUN_ID" -R jjplatzer/reds --json event,headBranch,headSha,conclusion
 gh run download "$RUN_ID" -R jjplatzer/reds -n itws-linux-amd64
-shasum -a 256 itws-linux-amd64.tar.gz
 ```
 
-Transfer the tarball securely to a fresh directory on Lightsail. Compare
-the outer digest with the workstation result before extraction. No Go or
-GCC installation is needed on Lightsail. Check for ca-certificates and
-libssl3t64. Run subsequent commands from this directory in the same shell.
+Transfer the tarball to a fresh directory on Lightsail. Compare its
+SHA-256 with the **Package selected recorders** log before extracting.
+Run the following there. Stop on any mismatch or missing library.
+No Go compiler or GCC is needed. Check for ca-certificates and libssl3t64.
 
 ```sh
 test "$(dpkg --print-architecture)" = amd64
@@ -47,7 +48,16 @@ The service and offline drain use LoadCredential=aws and disable EC2 metadata.
 Require s3:PutObject and s3:GetObject on the existing itws/v1/* prefix.
 Do not change lifecycle, bucket access or historical objects.
 
-## Preflight and backup
+## Updating an existing Go installation
+
+Retain the previous binary and unit. During an approved maintenance window,
+stop reds-itws-recorder.service and run `sudo deploy/drain` using the
+outgoing binary. Require an empty pending spool. From the extracted
+directory install with `sudo install -m 0755 itws /opt/stars/itws`.
+Keep the existing unit if unchanged. Start the service and follow the
+validation checks below. Skip the historical migration and rollback steps.
+
+## Historical migration preflight and backup
 
 The existing dynamic user is reds-itws-recorder. StateDirectory=stars-itws
 (mode 0700) manages /var/lib/stars-itws via /var/lib/private/stars-itws.
