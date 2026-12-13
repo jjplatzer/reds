@@ -1,0 +1,109 @@
+name: TAIS recorder
+on:
+  pull_request:
+    paths:
+      - server/tais/**
+      - .github/workflows/tais.yml
+permissions:
+  contents: read
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: server/tais
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/tais/go.mod
+          cache-dependency-path: server/tais/go.sum
+      - name: Build and test natively
+        run: |
+          test "$(uname -m)" = x86_64
+          go mod verify
+          go test -race ./...
+          go vet ./...
+          CGO_ENABLED=1 go build -trimpath -o /tmp/tais .
+          file /tmp/tais
+          ldd /tmp/tais
+      - name: Exercise the unit on the disposable runner
+        run: |
+          sudo useradd --system stars-tais
+          sudo install -d /etc/stars /opt/stars
+          sudo install -d -o stars-tais -m 0700 /var/lib/tais-shared/test
+          sudo install /tmp/tais /opt/stars/tais
+          sudo install -m 0644 deploy/tais-shared.service /etc/systemd/system/
+          sudo systemd-analyze verify /etc/systemd/system/tais-shared.service
+          sudo systemctl daemon-reload
+          echo '[{"queue":"test","spool":"/var/lib/tais-shared/test"}]' | sudo tee /etc/stars/tais-queues.json
+          printf '[default]\naws_access_key_id=fixture\naws_secret_access_key=fixture\n' | sudo tee /etc/stars/awscredentials >/dev/null
+          sudo chmod 0600 /etc/stars/awscredentials
+          sudo tee /etc/stars/tais-shared.env >/dev/null <<'ENV'
+          AWS_REGION=us-east-1
+          AWS_ENDPOINT_URL_S3=http://127.0.0.1:18080
+          TAIS_BUCKET=fixture
+          TAIS_JMS_URL=smfs://127.0.0.1:15543
+          TAIS_TRUST_STORE=/etc/stars/trust
+          TAIS_VPN=fixture
+          SCDS_USERNAME=fixture
+          SCDS_PASSWORD=fixture
+          ENV
+          # Check the rollback command without shipping the retired recorder.
+          cat > /tmp/Drain.java <<'JAVA'
+          import java.nio.file.*;
+          class Drain {
+            public static void main(String[] args) throws Exception {
+              if (!java.util.Arrays.equals(args, new String[]{"--drain", "/etc/stars/tais-queues.json"}) ||
+                  !"true".equals(System.getenv("AWS_EC2_METADATA_DISABLED")) ||
+                  !Files.readString(Path.of(System.getenv("AWS_SHARED_CREDENTIALS_FILE"))).contains("aws_access_key_id=fixture"))
+                throw new AssertionError();
+            }
+          }
+          JAVA
+          javac --release 17 /tmp/Drain.java
+          jar cfe /tmp/drain.jar Drain -C /tmp Drain.class
+          sudo install -m 0644 /tmp/drain.jar /opt/stars/tais-shared.jar
+          sudo deploy/drain java
+          sudo mkdir /etc/stars/trust
+          sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
+            -addext 'subjectAltName=IP:127.0.0.1' -keyout /etc/stars/test.key -out /etc/stars/trust/test.pem
+          sudo -u stars-tais sh -c 'echo "{}" > /var/lib/tais-shared/test/1800000000_N90_test.open'
+          trap 'sudo systemctl stop tais-shared; sudo journalctl -u tais-shared --no-pager' EXIT
+          sudo python3 - <<'PY'
+          import http.server, ssl, socket, subprocess, hashlib, base64, threading, time
+          class Storage(http.server.BaseHTTPRequestHandler):
+              def do_PUT(self):
+                  assert "Credential=fixture/" in self.headers["Authorization"]
+                  assert self.headers["If-None-Match"] == "*"
+                  body = self.rfile.read(int(self.headers["Content-Length"]))
+                  self.server.digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
+                  self.send_response(200)
+                  self.end_headers()
+              def do_HEAD(self):
+                  self.send_response(200)
+                  self.send_header("x-amz-checksum-sha256", self.server.digest)
+                  self.end_headers()
+          server = http.server.HTTPServer(("127.0.0.1",18080), Storage)
+          threading.Thread(target=server.serve_forever, daemon=True).start()
+          subprocess.run(["deploy/drain","go"],check=True)
+          assert server.digest
+          subprocess.run(["sudo","-u","stars-tais","sh","-c","echo '{}' > /var/lib/tais-shared/test/1800000000_N90_second.open"],check=True)
+          tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+          tls.load_cert_chain("/etc/stars/trust/test.pem","/etc/stars/test.key")
+          with socket.create_server(("127.0.0.1",15543)) as listener:
+              listener.settimeout(25)
+              subprocess.run(["systemctl","start","tais-shared"],check=True)
+              for _ in range(2):
+                  conn,_ = listener.accept()
+                  conn.settimeout(5)
+                  with tls.wrap_socket(conn, server_side=True) as peer:
+                      print(peer.version())
+                      assert peer.recv(4096)
+          PY
+          sudo systemctl is-active tais-shared
+          test "$(sudo systemctl show -p NRestarts --value tais-shared)" = 0
+          sudo journalctl -u tais-shared | grep 'verified tais/v1/N90/.*-second.jsonl.zst'

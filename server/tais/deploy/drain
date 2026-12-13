@@ -1,0 +1,22 @@
+#!/bin/sh
+# Run from the checkout as root only after stopping the shared recorder.
+set -eu
+case "${1:-}" in
+    java) set -- /usr/bin/java -jar /opt/stars/tais-shared.jar ;;
+    go) set -- /opt/stars/tais ;;
+    *) echo "usage: $0 java|go" >&2; exit 2 ;;
+esac
+test "$(systemctl show -p ActiveState --value tais-shared.service)" = inactive || {
+    echo "Stop tais-shared.service before draining" >&2
+    exit 1
+}
+exec systemd-run --unit=tais-drain --wait --collect --pipe --uid=stars-tais \
+    -p EnvironmentFile=/etc/stars/tais-shared.env -p UMask=0077 \
+    -p LoadCredential=aws:/etc/stars/awscredentials \
+    --setenv=AWS_EC2_METADATA_DISABLED=true --setenv=AWS_PAGER= \
+    /bin/sh -ec '
+        # CREDENTIALS_DIRECTORY is the runtime equivalent of the unit’s %d.
+        export AWS_SHARED_CREDENTIALS_FILE="$CREDENTIALS_DIRECTORY/aws"
+        test -r "$AWS_SHARED_CREDENTIALS_FILE"
+        exec "$@"
+    ' drain "$@" --drain /etc/stars/tais-queues.json
