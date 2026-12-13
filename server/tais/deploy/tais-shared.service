@@ -6,8 +6,18 @@ After=network-online.target
 [Service]
 User=stars-tais
 EnvironmentFile=/etc/stars/tais-shared.env
-Environment=AWS_PAGER=
-ExecStart=/usr/bin/java -Xms64m -Xmx512m -XX:+ExitOnOutOfMemoryError -jar /opt/stars/tais-shared.jar --queues /etc/stars/tais-queues.json
+Environment=GOMAXPROCS=2
+ExecStart=/opt/stars/tais --queues /etc/stars/tais-queues.json
+TimeoutStopSec=90
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/tais
 Restart=always
 RestartSec=10
 UMask=0077

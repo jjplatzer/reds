@@ -9,11 +9,19 @@ StateDirectory=stars-tais
 StateDirectoryMode=0700
 EnvironmentFile=/etc/stars/tais.env
 Environment=TAIS_SPOOL=/var/lib/stars-tais
-Environment=AWS_PAGER=
-ExecStart=/usr/bin/java -Xms64m -Xmx512m -XX:+ExitOnOutOfMemoryError -jar /opt/stars/tais.jar
+Environment=GOMAXPROCS=2
+ExecStart=/opt/stars/tais
+TimeoutStopSec=90
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
 Restart=always
 RestartSec=15
-MemoryMax=1G
 UMask=0077
 NoNewPrivileges=yes
 
