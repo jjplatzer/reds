@@ -6,18 +6,37 @@ start the single-queue unit, a parallel service or a manual Go consumer
 against them. Spool locks cannot protect against a second consumer using
 another directory or host.
 
-## Build and update
+## Ubuntu 24.04 amd64 release
 
-Build from `server/` on Ubuntu 24.04 amd64 with Go 1.25+, build-essential,
-OpenSSL 3 and ca-certificates. Both binaries import internal/recorder.
-The recorder module is independent of the desktop and the TFR module.
+Open **Actions → Go recorders → Run workflow**, select **main**, choose
+`tais` for this recorder and click **Run workflow**. The choices are
+`tais`, `itws`, `both` and the default `none` (tests only). Both services
+are tested before publication. Ordinary pushes and pull requests skip
+packaging and uploads to save storage. Artifacts expire after **seven days**.
+A manual run from another branch only tests.
+
+On a workstation, set RUN_ID to the successful manual run number from
+the URL (the digits after /runs/). Verify the branch and commit, then
+download the artifact. Alternatively download tais-linux-amd64 from the
+run summary and unzip it.
 
 ```sh
-go mod verify
-go test -race ./...
-go vet ./...
-CGO_ENABLED=1 go build -trimpath -o /tmp/tais ./tais
-ldd /tmp/tais
+gh run view "$RUN_ID" -R jjplatzer/reds --json event,headBranch,headSha,conclusion
+gh run download "$RUN_ID" -R jjplatzer/reds -n tais-linux-amd64
+```
+
+Transfer the tarball to a fresh directory on Lightsail. Compare its
+SHA-256 with the **Package selected recorders** log before extracting.
+Run the following there. Stop on any mismatch or missing library.
+No Go compiler or GCC is needed. Check for ca-certificates and libssl3t64.
+
+```sh
+test "$(dpkg --print-architecture)" = amd64
+sha256sum tais-linux-amd64.tar.gz
+tar -xzf tais-linux-amd64.tar.gz
+sha256sum -c SHA256SUMS
+file tais
+ldd tais
 ```
 
 Keep the existing account `stars-tais`, persistent
@@ -46,9 +65,14 @@ checks. The trust directory defaults to /etc/ssl/certs with optional
 TAIS_TRUST_STORE override. See [FAA SCDS guidance §3.1.3](https://www.faa.gov/sites/faa.gov/files/air_traffic/technology/swim/governance/SCDS-Guideline-Document_v1.1_09.11.2024#page=7).
 
 Before updating, retain the previous binary and unit. Stop tais-shared,
-run `sudo tais/deploy/drain` with the outgoing Go binary and require an
-empty spool except for lock files. Install /tmp/tais as /opt/stars/tais
-and verify tais/deploy/tais-shared.service with systemd-analyze verify.
+run `sudo deploy/drain` with the outgoing Go binary and require an
+empty spool except for lock files. From the extracted directory run
+
+```sh
+sudo install -m 0755 tais /opt/stars/tais
+sudo systemd-analyze verify deploy/tais-shared.service
+```
+
 Keep the existing unit if unchanged. Reload systemd after any unit change.
 Start only tais-shared and verify one consumer per queue and verified keys
 through two five-minute windows. Reverse the procedure to restore the
