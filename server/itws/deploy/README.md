@@ -8,25 +8,37 @@ single streaming level-1 zstd uploader.
 
 ## Ubuntu 24.04 amd64
 
-From server/ on a matching builder use Go 1.25+, build-essential and cgo.
-The SDK bundles the native Solace library. Install ca-certificates and
-libssl3t64 on the instance. The recorder needs neither external compression
-tools nor an AWS CLI. TFR remains a separate module.
+## Obtain the tested release
+
+Use the **Go recorders** workflow on the reviewed revision. It runs on
+Ubuntu 24.04 x86-64 and bundles the exact tested cgo binary, unit, drain
+helper, public guides and SHA-256 manifest. No environment file, drop-in
+or credential is packaged. On a workstation with GitHub CLI access, set
+RUN_ID to the successful run for that revision. Check the run and its
+commit before accepting the archive. For a PR run the checkout may be
+GitHub's test merge. The workflow can also be dispatched after merge.
+
+```sh
+gh run view "$RUN_ID" -R jjplatzer/reds --json headSha,conclusion,url
+gh run download "$RUN_ID" -R jjplatzer/reds -n itws-linux-amd64
+shasum -a 256 itws-linux-amd64.tar.gz
+```
+
+Transfer the tarball securely to a fresh directory on Lightsail. Compare
+the outer digest with the workstation result before extraction. No Go or
+GCC installation is needed on Lightsail. Check for ca-certificates and
+libssl3t64. Run subsequent commands from this directory in the same shell.
 
 ```sh
 test "$(dpkg --print-architecture)" = amd64
-go mod verify
-go test -race ./...
-go vet ./...
-CGO_ENABLED=1 go build -trimpath -o /tmp/itws ./itws
-file /tmp/itws
-ldd /tmp/itws
-sha256sum /tmp/itws
+sha256sum itws-linux-amd64.tar.gz
+tar -xzf itws-linux-amd64.tar.gz
+sha256sum -c SHA256SUMS
+file itws
+ldd itws
 ```
 
-Transfer the binary and deployment files securely. Check the digest on
-the target. Commands below run from server/itws. Keep /etc/stars/itws.env
-root-owned mode 0600. Keep ITWS_QUEUE, ITWS_JMS_URL, ITWS_VPN, SCDS_USERNAME,
+Keep /etc/stars/itws.env root-owned mode 0600. Keep ITWS_QUEUE, ITWS_JMS_URL, ITWS_VPN, SCDS_USERNAME,
 SCDS_PASSWORD, ITWS_BUCKET and AWS_REGION unchanged. Confirm the FAA
 compressed TLS port and smfs:// or tcps:// URI. Transport compression is
 level 1. TLS 1.2 minimum, hostname, expiry and chain validation use
@@ -35,35 +47,56 @@ The service and offline drain use LoadCredential=aws and disable EC2 metadata.
 Require s3:PutObject and s3:GetObject on the existing itws/v1/* prefix.
 Do not change lifecycle, bucket access or historical objects.
 
-Review the effective unit and overrides locally. The supplied files assume
-the original dynamic itws account, StateDirectory=stars-itws, persistent
-/var/lib/stars-itws and an enabled /etc/systemd/system/itws.service.
-If the deployed account, credential source or paths differ, match the
-service, both drain procedures and rollback commands before proceeding.
-Check broker queue retention and free space. Save queue depth and recent
-keys. Stop on any error.
+## Preflight and backup
+
+The existing dynamic user is reds-itws-recorder. StateDirectory=stars-itws
+(mode 0700) manages /var/lib/stars-itws via /var/lib/private/stars-itws.
+Use the public path and leave the symlink and ownership alone. The unit
+retains TimeoutStopSec=90 and MemoryMax=1G. Recheck the approximately
+70 GiB free space and broker retention before stopping. Record recent
+keys, backlog and the original enablement state. If originally disabled, use start instead of enable --now. Stop on any error.
+
+Inspect the actual unit and aws.conf privately on Lightsail. Do not copy
+secrets into logs. Confirm the fragment path below. Use a fresh backup
+directory and record its path for rollback.
 
 ```sh
-systemctl show itws -p FragmentPath -p DropInPaths -p User -p DynamicUser -p StateDirectory -p UnitFileState
+set -eu
+unit=reds-itws-recorder.service
+base=/etc/systemd/system
+dropin=$base/$unit.d/aws.conf
+systemctl show "$unit" -p FragmentPath -p DropInPaths -p User -p DynamicUser -p StateDirectory -p UnitFileState
+sudo systemctl cat "$unit"
+sudo cat "$dropin"
+sudo readlink -f /var/lib/stars-itws
 df -h /var/lib
-sudo install -m 0755 /tmp/itws /opt/stars/itws
-sudo systemd-analyze verify deploy/itws.service
-sudo install -d -m 0700 /root/itws-before-go
-sudo cp -an /etc/systemd/system/itws.service /etc/stars/itws.env /root/itws-before-go/
+backup=$(sudo mktemp -d /root/itws-before-go.XXXXXXXX)
+echo "$backup"
+sudo cp -a "$base/$unit" "$dropin" /etc/stars/itws.env "$backup/"
+sudo cmp "$dropin" "$backup/aws.conf"
+sudo cmp "$base/$unit" "$backup/$unit"
+sudo install -m 0755 itws /opt/stars/itws
+sudo systemd-analyze verify "deploy/$unit"
 ```
 
-Keep a separate backup of any drop-ins and the original credential file.
-Check that backups are current before use. Do not remove any existing JAR,
-runtime, AWS CLI or rollback files from Lightsail during migration.
+Compare the credential ID and source, environment settings, resets and
+any other directives with the new unit. It already loads
+`aws:/etc/stars/awscredentials` and sets `AWS_SHARED_CREDENTIALS_FILE=%d/aws`.
+Drop-ins are applied after the unit. Do not layer duplicate credential IDs
+or conflicting overrides. The commands below assume inspection confirms
+that aws.conf is fully superseded. If it contains needed settings, reconcile
+them before proceeding and preserve the original separately. The transient
+drains do not inherit service drop-ins. Confirm both use the inspected
+credential source and identity. Back up the credential source securely.
+Retain all server JARs, JDK 21, AWS CLI v2 and backups for rollback.
 
 ## Historical cutover only
 
 The retired ITWS JAR at f923c52 **has no drain option**. Launching its
 Main with --drain would attach a consumer. Use the following temporary
 adapter only for that version. It locks and recovers the old spool and
-calls the original uploader without invoking Main. Compile it before
-stopping the service on an isolated JDK 21 builder with a copy of the
-outgoing JAR. Transfer only Drain.class to /opt/stars/itws-rollback/
+calls the original uploader without invoking Main. The adapter compiled against the deployed JAR but has not run
+on production. If rebuilding, use JDK 21 with the outgoing JAR. Transfer only Drain.class to /opt/stars/itws-rollback/
 (mode 0644, root-owned). Keep the original /opt/stars/itws.jar in place.
 
 ```sh
@@ -88,21 +121,40 @@ JAVA
 javac --release 21 -cp itws.jar Drain.java
 ```
 
+The adapter takes the same exclusive lock before constructing Spool.
+Recovery truncates incomplete final lines, forces complete lines and seals
+them as .ready. Upload.send recreates upload.zst, uses conditional PUT
+and checks SHA-256 via HEAD even after PreconditionFailed. Cleanup follows
+a match. A lost PUT response can require another drain. There is no retry
+loop in this adapter. A local test against f923c52 with a stub CLI verified
+lock contention, torn tails, lost responses, checksum mismatch and retry.
+
 Stop the old unit and verify zero broker consumers. Temporarily disable
 boot activation. Run the adapter under the original identity. Ensure AWS
 CLI v2 is on the transient unit PATH. A previously committed PUT with
 a lost HEAD must be retried using the original encoder.
 
 ```sh
-sudo systemctl disable --now itws.service
-systemctl show itws -p ActiveState -p MainPID   # inactive, 0
-sudo systemd-run --unit=itws-outgoing --wait --collect --pipe --uid=itws \
+sudo systemctl disable --now "$unit"
+systemctl show "$unit" -p ActiveState -p MainPID   # inactive, 0
+sudo find -L /var/lib/stars-itws -maxdepth 1 -type f -printf '%f\n'
+```
+
+Inspect before continuing. If upload.zst exists without its source journal,
+or matching .open and .ready names coexist, stop and investigate before
+recovery can overwrite them. Confirm no upload subprocess remains.
+
+```sh
+test "$(systemctl show -p ActiveState --value "$unit")" = inactive
+sudo systemd-run --unit=reds-itws-recorder-outgoing --wait --collect --pipe --uid=reds-itws-recorder \
   -p DynamicUser=yes -p StateDirectory=stars-itws -p StateDirectoryMode=0700 \
   -p EnvironmentFile=/etc/stars/itws.env -p UMask=0077 \
   -p LoadCredential=aws:/etc/stars/awscredentials \
   --setenv=ITWS_SPOOL=/var/lib/stars-itws --setenv=AWS_EC2_METADATA_DISABLED=true \
   --setenv=AWS_PAGER= /bin/sh -ec '
     export AWS_SHARED_CREDENTIALS_FILE="$CREDENTIALS_DIRECTORY/aws"
+    test -r "$AWS_SHARED_CREDENTIALS_FILE"
+    test -n "$ITWS_BUCKET"
     exec /usr/bin/java -cp /opt/stars/itws-rollback:/opt/stars/itws.jar Drain'
 sudo find -L /var/lib/stars-itws -type f ! -name lock ! -name aws.log -print
 ```
@@ -120,11 +172,13 @@ alone cannot verify S3 access.
 
 ```sh
 sudo deploy/drain
-sudo install -m 0644 deploy/itws.service /etc/systemd/system/
+# Only after confirming aws.conf is fully superseded and backed up
+sudo mv "$dropin" "$backup/aws.conf.disabled"
+sudo install -m 0644 "deploy/$unit" "$base/$unit"
 sudo systemctl daemon-reload
-systemctl show itws -p ExecStart
-sudo systemctl enable --now itws
-sudo journalctl -fu itws
+systemctl show "$unit" -p ExecStart -p DropInPaths -p User
+sudo systemctl enable --now "$unit"
+sudo journalctl -fu "$unit"
 ```
 
 Confirm one nationwide flow, decreasing backlog, advancing received and
@@ -137,10 +191,10 @@ a backward seek through the boundary.
 
 ```sh
 aws s3api head-object --bucket "$ITWS_BUCKET" --key "$KEY" --checksum-mode ENABLED
-systemctl show itws -p NRestarts -p CPUUsageNSec -p MemoryCurrent -p MemoryPeak
-pid=$(systemctl show itws -p MainPID --value)
+systemctl show "$unit" -p NRestarts -p CPUUsageNSec -p MemoryCurrent -p MemoryPeak
+pid=$(systemctl show "$unit" -p MainPID --value)
 sudo grep -E '^(Rss|Pss|Anonymous):' /proc/"$pid"/smaps_rollup
-group=$(systemctl show itws -p ControlGroup --value)
+group=$(systemctl show "$unit" -p ControlGroup --value)
 cat /sys/fs/cgroup"$group"/{cpu.stat,memory.current,memory.peak,memory.stat}
 ```
 
@@ -157,15 +211,18 @@ Keep the entire spool and retry with the same binary on any failure.
 Never start the previous service until the pending-file check is empty.
 
 ```sh
-sudo systemctl disable --now itws
+sudo systemctl disable --now "$unit"
 sudo deploy/drain
 sudo find -L /var/lib/stars-itws -type f ! -name lock ! -name aws.log -print
 # Continue only if empty
-sudo cp -a /root/itws-before-go/itws.service /etc/systemd/system/
+# Use the recorded backup path and preflight variables
+sudo cp -a "$backup/$unit" "$base/$unit"
+sudo cp -a "$backup/aws.conf" "$dropin"
+sudo cmp "$backup/aws.conf" "$dropin"
 sudo systemctl daemon-reload
-systemctl show itws -p ExecStart
-sudo systemctl enable --now itws
-sudo journalctl -fu itws
+systemctl show "$unit" -p ExecStart -p DropInPaths -p User
+sudo systemctl enable --now "$unit"
+sudo journalctl -fu "$unit"
 ```
 
 Verify the restored command, single consumer, backlog, keys and playback.
@@ -181,7 +238,7 @@ The SDK callback hands off in queue order without an application buffer.
 The pinned SDK stops and resumes its persistent flow at 50/40 queued
 messages with additional native messages in flight (default transport
 window 255). This is a count bound, not a byte ceiling. Check native
-memory with real traffic. No application memory limit is imposed.
+memory with real traffic. The 1 GiB service limit applies to the whole cgroup.
 
 Each delivery is encoded once and copied to every sorted, unique site.
 Open files are capped at 128. Eviction or rollover syncs before sealing.

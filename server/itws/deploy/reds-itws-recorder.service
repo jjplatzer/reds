@@ -4,7 +4,7 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
-User=itws
+User=reds-itws-recorder
 DynamicUser=yes
 StateDirectory=stars-itws
 StateDirectoryMode=0700
@@ -16,6 +16,7 @@ Environment=AWS_EC2_METADATA_DISABLED=true
 Environment=GOMAXPROCS=2
 ExecStart=/opt/stars/itws
 TimeoutStopSec=90
+MemoryMax=1G
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectSystem=strict

@@ -1,4 +1,27 @@
-# Historical ITWS comparison
+# ITWS recorder measurements
+
+## Production Java baseline
+
+Measured on Ubuntu 24.04 amd64 Lightsail with the nationwide subscription.
+These measurements include live traffic and service overhead.
+
+| Metric | Measurement |
+|---|---:|
+| Uptime | 33.424 hours |
+| CPU time | 27,119.45 seconds |
+| Mean CPU utilization | 22.54% of one core |
+| Tasks | 18 |
+| Restarts | 0 |
+| Current cgroup memory | 207.11 MiB |
+| Peak cgroup memory | 240.89 MiB |
+| Approximate cgroup working set | 198.14 MiB |
+| Anonymous memory | 192.48 MiB |
+| Filesystem cache | 8.97 MiB |
+| Process RSS | 192.84 MiB |
+| Process PSS | 188.98 MiB |
+| Swap | 0 MiB |
+
+## Accelerated offline replay
 
 The test used the two full UTC windows beginning 2026-12-12 18:00 and
 18:05 from the existing nationwide archive. There were 68 parts, 34 sites,
@@ -35,9 +58,7 @@ for every product in each tree. Both decoded and constructed 845 grids.
 Allocation totals are main-thread allocated bytes for Java (130071680)
 and Go process TotalAlloc (39162904). These scopes differ and exclude
 native SDK allocations. CLI startup dominates the old drain. The results
-cannot predict steady-state CPU, PSS or cgroup working set. The production
-reference provided for the old recorder is 22.5% of one core and 220 MiB
-current / 241 MiB peak cgroup memory, including page cache. See README for
+cannot predict steady-state CPU, PSS or cgroup working set. See README for
 Linux measurement instructions. No authenticated production test was run.
 
 The Go SDK supplies user properties through GetProperties. Replay supplied

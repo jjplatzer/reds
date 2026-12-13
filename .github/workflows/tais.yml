@@ -1,5 +1,6 @@
 name: Go recorders
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - server/tais/**
@@ -32,7 +33,7 @@ jobs:
           go test -race ./...
           go vet ./...
           CGO_ENABLED=1 go build -trimpath -o /tmp/tais ./tais
-          CGO_ENABLED=1 go build -trimpath -o /tmp/itws ./itws
+          CGO_ENABLED=1 go build -trimpath -buildvcs=false -o /tmp/itws ./itws
           ldd /tmp/itws
           file /tmp/tais
           ldd /tmp/tais
@@ -100,16 +101,39 @@ jobs:
 
       - name: Check single nationwide flow startup, SIGTERM and offline drain
         run: |
+          unit=reds-itws-recorder.service
           sudo install /tmp/itws /opt/stars/itws
-          sudo install -m 0644 ../itws/deploy/itws.service /etc/systemd/system/
+          sudo install -m 0644 "../itws/deploy/$unit" /etc/systemd/system/
           sudo sed 's/TAIS_/ITWS_/g' /etc/stars/tais-shared.env | sudo tee /etc/stars/itws.env >/dev/null
           echo ITWS_QUEUE=nationwide | sudo tee -a /etc/stars/itws.env
-          sudo systemd-analyze verify /etc/systemd/system/itws.service
+          sudo systemd-analyze verify "/etc/systemd/system/$unit"
           sudo systemctl daemon-reload
-          sudo systemctl start itws
+          sudo systemctl start "$unit"
           sleep 2
-          sudo systemctl is-active itws
-          sudo systemctl stop itws
-          test "$(sudo systemctl show -p ExecMainStatus --value itws)" = 0
-          sudo journalctl -u itws | grep queue=nationwide
+          sudo systemctl is-active "$unit"
+          test "$(systemctl show -p User --value "$unit")" = reds-itws-recorder
+          test "$(sudo readlink -f /var/lib/stars-itws)" = /var/lib/private/stars-itws
+          if sudo ../itws/deploy/drain > /tmp/drain.log 2>&1; then exit 1; fi
+          grep -F "Stop $unit before draining" /tmp/drain.log
+          sudo systemctl stop "$unit"
+          test "$(sudo systemctl show -p ExecMainStatus --value "$unit")" = 0
+          sudo journalctl -u "$unit" | grep queue=nationwide
           sudo ../itws/deploy/drain
+
+      - name: Package the tested binary and public deployment files
+        working-directory: server/itws
+        run: |
+          release=$(mktemp -d)
+          mkdir "$release/deploy"
+          install -m 0755 /tmp/itws "$release"/
+          install -m 0755 deploy/drain "$release"/deploy/
+          install -m 0644 deploy/{reds-itws-recorder.service,README.md,benchmark.md} "$release"/deploy/
+          cd "$release"
+          sha256sum itws deploy/* > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          tar -czf /tmp/itws-linux-amd64.tar.gz itws deploy SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: itws-linux-amd64
+          path: /tmp/itws-linux-amd64.tar.gz
+          if-no-files-found: error
