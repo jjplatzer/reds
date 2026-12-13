@@ -6,6 +6,9 @@ After=network-online.target
 [Service]
 User=stars-tais
 EnvironmentFile=/etc/stars/tais-shared.env
+LoadCredential=aws:/etc/stars/awscredentials
+Environment=AWS_SHARED_CREDENTIALS_FILE=%d/aws
+Environment=AWS_EC2_METADATA_DISABLED=true
 Environment=GOMAXPROCS=2
 ExecStart=/opt/stars/tais --queues /etc/stars/tais-queues.json
 TimeoutStopSec=90
@@ -17,7 +20,7 @@ ProtectKernelTunables=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 CapabilityBoundingSet=
-ReadWritePaths=/var/lib/tais
+ReadWritePaths=/var/lib/tais-shared
 Restart=always
 RestartSec=10
 UMask=0077
