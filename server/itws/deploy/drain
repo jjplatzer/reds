@@ -1,0 +1,18 @@
+#!/bin/sh
+# Use the same dynamic identity, state directory and credential as reds-itws-recorder.service.
+set -eu
+test "$(systemctl show -p LoadState --value reds-itws-recorder.service)" = loaded &&
+    test "$(systemctl show -p ActiveState --value reds-itws-recorder.service)" = inactive || {
+    echo "Stop reds-itws-recorder.service before draining" >&2
+    exit 1
+}
+exec systemd-run --unit=reds-itws-recorder-drain --wait --collect --pipe --uid=reds-itws-recorder \
+    -p DynamicUser=yes -p StateDirectory=stars-itws -p StateDirectoryMode=0700 \
+    -p EnvironmentFile=/etc/stars/itws.env -p UMask=0077 \
+    -p LoadCredential=aws:/etc/stars/awscredentials \
+    --setenv=ITWS_SPOOL=/var/lib/stars-itws --setenv=AWS_EC2_METADATA_DISABLED=true \
+    /bin/sh -ec '
+        export AWS_SHARED_CREDENTIALS_FILE="$CREDENTIALS_DIRECTORY/aws"
+        test -r "$AWS_SHARED_CREDENTIALS_FILE"
+        exec /opt/stars/itws --drain
+    '

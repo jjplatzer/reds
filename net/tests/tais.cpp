@@ -38,6 +38,30 @@ QByteArray row(QString stamp, int sequence, QString writer = "a",
 class TaisTest : public QObject {
   Q_OBJECT
  private slots:
+  void itwsArchive() {
+    QTemporaryDir dir;
+    QFile file(QFINDTESTDATA("../../server/itws/testdata/product.jsonl"));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto line = file.readAll();
+    const auto start =
+        QDateTime::fromString("2026-11-26T16:10:00Z", Qt::ISODate)
+            .toSecsSinceEpoch();
+    const std::atomic_bool cancelled{false};
+    for (const QString& site : {QStringLiteral("SDF"), QStringLiteral("N90")}) {
+      part(dir, start, 1, line, false, "itws/v1/" + site);
+      const auto window =
+          loadWindow({dir.path(), {}, true}, site, start, {}, cancelled);
+      QCOMPARE(window->events.size(), 1);
+      const auto& event = window->events.front();
+      QCOMPARE(event.facility, site);
+      QCOMPARE(event.sequence, 1);
+      QCOMPARE(event.receivedNs, (start + 299) * billion);
+      QCOMPARE(
+          event.body,
+          QJsonDocument::fromJson(line).object()["body"].toString().toUtf8());
+    }
+  }
+
   void independentPlans() {
     const auto stamp = [](int seconds) {
       return QDateTime::fromSecsSinceEpoch(midnight + seconds, QTimeZone::utc())

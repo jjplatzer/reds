@@ -1,8 +1,12 @@
-name: TAIS recorder
+name: Go recorders
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - server/tais/**
+      - server/itws/**
+      - server/internal/recorder/**
+      - server/go.*
       - .github/workflows/tais.yml
 permissions:
   contents: read
@@ -19,15 +23,18 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
-          go-version-file: server/tais/go.mod
-          cache-dependency-path: server/tais/go.sum
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
       - name: Build and test natively
         run: |
           test "$(uname -m)" = x86_64
+          cd ..
           go mod verify
           go test -race ./...
           go vet ./...
-          CGO_ENABLED=1 go build -trimpath -o /tmp/tais .
+          CGO_ENABLED=1 go build -trimpath -o /tmp/tais ./tais
+          CGO_ENABLED=1 go build -trimpath -buildvcs=false -o /tmp/itws ./itws
+          ldd /tmp/itws
           file /tmp/tais
           ldd /tmp/tais
       - name: Exercise the unit on the disposable runner
@@ -52,22 +59,6 @@ jobs:
           SCDS_USERNAME=fixture
           SCDS_PASSWORD=fixture
           ENV
-          # Check the rollback command without shipping the retired recorder.
-          cat > /tmp/Drain.java <<'JAVA'
-          import java.nio.file.*;
-          class Drain {
-            public static void main(String[] args) throws Exception {
-              if (!java.util.Arrays.equals(args, new String[]{"--drain", "/etc/stars/tais-queues.json"}) ||
-                  !"true".equals(System.getenv("AWS_EC2_METADATA_DISABLED")) ||
-                  !Files.readString(Path.of(System.getenv("AWS_SHARED_CREDENTIALS_FILE"))).contains("aws_access_key_id=fixture"))
-                throw new AssertionError();
-            }
-          }
-          JAVA
-          javac --release 17 /tmp/Drain.java
-          jar cfe /tmp/drain.jar Drain -C /tmp Drain.class
-          sudo install -m 0644 /tmp/drain.jar /opt/stars/tais-shared.jar
-          sudo deploy/drain java
           sudo mkdir /etc/stars/trust
           sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
             -addext 'subjectAltName=IP:127.0.0.1' -keyout /etc/stars/test.key -out /etc/stars/trust/test.pem
@@ -107,3 +98,42 @@ jobs:
           sudo systemctl is-active tais-shared
           test "$(sudo systemctl show -p NRestarts --value tais-shared)" = 0
           sudo journalctl -u tais-shared | grep 'verified tais/v1/N90/.*-second.jsonl.zst'
+
+      - name: Check single nationwide flow startup, SIGTERM and offline drain
+        run: |
+          unit=reds-itws-recorder.service
+          sudo install /tmp/itws /opt/stars/itws
+          sudo install -m 0644 "../itws/deploy/$unit" /etc/systemd/system/
+          sudo sed 's/TAIS_/ITWS_/g' /etc/stars/tais-shared.env | sudo tee /etc/stars/itws.env >/dev/null
+          echo ITWS_QUEUE=nationwide | sudo tee -a /etc/stars/itws.env
+          sudo systemd-analyze verify "/etc/systemd/system/$unit"
+          sudo systemctl daemon-reload
+          sudo systemctl start "$unit"
+          sleep 2
+          sudo systemctl is-active "$unit"
+          test "$(systemctl show -p User --value "$unit")" = reds-itws-recorder
+          test "$(sudo readlink -f /var/lib/stars-itws)" = /var/lib/private/stars-itws
+          if sudo ../itws/deploy/drain > /tmp/drain.log 2>&1; then exit 1; fi
+          grep -F "Stop $unit before draining" /tmp/drain.log
+          sudo systemctl stop "$unit"
+          test "$(sudo systemctl show -p ExecMainStatus --value "$unit")" = 0
+          sudo journalctl -u "$unit" | grep queue=nationwide
+          sudo ../itws/deploy/drain
+
+      - name: Package the tested binary and public deployment files
+        working-directory: server/itws
+        run: |
+          release=$(mktemp -d)
+          mkdir "$release/deploy"
+          install -m 0755 /tmp/itws "$release"/
+          install -m 0755 deploy/drain "$release"/deploy/
+          install -m 0644 deploy/{reds-itws-recorder.service,README.md,benchmark.md} "$release"/deploy/
+          cd "$release"
+          sha256sum itws deploy/* > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          tar -czf /tmp/itws-linux-amd64.tar.gz itws deploy SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: itws-linux-amd64
+          path: /tmp/itws-linux-amd64.tar.gz
+          if-no-files-found: error
