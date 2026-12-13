@@ -4,16 +4,28 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
+User=itws
 DynamicUser=yes
 StateDirectory=stars-itws
 StateDirectoryMode=0700
 EnvironmentFile=/etc/stars/itws.env
 Environment=ITWS_SPOOL=/var/lib/stars-itws
-Environment=AWS_PAGER=
-ExecStart=/usr/bin/java -Xms64m -Xmx512m -XX:+ExitOnOutOfMemoryError -jar /opt/stars/itws.jar
+LoadCredential=aws:/etc/stars/awscredentials
+Environment=AWS_SHARED_CREDENTIALS_FILE=%d/aws
+Environment=AWS_EC2_METADATA_DISABLED=true
+Environment=GOMAXPROCS=2
+ExecStart=/opt/stars/itws
+TimeoutStopSec=90
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
 Restart=always
 RestartSec=15
-MemoryMax=1G
 UMask=0077
 NoNewPrivileges=yes
 

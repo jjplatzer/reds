@@ -1,4 +1,4 @@
-package main
+package recorder
 
 import (
 	"bytes"
@@ -43,7 +43,7 @@ func (q *queue) record(in incoming) (int, error) {
 	m := in.msg
 	q.sequence++
 	q.stats.received.Add(1)
-	d := delivery{Version: 1, Received: in.received.UTC(), Queue: q.Queue, Writer: q.writer, Sequence: q.sequence, Redelivered: m.IsRedelivered()}
+	d := delivery{metadata: metadata{Version: 1, Received: in.received.UTC(), Queue: q.Queue, Writer: q.writer, Sequence: q.sequence, Redelivered: m.IsRedelivered()}}
 	if d.Redelivered {
 		q.stats.redelivered.Add(1)
 	}
@@ -55,6 +55,10 @@ func (q *queue) record(in incoming) (int, error) {
 	if t, ok := m.GetSenderTimestamp(); ok {
 		d.Timestamp = t.UnixMilli()
 	}
+	limit := maxPayload
+	if q.feed == ITWS {
+		limit = itwsLimit
+	}
 	var size int
 	if text, ok := m.GetPayloadAsString(); ok {
 		if !utf8.ValidString(text) {
@@ -63,7 +67,7 @@ func (q *queue) record(in incoming) (int, error) {
 		size = len(text)
 		d.Body = text
 		d.Encoding = "text"
-		if size <= maxPayload {
+		if q.feed == TAIS && size <= limit {
 			d.Root, d.Facility = header(strings.NewReader(text))
 		}
 	} else if data, ok := m.GetPayloadAsBytes(); ok {
@@ -73,17 +77,20 @@ func (q *queue) record(in incoming) (int, error) {
 		}
 		d.Body = data
 		d.Encoding = "base64"
-		if size <= maxPayload {
+		if q.feed == TAIS && size <= limit {
 			d.Root, d.Facility = header(bytes.NewReader(data))
 		}
 	} else {
 		return 0, errors.New("unsupported Solace body")
 	}
 	q.stats.payloadBytes.Add(uint64(size))
-	if size > maxPayload {
-		return 0, errors.New("delivery exceeds 10 MiB")
+	if size > limit {
+		return 0, fmt.Errorf("delivery exceeds %d bytes", limit)
 	}
-	return size, q.disk.append(&d)
+	if q.feed == ITWS {
+		return size, q.disk.weather(&d, m.GetProperties())
+	}
+	return size, q.disk.write(d.Received, []string{d.Facility}, &d)
 }
 
 const maxBatch = 64

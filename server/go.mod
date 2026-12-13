@@ -1,4 +1,4 @@
-module reds/server/tais
+module reds/server
 
 go 1.25.0
 

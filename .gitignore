@@ -59,8 +59,8 @@ coverage.out
 # CIFP converter binary and temporary resources
 /cifp2stars
 .cifp2stars-*
-/server/tais/target/
-/server/itws/target/
+/server/tais/tais
+/server/itws/itws
 
 # Local reference documents and optional generated data
 /docs/*.pdf

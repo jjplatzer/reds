@@ -1,9 +1,8 @@
-package main
+package recorder
 
 import (
 	"bytes"
 	"encoding/json"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -24,7 +23,7 @@ const (
 	reserve    = 256 << 20
 )
 
-type delivery struct {
+type metadata struct {
 	Version     int       `json:"version"`
 	Received    time.Time `json:"receivedAt"`
 	Sequence    uint64    `json:"sequence"`
@@ -33,72 +32,18 @@ type delivery struct {
 	ID          *string   `json:"messageId"`
 	Timestamp   int64     `json:"jmsTimestamp"`
 	Redelivered bool      `json:"redelivered"`
-	Root        *string   `json:"root"`
-	Facility    string    `json:"facility"`
-	Encoding    string    `json:"encoding"`
-	Body        any       `json:"body"`
 }
 
-// Only inspect direct children. Most messages have src before the first
-// record, so parsing stops before the large track and flight-plan sections.
-func header(r io.Reader) (*string, string) {
-	dec := xml.NewDecoder(r)
-	var root *string
-	site := "unknown"
-	for {
-		tok, err := dec.Token()
-		if err != nil {
-			break
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			name := t.Name.Local
-			if root == nil {
-				root = &name
-				continue
-			}
-			if name != "src" && name != "srcTracon" && name != "tracon" {
-				if dec.Skip() != nil {
-					return root, site
-				}
-				continue
-			}
-			var value string
-			if dec.DecodeElement(&value, &t) != nil {
-				return root, site
-			}
-			value = strings.ToUpper(strings.TrimSpace(value))
-			if !validSite(value) {
-				continue
-			}
-			if name == "src" {
-				return root, value
-			}
-			if site == "unknown" || name == "srcTracon" {
-				site = value
-			}
-		case xml.EndElement:
-			return root, site
-		}
-	}
-	return root, site
-}
-
-func validSite(s string) bool {
-	if len(s) == 0 || len(s) > 12 {
-		return false
-	}
-	for _, c := range s {
-		if !(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
-			return false
-		}
-	}
-	return true
+type delivery struct {
+	metadata
+	Root     *string `json:"root"`
+	Facility string  `json:"facility"`
+	Encoding string  `json:"encoding"`
+	Body     any     `json:"body"`
 }
 
 type segment struct {
 	file  *os.File
-	enc   *json.Encoder
 	size  int64
 	dirty bool
 }
@@ -110,7 +55,31 @@ func (s *segment) Write(data []byte) (int, error) {
 	return n, err
 }
 
+// Do not retain a directory-sized listing during a long S3 outage.
+func scan(dir string, visit func(string) error) error {
+	f, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	for {
+		names, err := f.Readdirnames(128)
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		for _, name := range names {
+			if err := visit(name); err != nil {
+				return err
+			}
+		}
+	}
+}
+
 type spool struct {
+	free      func(string) (int64, error)
 	dir       string
 	lock      *os.File
 	active    map[string]*segment
@@ -135,22 +104,17 @@ func openSpool(dir string, wake chan<- struct{}) (*spool, error) {
 		f.Close()
 		return nil, fmt.Errorf("lock %s: %w", dir, err)
 	}
-	s := &spool{dir: dir, lock: f, active: make(map[string]*segment), wake: wake}
-	files, err := os.ReadDir(dir)
-	if err == nil {
-		for _, file := range files {
-			path := filepath.Join(dir, file.Name())
-			switch {
-			case strings.HasSuffix(path, ".open"):
-				err = s.recover(path)
-			case strings.HasSuffix(path, ".ready.zst.tmp"):
-				err = os.Remove(path)
-			}
-			if err != nil {
-				break
-			}
+	s := &spool{free: available, dir: dir, lock: f, active: make(map[string]*segment), wake: wake}
+	err = scan(dir, func(name string) error {
+		path := filepath.Join(dir, name)
+		switch {
+		case strings.HasSuffix(name, ".open"):
+			return s.recover(path)
+		case strings.HasSuffix(name, ".ready.zst.tmp"):
+			return os.Remove(path)
 		}
-	}
+		return nil
+	})
 	if err != nil {
 		f.Close()
 		return nil, err
@@ -247,40 +211,71 @@ func (s *spool) rotate(now time.Time) error {
 	return nil
 }
 
-func (s *spool) append(d *delivery) error {
-	if err := s.rotate(d.Received); err != nil {
+// json.Encoder writes a complete line in one call. Fan it out before
+// returning ownership to the queue. A partial failure leaves the group unacked.
+type partitions struct {
+	s     *spool
+	at    time.Time
+	sites []string
+}
+
+func (p partitions) Write(line []byte) (int, error) {
+	for _, site := range p.sites {
+		if err := p.s.append(p.at, site, line); err != nil {
+			return 0, err
+		}
+	}
+	return len(line), nil
+}
+
+func (s *spool) write(at time.Time, sites []string, record any) error {
+	enc := json.NewEncoder(partitions{s, at, sites})
+	enc.SetEscapeHTML(false)
+	return enc.Encode(record)
+}
+
+func (s *spool) append(at time.Time, site string, line []byte) error {
+	if err := s.rotate(at); err != nil {
 		return err
 	}
-	if s.budget <= 0 || !d.Received.Before(s.nextCheck) {
-		var stat syscall.Statfs_t
-		if err := syscall.Statfs(s.dir, &stat); err != nil {
+	if s.budget < int64(len(line)) || !at.Before(s.nextCheck) {
+		free, err := s.free(s.dir)
+		if err != nil {
 			return err
 		}
-		free := int64(stat.Bavail) * int64(stat.Bsize)
-		// Allow for JSON escaping and one record crossing the size boundary.
-		s.budget = min(4<<20, free-reserve-6*maxPayload)
+		// Reserve space for this encoded line before each site copy.
+		s.budget = min(4<<20, free-reserve-int64(len(line)))
 		if s.budget <= 0 {
 			return errors.New("low spool space; delivery unacknowledged")
 		}
-		s.nextCheck = d.Received.Add(time.Second)
+		s.nextCheck = at.Add(time.Second)
 	}
-	a := s.active[d.Facility]
+	a := s.active[site]
 	if a == nil {
-		name := fmt.Sprintf("%d_%s_%s.open", s.start.Unix(), d.Facility, uuid.NewString())
+		// Bound open descriptors even if products continually introduce new sites.
+		if len(s.active) >= 128 {
+			for id, part := range s.active {
+				if err := s.seal(part); err != nil {
+					return err
+				}
+				delete(s.active, id)
+				break
+			}
+		}
+		name := fmt.Sprintf("%d_%s_%s.open", s.start.Unix(), site, uuid.NewString())
 		f, err := os.OpenFile(filepath.Join(s.dir, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
 			return err
 		}
 		a = &segment{file: f}
-		a.enc = json.NewEncoder(a)
-		a.enc.SetEscapeHTML(false)
-		s.active[d.Facility] = a
+
+		s.active[site] = a
 		if err = syncDir(s.dir); err != nil {
 			return err
 		}
 	}
 	before := a.size
-	if err := a.enc.Encode(d); err != nil {
+	if _, err := a.Write(line); err != nil {
 		return err
 	}
 	s.budget -= a.size - before
@@ -288,11 +283,13 @@ func (s *spool) append(d *delivery) error {
 		if err := s.seal(a); err != nil {
 			return err
 		}
-		delete(s.active, d.Facility)
+		delete(s.active, site)
 	}
 	return nil
 }
 
+// A group may span many sites. Closed parts were synced by seal.
+// No ACK is issued unless every dirty open part also reaches disk.
 func (s *spool) sync() error {
 	for _, a := range s.active {
 		if !a.dirty {
@@ -315,4 +312,12 @@ func (s *spool) restart() error {
 		delete(s.active, site)
 	}
 	return nil
+}
+
+func available(dir string) (int64, error) {
+	var stat syscall.Statfs_t
+	if err := syscall.Statfs(dir, &stat); err != nil {
+		return 0, err
+	}
+	return int64(stat.Bavail) * int64(stat.Bsize), nil
 }

@@ -1,4 +1,4 @@
-package main
+package recorder
 
 import (
 	"bytes"
@@ -32,16 +32,21 @@ type uploader struct {
 	wake   chan struct{}
 }
 
-func archiveKey(name string) (string, error) {
-	fields := strings.Split(strings.TrimSuffix(name, ".ready"), "_")
-	if len(fields) != 3 || (!validSite(fields[1]) && fields[1] != "unknown") || fields[2] == "" {
+func (feed Feed) archiveKey(name string) (string, error) {
+	stamp, rest, ok := strings.Cut(strings.TrimSuffix(name, ".ready"), "_")
+	i := strings.LastIndexByte(rest, '_')
+	if !ok || i <= 0 || i == len(rest)-1 {
 		return "", fmt.Errorf("invalid spool name %s", name)
 	}
-	sec, err := strconv.ParseInt(fields[0], 10, 64)
+	site, id := rest[:i], rest[i+1:]
+	if site != "unknown" && ((feed == TAIS && !validSite(site)) || (feed == ITWS && !weatherCode.MatchString(site))) {
+		return "", fmt.Errorf("invalid site %s", site)
+	}
+	sec, err := strconv.ParseInt(stamp, 10, 64)
 	if err != nil {
 		return "", err
 	}
-	return "tais/v1/" + fields[1] + "/" + time.Unix(sec, 0).UTC().Format("2006/01/02/15/1504") + "-" + fields[2] + ".jsonl.zst", nil
+	return strings.ToLower(feed.prefix()) + "/v1/" + site + "/" + time.Unix(sec, 0).UTC().Format("2006/01/02/15/1504") + "-" + id + ".jsonl.zst", nil
 }
 
 // JSON strings escape newlines, so each LF terminates one delivery.
@@ -85,8 +90,8 @@ func compress(path string, level int, count *lines) (string, error) {
 	return digest, syncDir(filepath.Dir(path))
 }
 
-func (u *uploader) send(ctx context.Context, path, digest string, stats *counters) error {
-	key, err := archiveKey(filepath.Base(path))
+func (u *uploader) send(ctx context.Context, path, digest string, q *queue) error {
+	key, err := q.feed.archiveKey(filepath.Base(path))
 	if err != nil {
 		return err
 	}
@@ -140,8 +145,8 @@ func (u *uploader) send(ctx context.Context, path, digest string, stats *counter
 		}
 	}
 	if err = os.Remove(path); err == nil {
-		stats.archived.Add(uint64(count))
-		stats.compressedBytes.Add(uint64(info.Size()))
+		q.stats.archived.Add(uint64(count))
+		q.stats.compressedBytes.Add(uint64(info.Size()))
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -160,35 +165,31 @@ func (u *uploader) send(ctx context.Context, path, digest string, stats *counter
 func (u *uploader) drain(ctx context.Context, queues []*queue) error {
 	var failure error
 	for _, q := range queues {
-		files, err := os.ReadDir(q.Spool)
-		if err != nil {
-			return err
-		}
-		// ReadDir sorts names. A saved artifact immediately follows its raw
-		// journal. A crash after verified journal removal leaves just the
-		// artifact, which can still be retried under the same conditional key.
-		for i := 0; i < len(files); i++ {
-			name := files[i].Name()
-			if strings.HasSuffix(name, ".ready") && i+1 < len(files) &&
-				strings.HasPrefix(files[i+1].Name(), name+".") && strings.HasSuffix(files[i+1].Name(), ".zst") {
-				i++
-				name = files[i].Name()
-			}
-			var digest string
-			if base, suffix, ok := strings.Cut(name, ".ready."); ok && strings.HasSuffix(suffix, ".zst") {
-				name = base + ".ready"
-				digest = strings.TrimSuffix(suffix, ".zst")
-			} else if !strings.HasSuffix(name, ".ready") {
-				continue
-			}
+		// Retry saved artifacts (including interrupted cleanup) before
+		// compressing any raw journals. Only this worker creates artifacts.
+		err := scan(q.Spool, func(name string) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			err = u.send(ctx, filepath.Join(q.Spool, name), digest, &q.stats)
-			if err != nil {
-				failure = err
-				break
+			base, suffix, ok := strings.Cut(name, ".ready.")
+			if !ok || !strings.HasSuffix(suffix, ".zst") {
+				return nil
 			}
+			return u.send(ctx, filepath.Join(q.Spool, base+".ready"), strings.TrimSuffix(suffix, ".zst"), q)
+		})
+		if err == nil {
+			err = scan(q.Spool, func(name string) error {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				if !strings.HasSuffix(name, ".ready") {
+					return nil
+				}
+				return u.send(ctx, filepath.Join(q.Spool, name), "", q)
+			})
+		}
+		if err != nil {
+			failure = errors.Join(failure, fmt.Errorf("%s: %w", q.Queue, err))
 		}
 	}
 	return failure

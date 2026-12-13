@@ -1,4 +1,4 @@
-package main
+package recorder
 
 import (
 	"bytes"
@@ -201,7 +201,7 @@ func TestQueues(t *testing.T) {
 	t.Setenv("AWS_REGION", "us-east-1")
 	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
 	t.Setenv("OTHER", "")
-	check(t, run(context.Background(), []string{"--drain", path}))
+	check(t, TAIS.run(context.Background(), []string{"--drain", path}))
 	qs, _, err := readQueues([]string{"--queues", path})
 	check(t, err)
 	t.Setenv("TAIS_JMS_URL", "smfs://primary:55443")
@@ -234,7 +234,7 @@ func TestInterruptedCleanup(t *testing.T) {
 	check(t, err)
 	raw, err := os.ReadFile(path + "." + digest + ".zst")
 	check(t, err)
-	key, err := archiveKey(filepath.Base(path))
+	key, err := TAIS.archiveKey(filepath.Base(path))
 	check(t, err)
 	check(t, os.Remove(path))
 	u := uploader{client: &store{t: t, parts: map[string][]byte{key: raw}}, bucket: "test", level: 1}

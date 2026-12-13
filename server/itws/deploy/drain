@@ -1,0 +1,17 @@
+#!/bin/sh
+# Use the same dynamic identity, state directory and credential as itws.service.
+set -eu
+test "$(systemctl show -p ActiveState --value itws.service)" = inactive || {
+    echo "Stop itws.service before draining" >&2
+    exit 1
+}
+exec systemd-run --unit=itws-drain --wait --collect --pipe --uid=itws \
+    -p DynamicUser=yes -p StateDirectory=stars-itws -p StateDirectoryMode=0700 \
+    -p EnvironmentFile=/etc/stars/itws.env -p UMask=0077 \
+    -p LoadCredential=aws:/etc/stars/awscredentials \
+    --setenv=ITWS_SPOOL=/var/lib/stars-itws --setenv=AWS_EC2_METADATA_DISABLED=true \
+    /bin/sh -ec '
+        export AWS_SHARED_CREDENTIALS_FILE="$CREDENTIALS_DIRECTORY/aws"
+        test -r "$AWS_SHARED_CREDENTIALS_FILE"
+        exec /opt/stars/itws --drain
+    '
