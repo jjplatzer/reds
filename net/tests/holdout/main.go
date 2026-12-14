@@ -93,13 +93,22 @@ func cases(rows []report, w io.Writer) error {
 }
 
 func run() error {
+	if len(os.Args) == 3 && os.Args[1] == "calibrate" {
+		return calibrate(os.Args[2])
+	}
+	if len(os.Args) == 3 && os.Args[1] == "outages" {
+		return outages(os.Args[2])
+	}
+	if len(os.Args) == 3 && os.Args[1] == "freeze" {
+		return freeze(os.Args[2])
+	}
 	if len(os.Args) == 2 && os.Args[1] == "diagnostics" {
 		return diagnostics(os.Stdin)
 	}
 	if len(os.Args) == 2 && os.Args[1] == "pool" {
 		return aggregate(os.Stdin)
 	}
-	if len(os.Args) == 5 && (os.Args[2] == "inventory" || os.Args[2] == "prepare" || os.Args[2] == "study") {
+	if len(os.Args) == 5 && (os.Args[2] == "phase" || os.Args[2] == "inventory" || os.Args[2] == "prepare" || os.Args[2] == "study") {
 		return study(os.Args[1], os.Args[2], os.Args[3], os.Args[4])
 	}
 	if len(os.Args) != 3 && len(os.Args) != 5 {

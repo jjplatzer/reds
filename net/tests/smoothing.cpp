@@ -185,10 +185,38 @@ std::optional<Curve> cubic(const adsb::Slice& slice, Frame frame, qint64 begin,
   return c;
 }
 }  // namespace
+// True headings and wind-from directions are clockwise from north. Require
+// simultaneous wind and TAS closure before assuming locally steady wind.
+std::optional<QPointF> acceleration(const Supplement& m, QPointF ground,
+                                    int sensor) {
+  constexpr double rad = std::numbers::pi / 180;
+  double speed = norm(ground);
+  if (!(speed >= 30 && speed < 350)) return {};
+  if (sensor == 1 && std::abs(m.rate) <= 6) {
+    auto a = QPointF(ground.y(), -ground.x()) * (m.rate * rad);
+    if (norm(a) <= 7) return a;
+  }
+  if (sensor == 2 && std::abs(m.bank) <= 35 && m.tas >= 60 && m.tas <= 700 &&
+      m.windSpeed >= 0 && m.windSpeed <= 200 && m.heading >= 0 &&
+      m.heading <= 360 && m.windFrom >= 0 && m.windFrom <= 360) {
+    auto unit = [&](double d) {
+      return QPointF(std::sin(d * rad), std::cos(d * rad));
+    };
+    auto air = unit(m.heading);
+    if (norm((air * m.tas - unit(m.windFrom) * m.windSpeed) * knot - ground) <
+        10)
+      return QPointF(air.y(), -air.x()) * (9.80665 * std::tan(m.bank * rad));
+  }
+  return {};
+}
 
 std::optional<Curve> smooth(TrajectoryAnchor a, TrajectoryAnchor b,
                             const adsb::Slice& slice, Model model,
-                            bool velocity, double noise) {
+                            bool velocity, double noise, Tuning tuning) {
+  if (!(tuning.position > 0 && tuning.velocity > 0 && tuning.bias > 0 &&
+        std::abs(tuning.correlation) < 1 &&
+        std::isfinite(tuning.position + tuning.velocity + tuning.bias + noise)))
+    return {};
   Frame frame(a.position, b.position);
   auto end = frame.local(b.position);
   double duration = (b.timeMs - a.timeMs) / 1000.;
@@ -224,8 +252,8 @@ std::optional<Curve> smooth(TrajectoryAnchor a, TrajectoryAnchor b,
     s.x[1] = residual ? QPointF{} : end / duration;
     s.p[1][1] = residual ? 25 : 40000;
     s.p[2][2] = 16;
-    s.p[3][3] = s.p[4][4] = 225;
-    s.p[3][4] = s.p[4][3] = 112.5;
+    s.p[3][3] = s.p[4][4] = tuning.bias;
+    s.p[3][4] = s.p[4][3] = tuning.bias * tuning.correlation;
     auto anchorVelocity = [&](TrajectoryAnchor anchor) {
       if (velocity && !residual && anchor.velocity &&
           norm(*anchor.velocity) <= 800)
@@ -245,7 +273,8 @@ std::optional<Curve> smooth(TrajectoryAnchor a, TrajectoryAnchor b,
       // Dense samples may reuse receiver state. Reduce their information rate.
       double inflation = std::max(1., 3 / dt);
       observe(s, {1, 0, 0, 1 - u, u},
-              frame.local(i->position) - offset(i->timeMs), 144 * inflation);
+              frame.local(i->position) - offset(i->timeMs),
+              tuning.position * inflation);
       auto m = i->motion;
       if (velocity && m.speed >= 0 && m.track >= 0 && m.nacV != 0) {
         double theta = m.track * std::numbers::pi / 1800;
@@ -253,7 +282,14 @@ std::optional<Curve> smooth(TrajectoryAnchor a, TrajectoryAnchor b,
             QPointF(std::sin(theta), std::cos(theta)) * (m.speed * knot / 10);
         if (residual)
           v -= (offset(i->timeMs + 1) - offset(i->timeMs - 1)) * 500;
-        observe(s, {0, 1}, v, 9 * inflation);
+        std::optional<QPointF> acc;
+        if (ca && tuning.extras) {
+          auto it = tuning.extras->find(i->timeMs - tuning.shift);
+          if (it != tuning.extras->end())
+            acc = acceleration(it->second, v, tuning.sensor);
+        }  // Split the row information budget when sharing a velocity vector.
+        observe(s, {0, 1}, v, tuning.velocity * inflation * (acc ? 1.25 : 1));
+        if (acc) observe(s, {0, 0, 1}, *acc, 20 * inflation);
       }
       steps.push_back({i->timeMs, s});
     }

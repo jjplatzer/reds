@@ -2,6 +2,7 @@
 
 #include <QtTest>
 
+#include "calibration.h"
 #include "smoothing.h"
 using namespace stars::net;
 namespace {
@@ -23,6 +24,49 @@ adsb::Slice slice() {
 class AssistedTest : public QObject {
   Q_OBJECT
  private slots:
+  void calibrationInputs() {
+    using namespace experiment;
+    auto data = slice();
+    auto x = features(a, b, data, {});
+    QCOMPARE(x[6], 1.);
+    QCOMPARE(x[11], 0.);
+    Extras extra{{6000, {0, 0, 0, 0, 0, 0, -1, 3}}};
+    x = features(a, b, data, extra);
+    QCOMPARE(x[11], -1.);
+    QCOMPARE(x[10], 3. / 7);
+    QVERIFY(sizeof(Supplement) == 32);
+  }
+  void normalAcceleration() {
+    using namespace experiment;
+    const QPointF north(0, 100);
+    Supplement m{1, 15, 200, 0, static_cast<float>(200 - 100 / knot), 0, 0, 0};
+    auto a = acceleration(m, north, 1);
+    QVERIFY(a);
+    QVERIFY(std::abs(a->x() - 1.745329) < 1e-5);
+    QCOMPARE(a->y(), 0.);
+    auto bank = acceleration(m, north, 2);
+    QVERIFY(bank && bank->x() > 2.6 && bank->x() < 2.7);
+    m.windSpeed = -999;
+    QVERIFY(!acceleration(m, north, 2));
+    m.windSpeed = 90;
+    QVERIFY(!acceleration(m, north, 2));
+    m.rate = -1;
+    QVERIFY(acceleration(m, north, 1)->x() < 0);
+    m.rate = -999;
+    QVERIFY(!acceleration(m, north, 1));
+  }
+  void covarianceGuards() {
+    using namespace experiment;
+    auto data = slice();
+    QVERIFY(!smooth(a, b, data, Model::CA, true, 1, {0}));
+    QVERIFY(!smooth(a, b, data, Model::CA, true, 1, {144, 9, 225, 1.1}));
+    auto fixed = smooth(a, b, data, Model::CA, true, 1);
+    Extras extra;
+    auto missing = smooth(a, b, data, Model::CA, true, 1,
+                          {144, 9, 225, .5, &extra, 1, -156});
+    QVERIFY(fixed && missing);
+    QCOMPARE(fixed->at(5701), missing->at(5701));
+  }
   void derivativeCorrection() {
     using namespace experiment;
     auto data = slice();

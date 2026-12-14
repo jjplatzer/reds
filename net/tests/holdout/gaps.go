@@ -73,6 +73,7 @@ func blocks(rows []report, tune bool, w io.Writer) error {
 		}
 	}
 	slices.SortStableFunc(jobs, func(a, b block) int { return strings.Compare(a.id, b.id) })
+	var prevID string
 	for _, job := range jobs {
 		g := job.g
 		if selected != nil && job.band != 0 {
@@ -83,6 +84,13 @@ func blocks(rows []report, tune bool, w io.Writer) error {
 				}
 			}
 			fmt.Fprintln(os.Stderr, "segment", job.band, mask)
+		}
+		if phaseData != nil && prevID != job.id {
+			prevID = job.id
+			fmt.Fprintln(w, "metadata", len(phaseData[job.id]))
+			for _, line := range phaseData[job.id] {
+				fmt.Fprintln(w, line)
+			}
 		}
 		fmt.Fprintln(w, job.id, job.band, g[len(g)-1].receipt/1000, len(g))
 		for _, r := range g {

@@ -1,4 +1,6 @@
 #pragma once
+#include <map>
+
 #include "net/adsbfusion.h"
 
 namespace stars::net {
@@ -18,6 +20,19 @@ struct Frame {
   QPointF local(QPointF p) const;
 };
 enum class Model { CV, CA, Residual, Cubic };
+// Experimental sparse metadata stays outside the production trace cache.
+struct Supplement {
+  float rate, bank, tas, heading, windSpeed, windFrom;
+  int phase, category;
+};
+using Extras = std::map<qint64, Supplement>;
+struct Tuning {
+  double position = 144, velocity = 9, bias = 225, correlation = .5;
+  const Extras* extras = nullptr;
+  int sensor = 0, shift = 0;
+};
+std::optional<QPointF> acceleration(const Supplement& m, QPointF ground,
+                                    int sensor);
 struct Knot {
   qint64 time;
   QPointF p, v;
@@ -30,6 +45,6 @@ struct Curve {
 // validation.
 std::optional<Curve> smooth(TrajectoryAnchor a, TrajectoryAnchor b,
                             const adsb::Slice& slice, Model model,
-                            bool velocity, double noise);
+                            bool velocity, double noise, Tuning tuning = {});
 }  // namespace experiment
 }  // namespace stars::net
