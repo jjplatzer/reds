@@ -63,32 +63,51 @@ projection coefficients from resolved vertices once to preserve arithmetic
 and avoid serializing platform-specific floating-point results. Projection,
 altitude matching and tie-breaking at the aircraft position stay in C++.
 
-## Cycle 2612 validation
+## Reproduce cycle 2612 parity and performance
 
-On macOS arm64, a temporary Release harness linked the application's Qt
-resources and invoked the loaders from `d4435ce` and this version separately.
-The original reference was identical for both. The comparison enumerated every
-old name in sorted order and queried the new index, then walked each airport's
-ordered finals. A byte comparison of the dumps matched all 72,776 waypoints,
-8,918 finals, 22,077 vertices and 13,159 legs including 63 RF arcs. Dumps
-included IDs, runway, coordinates, cumulative distances, three altitude fields,
-leg origins, directions, cosines, lengths, radii, angles, sweeps and turn flags.
-Floating-point fields used hexadecimal output. The pool holds 78,679 points.
+Run the developer tool from the repository root on macOS or Linux. It uses
+Python 3 (standard library), Git, the OCaml tools above, CMake 3.21+ with a
+single-configuration generator, C++20 and Qt 6.5+ Core. Set CMAKE_PREFIX_PATH
+if needed for Qt. The project’s usual Zstandard CMake lookup applies.
+
+```sh
+git cat-file -e d4435ce^{commit}  # Fetch history first in a shallow clone
+python3 cmd/cifp2stars/benchmark/run.py
+```
+
+The script extracts the legacy sources and compressed FAA cycle from
+`d4435cedf1c8da4717ec4ecdbc96e6059f72d7df` via Git. It runs the current
+compiler on that exact input, even after the repository advances to another
+cycle. No FAA download or checkout switch is needed. Two separate Release
+executables link the Qt resource loader and their respective navigation
+product. This standalone CMake project has no application build target.
+Temporary sources, builds, Dune output, resources and dumps are removed on exit.
+
+Each executable enumerates its own waypoint index and airports. The compiled
+reader looks up every RNAV key. Both emit coordinates, ordered procedure
+and runway IDs, vertices, cumulative distances, altitude fields and every leg's
+origin, direction, cosine, length, radius, angles and turn flag. Floating-point
+fields use hexadecimal output. The script compares through the end of both
+streams, exits nonzero on any difference and prints the first differing lines.
+This detects extra and missing entries as well as geometry and tie-order changes.
+
+The macOS arm64 run matched all 72,776 waypoints, 8,918 finals, 22,077 vertices
+and 13,159 legs including 63 RF arcs. The pool holds 78,679 points.
 
 | Metric | Raw reader | Compiled reader |
 |---|---:|---:|
 | Embedded zstd bytes | 7,190,904 | 1,094,988 |
 | Decoded bytes | 53,253,476 | 1,877,834 |
-| Load both navigation products | 222.34 ms | 7.78 ms |
-| Peak process RSS | 139.20 MiB | 24.11 MiB |
-| Post-load process RSS | 81.56 MiB | 23.83 MiB |
-| RSS retained above pre-load baseline | 67.72 MiB | 9.91 MiB |
+| Load both navigation products | 219.40 ms | 7.34 ms |
+| Peak process RSS | 137.12 MiB | 21.41 MiB |
+| Post-load process RSS | 79.48 MiB | 21.41 MiB |
+| RSS retained above pre-load baseline | 67.88 MiB | 9.73 MiB |
 
 Medians of 11 fresh processes after one warm-up, loading waypoints then finals
 with both results retained. Timings use a steady clock and exclude dump generation
-and UI startup. Peak RSS uses wait4, retained RSS uses Mach task info immediately
-before and after loading. RSS includes allocator and mapped pages. These are
+and UI startup. Peak RSS uses getrusage. The tool samples RSS via Mach task info
+or Linux `/proc/self/statm` immediately before and after loading. RSS includes allocator and mapped pages. These are
 navigation costs only. With OCaml 5.2.1, Dune 3.17.1 and zstd 1.6.0, five warm
-runs gave median 301 ms for the native compiler on uncompressed input and 407 ms
+runs gave median 292.8 ms for the native compiler on uncompressed input and 386.7 ms
 for the whole generation script with Dune already built. The comparison covers
 one FAA cycle. Future changes to FAA record conventions may require new rules.

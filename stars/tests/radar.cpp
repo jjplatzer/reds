@@ -430,14 +430,37 @@ class RadarTest : public QObject {
     QVERIFY(std::abs(jfk->y() - 40.63) < .02);
     QVERIFY(!aviation::lookupWaypoint("JFK000"));
     QVERIFY(!aviation::lookupWaypoint("?????"));
-    auto bytes =
+  }
+
+  void malformedNavigation() {
+    const auto bytes =
         readCompressedResource(":/resources/cfp/navigation.zst", 32 << 20);
-    const aviation::Navigation db(bytes);
-    QVERIFY_EXCEPTION_THROWN(db.point(0xffffffff), std::runtime_error);
-    bytes[7] = 2;
-    QVERIFY_EXCEPTION_THROWN(aviation::Navigation{bytes}, std::runtime_error);
-    QVERIFY_EXCEPTION_THROWN(aviation::Navigation{QByteArray()},
-                             std::runtime_error);
+    const auto corrupt = [&](qsizetype offset, quint32 value) {
+      auto copy = bytes;
+      qToBigEndian(value, copy.data() + offset);
+      return copy;
+    };
+    const auto rejects = [](const QByteArray& data) {
+      QVERIFY_THROWS_EXCEPTION(std::runtime_error, aviation::Navigation{data});
+    };
+    rejects({});
+    rejects(bytes.first(19));         // Incomplete header and point count.
+    rejects(corrupt(0, 0));           // Magic.
+    rejects(corrupt(4, 2));           // Unsupported version.
+    rejects(corrupt(8, 0));           // Empty index.
+    rejects(corrupt(8, 0xffffffff));  // Index overlaps coordinate pool.
+    rejects(corrupt(12, 0));          // Empty final table.
+    rejects(corrupt(bytes.size() - 4, 0));
+    rejects(corrupt(bytes.size() - 4, 0xffffffff));
+
+    // Point references are checked lazily. Corrupt the first index entry.
+    const auto count =
+        qFromBigEndian<quint32>(bytes.constData() + bytes.size() - 4);
+    const auto key = bytes.mid(16, 5).split('\0').first();
+    QVERIFY(aviation::Navigation(bytes).lookup(key));
+    const aviation::Navigation bad(corrupt(16 + 5, count));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, bad.lookup(key));
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, bad.point(0xffffffff));
   }
 
   void msawFinalApproach() {
