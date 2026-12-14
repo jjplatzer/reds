@@ -26,6 +26,17 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) error {
+	if len(args) > 0 {
+		switch args[0] {
+		case "install":
+			return installCommand(args[1:])
+		case "update":
+			if len(args) != 3 {
+				return fmt.Errorf("usage: crc2stars update WORK RELEASE")
+			}
+			return update("resources", args[1], args[2], download)
+		}
+	}
 	configDir, _ := os.UserConfigDir()
 	defaultInput := ""
 	if configDir != "" {
@@ -39,6 +50,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	tracons := fs.String("tracons", "", "optional comma-separated TRACON IDs (also accepted as positional arguments)")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: crc2stars [flags] [N90 A90 ...]")
+		fmt.Fprintln(stderr, "       crc2stars install [-cache DIR] MANIFEST DESTINATION")
+		fmt.Fprintln(stderr, "       crc2stars update WORK RELEASE")
 		fmt.Fprintln(stderr, "Without IDs, exports all installed facilities whose CRC type is Tracon or AtctTracon, plus MAF.")
 		fmt.Fprintln(stderr, "Put flags before positional IDs. Other AtctRapcon facilities and standalone towers are excluded.")
 		fs.PrintDefaults()
@@ -70,7 +83,11 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	catalog, err := readCatalog(*in)
+	return convert(*in, *out, *product, requested, stdout)
+}
+
+func convert(in, out, product string, requested []string, stdout io.Writer) error {
+	catalog, err := readCatalog(in)
 	if err != nil {
 		return err
 	}
@@ -85,26 +102,26 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	defer encoder.Close()
-	if err := os.MkdirAll(*out, 0o755); err != nil {
+	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
-	if *product == "config" {
-		return exportConfigs(*in, *out, selected, encoder, stdout)
+	if product == "config" {
+		return exportConfigs(in, out, selected, encoder, stdout)
 	}
 	total := 0
 	for _, facility := range selected {
-		data, count, err := encodeBundle(*in, facility)
+		data, count, err := encodeBundle(in, facility)
 		if err != nil {
 			return fmt.Errorf("%s (%s): %w", facility.ID, facility.ARTCC, err)
 		}
-		path := filepath.Join(*out, facility.ID+".json.zst")
+		path := filepath.Join(out, facility.ID+".json.zst")
 		if err := writeAtomic(path, encoder.EncodeAll(data, nil)); err != nil {
 			return fmt.Errorf("write %s: %w", path, err)
 		}
 		total += count
 		fmt.Fprintf(stdout, "wrote %s: %d video maps (%s)\n", path, count, facility.ARTCC)
 	}
-	fmt.Fprintf(stdout, "wrote %d TRACON bundles (%d video maps) under %s\n", len(selected), total, *out)
+	fmt.Fprintf(stdout, "wrote %d TRACON bundles (%d video maps) under %s\n", len(selected), total, out)
 	return nil
 }
 

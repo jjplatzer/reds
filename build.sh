@@ -41,7 +41,7 @@ Environment:
   CMAKE_BUILD_PARALLEL_LEVEL  Maximum parallel build jobs (default: 4)
   CMAKE_PREFIX_PATH          Additional dependency prefixes, e.g. a Qt installation
 
-Requires Python 3.9+, curl, CMake, a C++20 compiler, zlib, and Qt 6.5+ with Widgets, Svg, Network, Concurrent, and ShaderTools.
+Requires Go 1.25+, CMake, a C++20 compiler, zlib, and Qt 6.5+ with Widgets, Svg, Network, Concurrent, and ShaderTools.
 SDL3 and Zstandard are fetched automatically if not installed.
 Display emulation uses LittleCMS 2 (installed library or pinned source fallback).
 On macOS, CMake also produces the stars.app bundle in the build directory.
@@ -55,6 +55,11 @@ EOF
     esac
     shift
 done
+
+if ! command -v go >/dev/null 2>&1; then
+    echo "Go is required to install video maps." >&2
+    exit 1
+fi
 
 if ! command -v cmake >/dev/null 2>&1; then
     echo "CMake is required to build STARS." >&2

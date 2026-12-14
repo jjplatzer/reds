@@ -1,7 +1,8 @@
-// reds2stars converts REDS' STARS bitmap assets into SDL-ready texture bundles.
+// reds2stars converts REDS' STARS bitmaps and CA zones into playback resources.
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -34,15 +35,15 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if len(args) != 0 && !strings.HasPrefix(args[0], "-") {
 		command, args = args[0], args[1:]
 	}
-	if command != "all" && command != "fonts" && command != "cursors" {
-		return fmt.Errorf("unknown command %q; expected all, fonts, or cursors", command)
+	if command != "all" && command != "fonts" && command != "cursors" && command != "cazones" {
+		return fmt.Errorf("unknown command %q; expected all, fonts, cursors or cazones", command)
 	}
 	fs := flag.NewFlagSet("reds2stars", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	in := fs.String("in", "../reds", "REDS repository root (reads STARS assets only)")
-	out := fs.String("out", "resources", "output root; writes bmp/ and cur/ beneath it")
+	in := fs.String("in", "../reds", "REDS repository root")
+	out := fs.String("out", "resources", "output root; writes bmp/, cur/ or geo/ beneath it")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: reds2stars [all|fonts|cursors] [-in ../reds] [-out resources]")
+		fmt.Fprintln(stderr, "Usage: reds2stars [all|fonts|cursors|cazones] [-in ../reds] [-out resources]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -52,6 +53,13 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("expected nonempty -in and -out and no positional arguments after flags")
 	}
 	var files []outputFile
+	if command == "cazones" {
+		f, err := caZones(*in)
+		if err != nil {
+			return err
+		}
+		files = append(files, f)
+	}
 	if command == "all" || command == "fonts" {
 		f, err := fontFiles(*in)
 		if err != nil {
@@ -84,6 +92,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 }
 
 func writeAtomic(path string, data []byte) error {
+	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, data) {
+		return nil
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}

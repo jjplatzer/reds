@@ -66,13 +66,13 @@ altitude matching and tie-breaking at the aircraft position stay in C++.
 ## Reproduce cycle 2612 parity and performance
 
 Run the developer tool from the repository root on macOS or Linux. It uses
-Python 3 (standard library), Git, the OCaml tools above, CMake 3.21+ with a
+Go 1.25+, Git, the OCaml tools above, CMake 3.21+ with a
 single-configuration generator, C++20 and Qt 6.5+ Core. Set CMAKE_PREFIX_PATH
 if needed for Qt. The project’s usual Zstandard CMake lookup applies.
 
 ```sh
 git cat-file -e d4435ce^{commit}  # Fetch history first in a shallow clone
-python3 cmd/cifp2stars/benchmark/run.py
+go run ./cmd/cifp2stars/benchmark/run
 ```
 
 The script extracts the legacy sources and compressed FAA cycle from

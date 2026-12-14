@@ -84,7 +84,8 @@ else()
     set(stars_resource_dir "$<TARGET_FILE_DIR:stars>/resources")
 endif()
 add_custom_target(stars_maps
-    COMMAND "${Python3_EXECUTABLE}" "${stars_map_script}" "${stars_map_manifest}" "${stars_resource_dir}/videomaps"
+    COMMAND ${stars_map_install} "${stars_map_manifest}" "${stars_resource_dir}/videomaps"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     VERBATIM
 )
 add_dependencies(stars stars_maps)
