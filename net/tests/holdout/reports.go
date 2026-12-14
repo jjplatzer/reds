@@ -100,7 +100,7 @@ func readReports(r io.Reader, rows *[]report) error {
 		} else if err != nil {
 			return err
 		}
-		if e.Facility != "N90" {
+		if e.Facility != facility {
 			return fmt.Errorf("unexpected facility %s", e.Facility)
 		}
 		if e.Root != "" && e.Root != "TATrackAndFlightPlan" {
@@ -136,7 +136,7 @@ func readReports(r io.Reader, rows *[]report) error {
 		if src == "" {
 			src = strings.TrimSpace(doc.Tracon)
 		}
-		if !strings.EqualFold(src, "N90") {
+		if !strings.EqualFold(src, facility) {
 			continue
 		}
 		for _, t := range doc.Tracks {
@@ -187,7 +187,6 @@ func generations(rows []report, strict bool) [][]report {
 		}
 		return int(a.sequence - b.sequence)
 	})
-	const start = 1795449600_000000
 	current := map[string]report{}
 	dropped := map[string]int64{}
 	generation := map[string]int{}
@@ -213,12 +212,15 @@ func generations(rows []report, strict bool) [][]report {
 		if !r.position || r.receipt-r.stamp > 30e6 {
 			continue
 		}
+		if observed != nil && exists && !r.newTrack && prev.address == r.address && prev.stamp >= start && r.stamp < start+window && r.stamp-prev.stamp >= 10e6 && r.stamp-prev.stamp <= 120e6 {
+			observed = append(observed, []report{prev, r})
+		}
 		if !exists || strict && (r.newTrack || r.stamp-prev.stamp > 20e6 || r.address != prev.address) || r.stamp > prev.stamp && (r.newTrack || r.receipt-prev.stamp > 30e6 || r.address != "" && prev.address != "" && prev.address != r.address) {
 			generation[key] = len(groups)
 			groups = append(groups, nil)
 		}
 		current[key] = r
-		if r.stamp < start || r.stamp >= start+600e6 {
+		if r.stamp < start || r.stamp >= start+window {
 			continue
 		}
 		i := generation[key]

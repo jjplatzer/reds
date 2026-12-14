@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-var models = []string{"base", "production", "polyline", "CV", "CVv", "CA", "CAv", "residual"}
+var models = []string{"base", "production", "polyline", "CV", "CVv", "CA", "CAv", "residual", "cubic", "shifted", "shiftedCAv", "shiftedPolyline"}
 
 func blocks(rows []report, tune bool, w io.Writer) error {
 	const split = 1795449800_000000
@@ -27,6 +27,9 @@ func blocks(rows []report, tune bool, w io.Writer) error {
 			continue
 		}
 		id := address(g[0].address, g[0].address)
+		if selected != nil && !selected[id] {
+			continue
+		}
 		v, err := strconv.ParseUint(id, 16, 24)
 		if err != nil || (v%3 == 0) != tune {
 			continue
@@ -63,9 +66,24 @@ func blocks(rows []report, tune bool, w io.Writer) error {
 			}
 		}
 	}
+	for _, g := range observed {
+		id := address(g[0].address, g[0].address)
+		if selected[id] {
+			jobs = append(jobs, block{id, 0, g})
+		}
+	}
 	slices.SortStableFunc(jobs, func(a, b block) int { return strings.Compare(a.id, b.id) })
 	for _, job := range jobs {
 		g := job.g
+		if selected != nil && job.band != 0 {
+			mask := 0
+			for _, p := range fields[job.id] {
+				if p.ms > g[0].ms() && p.ms < g[len(g)-1].ms() {
+					mask |= p.mask
+				}
+			}
+			fmt.Fprintln(os.Stderr, "segment", job.band, mask)
+		}
 		fmt.Fprintln(w, job.id, job.band, g[len(g)-1].receipt/1000, len(g))
 		for _, r := range g {
 			fmt.Fprintln(w, r.anchor())
@@ -79,7 +97,7 @@ type metrics struct {
 	squares, along, cross, velocity, rough float64
 	velocities, blocks, used               int
 	pairs                                  []cluster
-	last                                   string
+	byID                                   map[string]int
 }
 
 func (m *metrics) add(id string, first bool, v []float64, ref float64) {
@@ -96,11 +114,16 @@ func (m *metrics) add(id string, first bool, v []float64, ref float64) {
 		m.velocities++
 	}
 	m.rough += v[5] * v[5]
-	if id != m.last {
-		m.last = id
+	if m.byID == nil {
+		m.byID = map[string]int{}
+	}
+	i, exists := m.byID[id]
+	if !exists {
+		i = len(m.pairs)
+		m.byID[id] = i
 		m.pairs = append(m.pairs, cluster{})
 	}
-	c := &m.pairs[len(m.pairs)-1]
+	c := &m.pairs[i]
 	c.n++
 	c.sum += ref - v[1]
 }
@@ -139,7 +162,7 @@ func aggregate(in io.Reader) error {
 		if len(f) != 5+6*len(models) {
 			return fmt.Errorf("invalid output")
 		}
-		var values [48]float64
+		values := make([]float64, 6*len(models))
 		for i, s := range f[5:] {
 			v, err := strconv.ParseFloat(s, 64)
 			if err != nil {
@@ -203,7 +226,11 @@ func gaps(rows []report, dir, split, q string) error {
 	if _, err = input.Seek(0, 0); err != nil {
 		return err
 	}
-	cmd := exec.Command(os.Args[2], dir, q)
+	scorer := os.Args[2]
+	if selected != nil {
+		scorer = os.Getenv("SCORER")
+	}
+	cmd := exec.Command(scorer, dir, q, strconv.FormatInt(start/1000, 10))
 	cmd.Stdin = input
 	cmd.Stderr = os.Stderr
 	out, err := cmd.StdoutPipe()
@@ -212,6 +239,25 @@ func gaps(rows []report, dir, split, q string) error {
 	}
 	if err = cmd.Start(); err != nil {
 		return err
+	}
+	if selected != nil {
+		raw, e := os.CreateTemp(os.Args[1], "scores")
+		if e != nil {
+			out.Close()
+			cmd.Wait()
+			return e
+		}
+		defer raw.Close()
+		defer os.Remove(raw.Name())
+		if err = aggregate(io.TeeReader(out, raw)); err != nil {
+			out.Close()
+			cmd.Wait()
+			return err
+		}
+		if err = cmd.Wait(); err != nil {
+			return err
+		}
+		return os.Rename(raw.Name(), os.Args[1]+"/scores")
 	}
 	if err = aggregate(out); err != nil {
 		out.Close()

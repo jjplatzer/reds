@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"os"
 	"strings"
 	"testing"
 )
@@ -71,5 +73,56 @@ func TestBlockBoundaries(t *testing.T) {
 	rows[2].address = "000002"
 	if err := blocks(rows, false, &out); err != nil || out.Len() != 0 {
 		t.Fatal("crossed identity change")
+	}
+}
+
+func TestPooledAircraft(t *testing.T) {
+	var m metrics
+	for _, id := range []string{"a", "b", "a"} {
+		m.add(id, true, []float64{1, 1, 1, 1, 1, 1}, 2)
+	}
+	if len(m.pairs) != 2 || m.pairs[0].n != 2 {
+		t.Fatal(m.pairs)
+	}
+}
+func TestObservedDoesNotBridgeDrop(t *testing.T) {
+	observed = [][]report{}
+	defer func() { observed = nil }()
+	var rows []report
+	for i, s := range []string{"", "drop", "", ""} {
+		t := start + int64(i)*15e6
+		rows = append(rows, report{status: s, stamp: t, receipt: t, position: true, address: "123456", number: "1"})
+	}
+	generations(rows, true)
+	if len(observed) != 1 || observed[0][0].stamp != start+30e6 {
+		t.Fatal(observed)
+	}
+}
+
+func TestRegistration(t *testing.T) {
+	var r registration
+	for _, u := range []float64{-120, 70, 100} {
+		r.add(4-u*.25, 5, u, 0, 10)
+	}
+	if r.lag() != -.25 {
+		t.Fatal(r)
+	}
+}
+
+type ignoredRange struct{}
+
+func (ignoredRange) RoundTrip(r *http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: 200, Status: "200 OK", Body: http.NoBody}, nil
+}
+
+func TestRefuseWholeArchive(t *testing.T) {
+	path := t.TempDir() + "/trace"
+	client := &http.Client{Transport: ignoredRange{}}
+	err := fetch(client, []part{{Size: 2000, URL: "https://github.com/adsblol/test"}}, traceEntry{Offset: 10, Size: 20}, path)
+	if err == nil || !strings.Contains(err.Error(), "bad range") {
+		t.Fatal(err)
+	}
+	if _, err = os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("published partial file")
 	}
 }
