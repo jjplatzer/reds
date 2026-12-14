@@ -126,6 +126,9 @@ func diagnose(path, id string, reports []report) error {
 			continue
 		}
 		// Evaluate raw registration before either endpoint is corrected.
+		if phaseData != nil {
+			extra(id, t, state, phase)
+		}
 		fields[id] = append(fields[id], presence{int64(math.Round(t * 1000)), mask})
 		if dt > 0 && dt <= 5 && src == source && int(bits)&2 == 0 {
 			for _, r := range reports {
@@ -139,6 +142,9 @@ func diagnose(path, id string, reports []report) error {
 				speed := math.Hypot(vx, vy)
 				if speed < 30 || math.Hypot(dx, dy) > 100 {
 					continue
+				}
+				if phaseData != nil {
+					fmt.Fprintln(os.Stderr, "quality", id, mask, dx, dy, vx, vy)
 				}
 				fmt.Fprintln(os.Stderr, "align", id, src, phase, (r.stamp-start)/60e6, dx, dy, vx, vy, (dx*vx+dy*vy)/(speed*speed), (r.receipt-r.stamp)/1e6)
 			}

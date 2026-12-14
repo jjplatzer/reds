@@ -47,6 +47,10 @@ func study(root, mode, site, stamp string) error {
 		return e
 	}
 	ids := map[string]bool{}
+	longest := map[string]int64{}
+	if mode == "outages" {
+		observed = [][]report{}
+	}
 	for _, g := range generations(rows, true) {
 		if len(g) < 3 {
 			continue
@@ -57,11 +61,27 @@ func study(root, mode, site, stamp string) error {
 			ids[id] = true
 		}
 	}
+	if mode == "outages" {
+		clear(ids)
+		for _, g := range observed {
+			if g[1].stamp-g[0].stamp > 20e6 {
+				id := address(g[0].address, g[0].address)
+				if id != "invalid" {
+					longest[id] = max(longest[id], g[1].stamp-g[0].stamp)
+					ids[id] = true
+				}
+			}
+		}
+	}
 	var keys []string
 	for id := range ids {
 		keys = append(keys, id)
 	}
 	slices.SortFunc(keys, func(a, b string) int {
+		// Oversample the longest observed intervals only in the coverage study.
+		if longest[a] != longest[b] {
+			return int(longest[b] - longest[a])
+		}
 		return strings.Compare(fmt.Sprintf("%x", sha256.Sum256([]byte(a))), fmt.Sprintf("%x", sha256.Sum256([]byte(b))))
 	})
 	selected = map[string]bool{}
@@ -72,6 +92,9 @@ func study(root, mode, site, stamp string) error {
 	dir := filepath.Join(root, "traces")
 	if mode == "inventory" {
 		return profile(rows, dir)
+	}
+	if mode == "phase" {
+		return phaseWindow(root, rows)
 	}
 	if mode == "study" {
 		if e = profile(rows, dir); e != nil {
