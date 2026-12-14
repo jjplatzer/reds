@@ -149,7 +149,8 @@ void score(const std::string& id, int band,
 }
 }  // namespace
 int main(int argc, char** argv) {
-  if (argc != 3 && argc != 4 && argc != 5) return 2;
+  if (argc < 3 || argc > 6 || (argc == 6 && std::string(argv[5]) != "accept"))
+    return 2;
   qint64 start = argc >= 4 ? std::stoll(argv[3]) : 1795449600000;
   std::ios::sync_with_stdio(false);
   std::cin.tie(nullptr);
@@ -159,9 +160,9 @@ int main(int argc, char** argv) {
   adsb::Slice slice, shifted;
   Calibration cal;
   Extras extras;
-  if (argc == 5) cal.load(argv[4]);
+  if (argc >= 5) cal.load(argv[4]);
   while (std::cin >> id) {
-    if (argc == 5 && id == "metadata") {
+    if (argc >= 5 && id == "metadata") {
       int n;
       if (!(std::cin >> n) || n < 0 || n > 50000) return 2;
       extras.clear();
@@ -186,20 +187,20 @@ int main(int argc, char** argv) {
         slice = adsb::decodeTrace(f.readAll(), QString::fromStdString(id),
                                   QDate(1970, 1, 1).addDays(start / 86400000),
                                   {}, start - 100000, start + 700000);
-      if (argc != 5) {
+      if (argc < 5) {
         shifted = slice;
         for (auto& point : shifted.points) point.timeMs -= 156;
       }
     }
     std::vector<TrajectoryAnchor> block;
     for (int i = 0; i < count; i++) block.push_back(read());
-    if (argc == 5) {
-      evaluate(cal, extras, id, band, block, receipt, slice);
+    if (argc >= 5) {
+      evaluate(cal, extras, id, band, block, receipt, slice, argc == 6);
       continue;
     }
     score(id, band, block, receipt, slice, shifted, std::stod(argv[2]));
   }
-  if (argc == 5) return std::cin.eof() ? 0 : 1;
+  if (argc >= 5) return std::cin.eof() ? 0 : 1;
   std::cerr << "accepted blocks " << acceptedBlocks
             << " CPU seconds (CV CVv CA CAv residual cubic shifted shiftedCAv)";
   for (auto value : cpu) std::cerr << " " << value;

@@ -4,6 +4,7 @@ include(../cmake/recording.cmake)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${recording_config}")
 add_library(stars_net STATIC
     adsbfusion.cpp adsb.cpp adsbcache.cpp adsbhttp.cpp adsbindex.cpp adsbtrace.cpp
+    smoothing.cpp smoothing.h reconstruction.cpp reconstruction.h
     trajectory.cpp trajectory.h track.cpp track.h archive.cpp archive.h tais.cpp tais.h
 )
 target_compile_definitions(stars_net PRIVATE STARS_ADSB_RETENTION_DAYS=${retention_days})

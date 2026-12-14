@@ -50,6 +50,58 @@ net::RadarTrack track(int second = 0, QString number = "7") {
 class FusionTest : public QObject {
   Q_OBJECT
  private slots:
+  void segmentCache() {
+    using namespace net::adsb;
+    using namespace net::adsb::test;
+    QTemporaryDir dir;
+    Options options;
+    options.disk.root = dir.path();
+    options.disk.days = 100000;
+    options.offline = true;
+    const auto day =
+        QDateTime::fromMSecsSinceEpoch(base, QTimeZone::utc()).date();
+    QJsonArray rows;
+    QList<net::Delivery> events;
+    for (int i = 0; i <= 42; i++) {
+      if (!i || i >= 5) events.append(measured(i, 0, {}, "abc123"));
+      rows.append(QJsonArray{i, 40. + (i == 2 ? .0001 : 0), point(i).x(), 0,
+                             165, 90, 0, 0, 0, "adsb_icao"});
+      if (i >= 5)
+        rows.append(QJsonArray{i + .5, 40., point(i).x() + .0005, 0, 165, 90, 0,
+                               0, 0, "adsb_icao"});
+    }
+    auto gz = encoded(
+        {{"timestamp", base / 1000}, {"icao", "abc123"}, {"trace", rows}},
+        true);
+    auto packed =
+        encoded(indexObject({gz.size()}, {entry("abc123", 0, gz.size())}, day));
+    auto index = decodeIndex(packed, day);
+    QVERIFY(options.disk.store(indexKey(day), day, packed));
+    QVERIFY(options.disk.store(index.traceKey(index.entries.front()), day, gz));
+    Service service(options);
+    QObject owner;
+    Fusion f;
+    f.setMode(ReconstructionMode::Hz2);
+    f.setAssistance(true, &service, &owner);
+    auto snapshots = window(events);
+    auto tick = [&](int i) {
+      auto target = track(i);
+      target.report.address = "abc123";
+      f.update(snapshots, {{"7", target}}, base + i * 1000 + 500, 0, true);
+    };
+    QTRY_VERIFY((tick(0), f.counts().accepted > 0 && f.display("7")));
+    auto first = f.display("7")->position;
+    auto count = f.counts().accepted;
+    tick(0);
+    QCOMPARE(f.counts().accepted, count);
+    for (int i = 5; i < 40; i++) tick(i);
+    auto filled = f.counts().accepted;
+    QVERIFY(filled >= count + 32);
+    tick(0);
+    QVERIFY(f.counts().accepted > filled);
+    QVERIFY(f.display("7"));
+    QCOMPARE(f.display("7")->position, first);
+  }
   void assistance() {
     using namespace net::adsb;
     using namespace net::adsb::test;
