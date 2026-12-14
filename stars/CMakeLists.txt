@@ -45,6 +45,8 @@ if(BUILD_TESTING)
     set_target_properties(stars_fusion_tests PROPERTIES AUTOMOC ON)
     target_link_libraries(stars_fusion_tests PRIVATE stars_scope Qt6::Test stars_zstd ZLIB::ZLIB)
     add_test(NAME stars_fusion COMMAND stars_fusion_tests)
+    qt_add_executable(stars_continuity EXCLUDE_FROM_ALL tests/continuity.cpp)
+    target_link_libraries(stars_continuity PRIVATE stars_scope)
 
     qt_add_executable(stars_dcb_tests tests/dcb.cpp)
     set_target_properties(stars_dcb_tests PROPERTIES AUTOMOC ON)
