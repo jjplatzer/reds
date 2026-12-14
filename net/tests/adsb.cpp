@@ -137,6 +137,36 @@ struct Archive {
 class AdsbTest : public QObject {
   Q_OBJECT
  private slots:
+  void kinematics() {
+    auto doc = trace();
+    doc["trace"] = QJsonArray{
+        QJsonArray{0, 40, -73, 500, 123.4, 359.9, 0, 0,
+                   QJsonObject{{"nac_p", 9}, {"nac_v", 2}}, "adsb_icao"},
+        QJsonArray{1, 40, -73, 500, 0, QJsonValue(), 0, 0, QJsonValue(),
+                   "adsr_icao"},
+        QJsonArray{2, 40, -73, 500, 120, 40, 1, 0, QJsonValue(), "adsb_icao"},
+        QJsonArray{3, 40, -73, 500, 801, -5, 0, 0,
+                   QJsonObject{{"nac_p", 12}, {"nac_v", 5}}, "adsb_icao"},
+        QJsonArray{4, 40, -73, 500, 100, 10, 0, 0, QJsonValue(), "mlat"},
+        QJsonArray{5, 40, -73, 500, 100, 10, 0, 0, QJsonValue(), "adsb_icao"},
+        QJsonArray{5, 40, -73, 500, 101, 12, 0, 0, QJsonValue(), "adsb_icao"}};
+    const auto s =
+        decodeTrace(pack(QJsonDocument(doc).toJson(), true), "abc001", today(),
+                    {}, midnight(), midnight() + 6000);
+    QCOMPARE(s.points.size(), 7u);
+    QCOMPARE(s.points[0].motion.speed, 1234);
+    QCOMPARE(s.points[0].motion.track, 3599);
+    QCOMPARE(s.points[0].motion.nacP, 9);
+    QCOMPARE(s.points[0].motion.nacV, 2);
+    QCOMPARE(s.points[1].motion.speed, 0);
+    for (size_t i = 1; i < s.points.size(); ++i) {
+      auto m = s.points[i].motion;
+      QCOMPARE(m.track, -1);
+      QCOMPARE(m.nacP, -1);
+      QCOMPARE(m.nacV, -1);
+      if (i > 1) QCOMPARE(m.speed, -1);
+    }
+  }
   void identifiers() {
     QCOMPARE(normalizeIcao(u" 00Af09 ").value(), "00af09");
     for (auto s : {"000000", "ffffff", "fffffg", "~ab1234", "", "01234",

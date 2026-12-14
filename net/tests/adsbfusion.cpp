@@ -1,6 +1,8 @@
 #include "net/adsbfusion.h"
 
 #include <QtTest>
+
+#include "smoothing.h"
 using namespace stars::net;
 namespace {
 constexpr double scale = 60. * 1852;
@@ -21,6 +23,51 @@ adsb::Slice slice() {
 class AssistedTest : public QObject {
   Q_OBJECT
  private slots:
+  void smoother() {
+    using namespace experiment;
+    auto data = slice();
+    data.points[1].timeMs += 137;
+    for (auto model : {Model::CV, Model::CA, Model::Residual}) {
+      for (bool velocity : {false, true}) {
+        auto path = smooth(a, b, data, model, velocity, 1);
+        QVERIFY(path);
+        QCOMPARE(path->at(a.timeMs), QPointF());
+        QCOMPARE(path->at(b.timeMs),
+                 Frame(a.position, b.position).local(b.position));
+        QVERIFY(path->at(3500).y() > 0);
+        QVERIFY(std::isfinite(path->at(6011).x()));
+      }
+    }
+    data.points[2].breakBefore = true;
+    QVERIFY(!smooth(a, b, data, Model::CA, true, 1));
+  }
+  void extendedRecovery() {
+    using namespace experiment;
+    adsb::Slice data{"test", QDate(1970, 1, 1), 0, 130000, {}};
+    for (int i = 0; i <= 12; ++i) {
+      adsb::Observation obs{1000 + 10000 * i,
+                            {1000. * i / scale, 0},
+                            0,
+                            adsb::Source::Adsb,
+                            i == 0,
+                            true};
+      obs.motion.speed = 1944;
+      obs.motion.track = 900;
+      data.points.push_back(obs);
+    }
+    TrajectoryAnchor start{1000, {}, {}},
+        finish{121000, data.points.back().position, {}};
+    QVERIFY(!RecoveryPath::between(start, finish, 121000, data));
+    QVERIFY(RecoveryExperiment::check(start, finish, 121000, data));
+    QVERIFY(!RecoveryExperiment::check(start, finish, 121001, data));
+    for (auto model : {Model::CV, Model::CA, Model::Residual}) {
+      auto curve = smooth(start, finish, data, model, true, 1);
+      QVERIFY(curve);
+      QVERIFY(std::abs(curve->at(51000).x() - 5000) < .01);
+    }
+    data.points[4].ambiguous = true;
+    QVERIFY(!RecoveryExperiment::check(start, finish, 121000, data));
+  }
   void precision() {
     for (bool hermite : {false, true}) {
       auto first = a, last = b;

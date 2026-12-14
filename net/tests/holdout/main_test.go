@@ -48,3 +48,28 @@ func TestMalformed(t *testing.T) {
 		t.Fatal("accepted truncated scorer output")
 	}
 }
+
+func TestBlockBoundaries(t *testing.T) {
+	const start = 1795449800_000000
+	var rows []report
+	for i := range 5 {
+		ts := start + int64(i)*5e6
+		rows = append(rows, report{number: "42", address: "000001", stamp: ts, receipt: ts, position: true})
+	}
+	var out strings.Builder
+	if err := blocks(rows, false, &out); err != nil || out.Len() == 0 {
+		t.Fatal(err)
+	}
+	for _, status := range []string{"drop", "pseudo", "coast"} {
+		rows[2].status = status
+		out.Reset()
+		if err := blocks(rows, false, &out); err != nil || out.Len() != 0 {
+			t.Fatalf("crossed %s", status)
+		}
+	}
+	rows[2].status = ""
+	rows[2].address = "000002"
+	if err := blocks(rows, false, &out); err != nil || out.Len() != 0 {
+		t.Fatal("crossed identity change")
+	}
+}

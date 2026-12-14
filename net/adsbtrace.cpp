@@ -110,6 +110,15 @@ Slice decodeTrace(const QByteArray& gzip, const QString& icao, QDate date,
     if (p.breakBefore || !adsb || (previous && time - *previous > 30000))
       flight = {};
     if (adsb && valid && !duplicate && !(bits & 1)) {
+      // Sparse state has no field ages. Never propagate it across trace rows.
+      const auto state = row.at(8).toObject();
+      const auto speed = row.at(4).toDouble(-1), track = row.at(5).toDouble(-1);
+      if (speed >= 0 && speed <= 800) p.motion.speed = std::lround(10 * speed);
+      if (track >= 0 && track <= 360)
+        p.motion.track = std::lround(10 * track) % 3600;
+      const int np = state["nac_p"].toInt(-1), nv = state["nac_v"].toInt(-1);
+      if (np >= 0 && np <= 11) p.motion.nacP = np;
+      if (nv >= 0 && nv <= 4) p.motion.nacV = nv;
       if (row.at(8).isObject())
         flight = identityField(row.at(8).toObject()["flight"].toString());
       p.identity = flight.front() ? flight : registration;
@@ -121,6 +130,7 @@ Slice decodeTrace(const QByteArray& gzip, const QString& icao, QDate date,
         result.points.back().timeMs == time) {
       result.points.back().breakBefore = true;
       result.points.back().ambiguous = true;
+      result.points.back().motion = {};
     }
     gap = !valid || duplicate || (bits & 1);
     if (time < begin) {

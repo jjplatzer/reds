@@ -142,7 +142,11 @@ func readReports(r io.Reader, rows *[]report) error {
 		for _, t := range doc.Tracks {
 			id := strings.TrimSpace(t.Number)
 			stamp, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(t.Time))
-			if err != nil || id == "" || id == "0" || flag(t.Pseudo) {
+			if err != nil || id == "" || id == "0" {
+				continue
+			}
+			if flag(t.Pseudo) {
+				*rows = append(*rows, report{number: id, stamp: stamp.UnixMicro(), receipt: e.ReceivedAt.UnixMicro(), sequence: e.Sequence, writer: e.Writer, status: "pseudo"})
 				continue
 			}
 			lat, a := number(t.Lat)
@@ -172,7 +176,8 @@ func reports(root string) ([]report, error) {
 
 // Keep the experiment's microsecond resolution and replace equal timestamps
 // within one generation. A drop prevents late reports reviving the old track.
-func reconstruct(rows []report) [][]report {
+func reconstruct(rows []report) [][]report { return generations(rows, false) }
+func generations(rows []report, strict bool) [][]report {
 	slices.SortStableFunc(rows, func(a, b report) int {
 		if a.receipt != b.receipt {
 			return int(a.receipt - b.receipt)
@@ -189,6 +194,9 @@ func reconstruct(rows []report) [][]report {
 	var groups [][]report
 	for _, r := range rows {
 		key := r.number
+		if r.status == "pseudo" && !strict {
+			continue
+		}
 		prev, exists := current[key]
 		if r.stamp <= dropped[key] || r.stamp < prev.stamp {
 			continue
@@ -198,10 +206,14 @@ func reconstruct(rows []report) [][]report {
 			dropped[key] = r.stamp
 			continue
 		}
+		if strict && (r.status == "pseudo" || !r.position || !r.eligible() || r.address == "" || r.receipt-r.stamp > 30e6) {
+			delete(current, key)
+			continue
+		}
 		if !r.position || r.receipt-r.stamp > 30e6 {
 			continue
 		}
-		if !exists || r.stamp > prev.stamp && (r.newTrack || r.receipt-prev.stamp > 30e6 || r.address != "" && prev.address != "" && prev.address != r.address) {
+		if !exists || strict && (r.newTrack || r.stamp-prev.stamp > 20e6 || r.address != prev.address) || r.stamp > prev.stamp && (r.newTrack || r.receipt-prev.stamp > 30e6 || r.address != "" && prev.address != "" && prev.address != r.address) {
 			generation[key] = len(groups)
 			groups = append(groups, nil)
 		}

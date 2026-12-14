@@ -14,6 +14,12 @@ class RecoveryPath {
   QPointF at(qint64 when) const;
 
  private:
+  friend struct RecoveryExperiment;
+  static std::optional<RecoveryPath> checked(const TrajectoryAnchor& first,
+                                             const TrajectoryAnchor& next,
+                                             qint64 receipt,
+                                             const adsb::Slice& slice,
+                                             qint64 limit);
   QMap<qint64, QPointF> points_;
 };
 class AssistedSegment {
