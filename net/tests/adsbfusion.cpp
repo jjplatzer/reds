@@ -23,18 +23,41 @@ adsb::Slice slice() {
 class AssistedTest : public QObject {
   Q_OBJECT
  private slots:
+  void derivativeCorrection() {
+    using namespace experiment;
+    auto data = slice();
+    data.points[2].motion = {1080, 900, -1, 2};
+    auto finish = b;
+    finish.position.rx() += 10 / scale;
+    auto path = smooth(a, finish, data, Model::Cubic, true, 1);
+    QVERIFY(path);
+    QVERIFY(std::abs(path->knots[2].v.x() - (108 * knot + 1)) < .001);
+    auto l = (path->at(6000) - path->at(5999)) * 1000;
+    auto r = (path->at(6001) - path->at(6000)) * 1000;
+    QVERIFY(std::abs(l.y() - r.y()) < .05);
+    data.points[2].motion.speed = 7999;
+    auto fallback = smooth(a, finish, data, Model::Cubic, true, 1);
+    QVERIFY(fallback);
+    QVERIFY(fallback->knots[2].v.x() < 60);
+    data.points[1].timeMs = 1001;
+    QVERIFY(!smooth(a, finish, data, Model::Cubic, true, 1));
+  }
   void smoother() {
     using namespace experiment;
     auto data = slice();
     data.points[1].timeMs += 137;
-    for (auto model : {Model::CV, Model::CA, Model::Residual}) {
+    for (auto model : {Model::CV, Model::CA, Model::Residual, Model::Cubic}) {
       for (bool velocity : {false, true}) {
         auto path = smooth(a, b, data, model, velocity, 1);
         QVERIFY(path);
         QCOMPARE(path->at(a.timeMs), QPointF());
         QCOMPARE(path->at(b.timeMs),
                  Frame(a.position, b.position).local(b.position));
-        QVERIFY(path->at(3500).y() > 0);
+        if (model == Model::Cubic) {
+          QVERIFY(std::abs(path->at(6000).y() - 25) < 1e-6);
+          QVERIFY(std::abs(path->at(3637).y()) < 1e-6);
+        } else
+          QVERIFY(path->at(3500).y() > 0);
         QVERIFY(std::isfinite(path->at(6011).x()));
       }
     }
@@ -60,7 +83,7 @@ class AssistedTest : public QObject {
     QVERIFY(!RecoveryPath::between(start, finish, 121000, data));
     QVERIFY(RecoveryExperiment::check(start, finish, 121000, data));
     QVERIFY(!RecoveryExperiment::check(start, finish, 121001, data));
-    for (auto model : {Model::CV, Model::CA, Model::Residual}) {
+    for (auto model : {Model::CV, Model::CA, Model::Residual, Model::Cubic}) {
       auto curve = smooth(start, finish, data, model, true, 1);
       QVERIFY(curve);
       QVERIFY(std::abs(curve->at(51000).x() - 5000) < .01);

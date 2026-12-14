@@ -17,7 +17,7 @@ struct Frame {
   Frame(QPointF a, QPointF b);
   QPointF local(QPointF p) const;
 };
-enum class Model { CV, CA, Residual };
+enum class Model { CV, CA, Residual, Cubic };
 struct Knot {
   qint64 time;
   QPointF p, v;

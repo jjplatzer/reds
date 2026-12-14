@@ -21,11 +21,11 @@ TrajectoryAnchor read() {
   if (valid) a.velocity = QPointF(vx, vy);
   return a;
 }
-std::array<double, 5> cpu{};
+std::array<double, 8> cpu{};
 int acceptedBlocks = 0;
 void score(const std::string& id, int band,
            const std::vector<TrajectoryAnchor>& block, qint64 receipt,
-           const adsb::Slice& slice, double q) {
+           const adsb::Slice& slice, const adsb::Slice& shifted, double q) {
   const auto& a = block.front();
   const auto& b = block.back();
   Frame frame(a.position, b.position);
@@ -41,6 +41,17 @@ void score(const std::string& id, int band,
                             ? RecoveryExperiment::check(a, b, receipt, slice)
                             : std::nullopt;
   bool accepted = recover ? bool(recovery) : bool(assisted);
+  if (block.size() == 2) {
+    std::cerr << "observed " << duration << " " << accepted << " "
+              << (receipt - a.timeMs) << "\n";
+    return;
+  }
+  if (!accepted)
+    std::cerr << "reject " << band << " "
+              << (slice.points.empty() ? "missing"
+                  : recover            ? "recovery"
+                                       : "assist")
+              << "\n";
   bool production =
       accepted && receipt - a.timeMs <= 60000 && duration <= 60000;
   auto baseline = [&](qint64 t) {
@@ -52,16 +63,34 @@ void score(const std::string& id, int band,
                ? frame.local(recover ? recovery->at(t) : *assisted->at(t))
                : baseline(t);
   };
-  std::array<std::optional<Curve>, 5> paths;
+  const auto shiftedPath =
+      accepted && recover ? RecoveryExperiment::check(a, b, receipt, shifted)
+                          : std::nullopt;
+  const auto shiftedAssist = accepted && !recover
+                                 ? AssistedSegment::between(a, b, shifted)
+                                 : std::nullopt;
+  const bool shiftedOK = shiftedPath || shiftedAssist;
+  std::array<std::optional<Curve>, 8> paths;
   bool common = accepted;
   if (accepted) {
     ++acceptedBlocks;
-    for (int i = 0; i < 5; i++) {
-      auto model = i < 2 ? Model::CV : i < 4 ? Model::CA : Model::Residual;
+    for (int i = 0; i < 8; i++) {
+      auto model = i < 2             ? Model::CV
+                   : i < 4 || i == 7 ? Model::CA
+                   : i == 4          ? Model::Residual
+                                     : Model::Cubic;
       auto start = std::clock();
-      paths[i] = smooth(a, b, slice, model, i % 2 || i == 4,
-                        q > 0 ? q : (model == Model::CA ? 1. : 10.));
+      if (i < 6 || shiftedOK)
+        paths[i] =
+            smooth(a, b, i >= 6 ? shifted : slice, model, i % 2 || i == 4,
+                   q > 0 ? q : (model == Model::CA ? 1. : 10.));
       cpu[i] += double(std::clock() - start) / CLOCKS_PER_SEC;
+      if (i == 5 && paths[i] && a.velocity && b.velocity) {
+        auto& k = paths[i]->knots;
+        std::cerr << "boundary " << band << " "
+                  << length(k.front().v - *a.velocity * knot) << " "
+                  << length(k.back().v - *b.velocity * knot) << "\n";
+      }
       common &= bool(paths[i]);
     }
   }
@@ -87,16 +116,21 @@ void score(const std::string& id, int band,
     axis /= length(axis);
     std::cout << id << " " << band << " " << motion << " " << common << " "
               << first;
-    for (int i = -3; i < 5; i++) {
-      bool used = i == -3   ? bool(base)
+    for (int i = -3; i <= 8; i++) {
+      bool used = i == 8    ? shiftedOK
+                  : i == -3 ? bool(base)
                   : i == -2 ? production
                   : i == -1 ? accepted
                             : bool(paths[i]);
       auto at = [&](qint64 when) {
         if (i == -3) return baseline(when);
-        if (i == -1 && accepted && recover)
+        if (i == 8 && shiftedOK)
+          return frame.local(recover ? shiftedPath->at(when)
+                                     : *shiftedAssist->at(when));
+        if ((i == -1 || (i == 8 || (i >= 0 && !paths[i]))) && accepted &&
+            recover)
           return frame.local(recovery->at(when));
-        if (i >= 0 && paths[i]) return paths[i]->at(when);
+        if (i >= 0 && i < 8 && paths[i]) return paths[i]->at(when);
         return current(when);
       };
       auto p = at(t), error = p - frame.local(truth.position);
@@ -114,15 +148,16 @@ void score(const std::string& id, int band,
 }
 }  // namespace
 int main(int argc, char** argv) {
-  if (argc != 3) return 2;
+  if (argc != 3 && argc != 4) return 2;
+  qint64 start = argc == 4 ? std::stoll(argv[3]) : 1795449600000;
   std::ios::sync_with_stdio(false);
   std::cin.tie(nullptr);
   std::string id, last;
   int band, count;
   qint64 receipt;
-  adsb::Slice slice;
+  adsb::Slice slice, shifted;
   while (std::cin >> id >> band >> receipt >> count) {
-    if (count < 3 || count > 128) return 2;
+    if (count < 2 || count > 128) return 2;
     if (id != last) {
       last = id;
       slice = {};
@@ -130,15 +165,17 @@ int main(int argc, char** argv) {
               QString::fromStdString(id) + ".json.gz");
       if (f.open(QIODevice::ReadOnly) && f.size() <= adsb::kCompressedLimit)
         slice = adsb::decodeTrace(f.readAll(), QString::fromStdString(id),
-                                  QDate(2026, 11, 23), {}, 1795449500000,
-                                  1795450300000);
+                                  QDate(1970, 1, 1).addDays(start / 86400000),
+                                  {}, start - 100000, start + 700000);
+      shifted = slice;
+      for (auto& point : shifted.points) point.timeMs -= 156;
     }
     std::vector<TrajectoryAnchor> block;
     for (int i = 0; i < count; i++) block.push_back(read());
-    score(id, band, block, receipt, slice, std::stod(argv[2]));
+    score(id, band, block, receipt, slice, shifted, std::stod(argv[2]));
   }
   std::cerr << "accepted blocks " << acceptedBlocks
-            << " CPU seconds (CV CVv CA CAv residual)";
+            << " CPU seconds (CV CVv CA CAv residual cubic shifted shiftedCAv)";
   for (auto value : cpu) std::cerr << " " << value;
   std::cerr << "\n";
   return std::cin.eof() ? 0 : 1;
