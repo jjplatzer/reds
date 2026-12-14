@@ -32,8 +32,7 @@ jobs:
       - name: Test converter and stage CRC update
         run: |
           go test ./cmd/crc2stars
-          python3 cmd/crc2stars/test_maps.py
-          python3 cmd/crc2stars/update.py "$RUNNER_TEMP/maps" "$TAG"
+          go run ./cmd/crc2stars update "$RUNNER_TEMP/maps" "$TAG"
       - name: Publish changed assets and propose the new pins
         shell: bash
         run: |

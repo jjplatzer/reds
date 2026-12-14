@@ -13,6 +13,7 @@ on:
       - server/tais/**
       - server/itws/**
       - server/internal/recorder/**
+      - server/internal/recordertest/**
       - server/go.*
       - .github/workflows/tais.yml
   pull_request:
@@ -73,37 +74,8 @@ jobs:
             -addext 'subjectAltName=IP:127.0.0.1' -keyout /etc/stars/test.key -out /etc/stars/trust/test.pem
           sudo -u stars-tais sh -c 'echo "{}" > /var/lib/tais-shared/test/1800000000_N90_test.open'
           trap 'sudo systemctl stop tais-shared; sudo journalctl -u tais-shared --no-pager' EXIT
-          sudo python3 - <<'PY'
-          import http.server, ssl, socket, subprocess, hashlib, base64, threading, time
-          class Storage(http.server.BaseHTTPRequestHandler):
-              def do_PUT(self):
-                  assert "Credential=fixture/" in self.headers["Authorization"]
-                  assert self.headers["If-None-Match"] == "*"
-                  body = self.rfile.read(int(self.headers["Content-Length"]))
-                  self.server.digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
-                  self.send_response(200)
-                  self.end_headers()
-              def do_HEAD(self):
-                  self.send_response(200)
-                  self.send_header("x-amz-checksum-sha256", self.server.digest)
-                  self.end_headers()
-          server = http.server.HTTPServer(("127.0.0.1",18080), Storage)
-          threading.Thread(target=server.serve_forever, daemon=True).start()
-          subprocess.run(["deploy/drain","go"],check=True)
-          assert server.digest
-          subprocess.run(["sudo","-u","stars-tais","sh","-c","echo '{}' > /var/lib/tais-shared/test/1800000000_N90_second.open"],check=True)
-          tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-          tls.load_cert_chain("/etc/stars/trust/test.pem","/etc/stars/test.key")
-          with socket.create_server(("127.0.0.1",15543)) as listener:
-              listener.settimeout(25)
-              subprocess.run(["systemctl","start","tais-shared"],check=True)
-              for _ in range(2):
-                  conn,_ = listener.accept()
-                  conn.settimeout(5)
-                  with tls.wrap_socket(conn, server_side=True) as peer:
-                      print(peer.version())
-                      assert peer.recv(4096)
-          PY
+          go build -o /tmp/recordertest ../internal/recordertest
+          sudo /tmp/recordertest
           sudo systemctl is-active tais-shared
           test "$(sudo systemctl show -p NRestarts --value tais-shared)" = 0
           sudo journalctl -u tais-shared | grep 'verified tais/v1/N90/.*-second.jsonl.zst'

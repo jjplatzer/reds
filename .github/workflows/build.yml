@@ -21,6 +21,11 @@ jobs:
       CMAKE_BUILD_PARALLEL_LEVEL: 3
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test data tools
+        run: go test ./cmd/crc2stars ./cmd/reds2stars ./cmd/cifp2stars/benchmark/run ./stars/tests/generate ./net/tests/s3 ./net/tests/holdout
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.3'

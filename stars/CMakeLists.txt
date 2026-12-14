@@ -63,8 +63,9 @@ if(BUILD_TESTING)
     target_compile_definitions(stars_radar_tests PRIVATE STARS_MAP_REFERENCE="${CMAKE_CURRENT_SOURCE_DIR}/tests/reference/maps.json")
     set(test_maps "${CMAKE_CURRENT_BINARY_DIR}/test-resources")
     add_custom_target(stars_reference_maps
-        COMMAND "${Python3_EXECUTABLE}" "${stars_map_script}"
+        COMMAND ${stars_map_install}
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/reference/videomaps.json" "${test_maps}/videomaps"
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
         VERBATIM)
     add_dependencies(stars_radar_tests stars_reference_maps)
     add_test(NAME stars_radar COMMAND stars_radar_tests)
