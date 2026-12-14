@@ -17,7 +17,7 @@ qt_add_resources(stars_resources common_resources
         "${PROJECT_SOURCE_DIR}/resources/profiles/barco471.icc"
         "${PROJECT_SOURCE_DIR}/resources/profiles/barco471fitted.icc"
         "${PROJECT_SOURCE_DIR}/resources/profiles/barco471constrained.icc"
-        "${PROJECT_SOURCE_DIR}/resources/cfp/cifp.zst"
+        "${PROJECT_SOURCE_DIR}/resources/cfp/navigation.zst"
         "${PROJECT_SOURCE_DIR}/resources/meta/atc.json.zst"
         "${PROJECT_SOURCE_DIR}/resources/bmp/a.bin.zst"
         "${PROJECT_SOURCE_DIR}/resources/bmp/b.bin.zst"

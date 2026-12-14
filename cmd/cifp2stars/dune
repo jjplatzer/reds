@@ -1,0 +1,13 @@
+(library
+ (name navigation)
+ (modules arinc procedure database))
+
+(executable
+ (name compile)
+ (modules compile)
+ (libraries navigation))
+
+(test
+ (name tests)
+ (modules tests)
+ (libraries navigation))
