@@ -23,6 +23,13 @@ target_include_directories(stars_scope PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(stars_scope PRIVATE Qt6::Gui ZLIB::ZLIB PUBLIC stars_net stars_renderer stars_resources stars_radar)
 
 if(BUILD_TESTING)
+    # Give clang-tidy a compile command for the standalone RNAV reader.
+    # The benchmark builds its executables separately, including the legacy one.
+    add_library(cifp_benchmark_reader OBJECT EXCLUDE_FROM_ALL ../cmd/cifp2stars/benchmark/reader.cpp)
+    target_compile_features(cifp_benchmark_reader PRIVATE cxx_std_20)
+    target_include_directories(cifp_benchmark_reader PRIVATE ../aviation)
+    target_link_libraries(cifp_benchmark_reader PRIVATE Qt6::Core)
+
     find_package(Qt6 6.5 REQUIRED COMPONENTS Test Gui)
     qt_add_executable(stars_tfr_tests tests/tfr.cpp)
     set_target_properties(stars_tfr_tests PROPERTIES AUTOMOC ON)
