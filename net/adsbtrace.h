@@ -6,6 +6,11 @@
 
 namespace stars::net::adsb {
 enum class Source : quint8 { Unknown, Adsb, Adsr, Tisb, Mlat, Other };
+struct Kinematics {
+  // Tenths of knots and degrees. Negative values denote absent slots.
+  qint16 speed = -1, track = -1;
+  qint8 nacP = -1, nacV = -1;
+};
 struct Observation {
   qint64 timeMs;
   QPointF position;
@@ -18,6 +23,7 @@ struct Observation {
                      // boundary.
   std::optional<int> barometricFeet{};
   std::array<char, 9> identity{};  // Eight LDB cells and a terminator.
+  Kinematics motion{};
 };
 struct Slice {
   QString key;

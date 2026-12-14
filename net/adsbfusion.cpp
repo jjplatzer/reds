@@ -61,8 +61,15 @@ std::optional<RecoveryPath> RecoveryPath::between(const TrajectoryAnchor& a,
                                                   const TrajectoryAnchor& b,
                                                   qint64 receipt,
                                                   const adsb::Slice& slice) {
+  return checked(a, b, receipt, slice, TrackRecovery::maxDurationMs);
+}
+std::optional<RecoveryPath> RecoveryPath::checked(const TrajectoryAnchor& a,
+                                                  const TrajectoryAnchor& b,
+                                                  qint64 receipt,
+                                                  const adsb::Slice& slice,
+                                                  qint64 limit) {
   const auto end = std::max(b.timeMs, receipt);
-  if (b.timeMs <= a.timeMs || end - a.timeMs > TrackRecovery::maxDurationMs ||
+  if (b.timeMs <= a.timeMs || end - a.timeMs > limit ||
       a.timeMs / 86400000 != end / 86400000 ||
       slice.date !=
           QDateTime::fromMSecsSinceEpoch(a.timeMs, QTimeZone::utc()).date())
