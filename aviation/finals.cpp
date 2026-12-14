@@ -2,12 +2,14 @@
 
 #include <QHash>
 #include <QList>
-#include <QMap>
+#include <QtEndian>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
+#include <stdexcept>
 
-#include "../util/resources.h"
+#include "navigation.h"
 
 namespace stars::aviation {
 namespace {
@@ -37,182 +39,79 @@ double angle(double from, double to, bool clockwise) {
 }
 double norm(QPointF p) { return std::hypot(p.x(), p.y()); }
 double bearing(QPointF p) { return std::atan2(p.y(), p.x()); }
-int feet(QByteArray field) {
-  field = field.trimmed();
-  if (field.isEmpty()) return 0;
-  bool flightLevel = field.startsWith("FL"), valid;
-  int value = (flightLevel ? field.mid(2) : field).toInt(&valid);
-  return valid && value >= 0 ? value * (flightLevel ? 100 : 1) : -1;
-}
-bool constraints(Fix& fix, const QByteArray& row) {
-  const int first = feet(row.mid(84, 5)), second = feet(row.mid(89, 5));
-  if (!first && !second) return true;
-  if (first <= 0 || second < 0) return false;
-  const char descriptor = row[82];
-  switch (descriptor) {
-    case ' ':
-    case 'G':
-    case 'I':
-    case 'X':
-      fix.minimum = fix.maximum = first;
-      break;
-    case '+':
-    case 'H':
-    case 'J':
-    case 'V':
-      fix.minimum = first;
-      break;
-    case '-':
-      fix.maximum = first;
-      break;
-    case 'B':
-      if (second <= 0 || second > first) return false;
-      fix.minimum = second;
-      fix.maximum = first;
-      break;
-    default:
-      return false;
-  }
-  fix.reference = fix.minimum ? fix.minimum : fix.maximum;
-  if (QByteArray("GHIJVX").contains(descriptor) && second > 0)
-    fix.reference = second;
-  return true;
-}
-
-std::optional<Leg> makeLeg(QPointF from, QPointF to, const QByteArray& row,
-                           const QHash<QByteArray, QPointF>& points) {
+// The compiler resolves and validates each leg. Derive projection coefficients
+// locally so libm rounding stays native and the database is platform
+// independent.
+Leg makeLeg(QPointF from, QPointF to, int radius, QPointF center) {
   Leg leg;
-  if (row.mid(47, 2) == "RF") {
-    const auto center = points.constFind(row.mid(106, 5).trimmed());
-    if (center == points.cend() || (row[43] != 'L' && row[43] != 'R'))
-      return {};
-    leg.origin = *center;
-    leg.clockwise = row[43] == 'R';
-    leg.cosine = std::cos(center->y() * pi / 180);
-    leg.radius = row.mid(56, 6).toInt() / 1000.;
-    if (leg.radius < .1 || leg.radius > 100 || std::abs(leg.cosine) < .01)
-      return {};
-    const auto start = leg.project(from), end = leg.project(to);
-    if (std::abs(norm(start) - leg.radius) > .10 ||
-        std::abs(norm(end) - leg.radius) > .10)
-      return {};
-    leg.startAngle = bearing(start);
-    leg.sweep = angle(leg.startAngle, bearing(end), leg.clockwise);
-    if (leg.sweep <= .01 || leg.sweep > pi) return {};
+  if (radius) {
+    leg.origin = center;
+    leg.clockwise = radius > 0;
+    leg.cosine = std::cos(center.y() * pi / 180);
+    leg.radius = std::abs(double(radius)) / 1000.;
+    leg.startAngle = bearing(leg.project(from));
+    leg.sweep = angle(leg.startAngle, bearing(leg.project(to)), leg.clockwise);
     leg.length = leg.radius * leg.sweep;
   } else {
-    if (row.mid(47, 2) != "TF" && row.mid(47, 2) != "CF") return {};
     leg.origin = from;
     leg.cosine = std::cos((from.y() + to.y()) * pi / 360);
     const auto vector = leg.project(to);
     leg.length = norm(vector);
-    if (leg.length < .05) return {};
+    if (leg.length < .05) throw std::runtime_error("Invalid final segment");
     leg.direction = vector / leg.length;
   }
   return leg;
 }
 
-struct AirportRecords {
-  QHash<QByteArray, QPointF> points;
-  QHash<QByteArray, int> elevations;
-  QMap<QByteArray, QList<QByteArray>> routes;
-};
-
-std::optional<Final> decode(const AirportRecords& airport, const QByteArray& id,
-                            const QList<QByteArray>& rows) {
-  Final result;
-  result.id = QString::fromLatin1(id);
-  for (const auto& row : rows) {
-    const bool first = result.fixes.isEmpty();
-    if (first && (row[42] != 'F' || feet(row.mid(84, 5)) <= 0)) continue;
-    const auto name = row.mid(29, 5).trimmed();
-    const auto coordinate = airport.points.constFind(name);
-    if (coordinate == airport.points.cend()) return {};
-    Fix fix;
-    fix.point = *coordinate;
-    if (!constraints(fix, row)) return {};
-    if (first)
-      fix.reference = feet(row.mid(84, 5));
-    else {
-      auto leg =
-          makeLeg(result.fixes.last().point, fix.point, row, airport.points);
-      if (!leg) return {};
-      fix.along = result.fixes.last().along + leg->length;
-      result.legs.append(*leg);
-    }
-    if (name.startsWith("RW")) {
-      if (first || !airport.elevations.contains(name)) return {};
-      fix.reference = airport.elevations[name];
-      if (*result.fixes.first().reference <= *fix.reference + 200 ||
-          fix.along < .5)
-        return {};
-      result.runway = QString::fromLatin1(name.mid(2));
-      result.fixes.append(fix);
-      return result;
-    }
-    result.fixes.append(fix);
-  }
-  return {};
-}
-
-std::optional<double> coordinate(QByteArrayView field, int digits) {
-  const bool latitude = digits == 2;
-  if (!(latitude ? field[0] == 'N' || field[0] == 'S'
-                 : field[0] == 'W' || field[0] == 'E'))
-    return {};
-  bool ok;
-  field.sliced(1).toLongLong(&ok);
-  if (!ok) return {};
-  double v = field.sliced(1, digits).toInt() +
-             field.sliced(1 + digits, 2).toInt() / 60. +
-             field.last(4).toInt() / 360000.;
-  return field[0] == 'W' || field[0] == 'S' ? -v : v;
-}
-
 QHash<QString, QList<Final>> loadFinals() {
-  QHash<QByteArray, AirportRecords> records;
-  const auto bytes =
-      util::readCompressedResource(":/resources/cfp/cifp.zst", 256 << 20);
-  QByteArrayView file(bytes);
-  while (!file.isEmpty()) {
-    const auto newline = file.indexOf('\n');
-    const auto row = file.first(newline < 0 ? file.size() : newline);
-    file = file.sliced(newline < 0 ? file.size() : newline + 1);
-    if (row.size() < 132 || row[0] != 'S' || row[4] != 'P' || row[5] != ' ')
-      continue;
-    const auto site = row.sliced(6, 4).trimmed().toByteArray();
-    if (row[12] == 'F') {
-      if ((row[38] == '0' || row[38] == '1') &&
-          row.sliced(20, 5).trimmed().isEmpty())
-        records[site].routes[row.sliced(13, 6).trimmed().toByteArray()].append(
-            row.toByteArray());
-      continue;
-    }
-    if ((row[12] != 'C' && row[12] != 'G') ||
-        (row[21] != '0' && row[21] != '1'))
-      continue;
-    const auto lat = coordinate(row.sliced(32, 9), 2),
-               lon = coordinate(row.sliced(41, 10), 3);
-    if (!lat || !lon) continue;
-    const auto name = row.sliced(13, 5).trimmed().toByteArray();
-    records[site].points.insert(name, {*lon, *lat});
-    if (row[12] == 'G') {
-      bool ok;
-      const int elevation = row.sliced(66, 5).toInt(&ok);
-      if (ok) records[site].elevations.insert(name, elevation);
-    }
-  }
+  const auto& db = navigation();
+  auto bytes = db.routes();
+  const auto take = [&](qsizetype n) {
+    if (bytes.size() < n)
+      throw std::runtime_error("Truncated navigation route");
+    const auto field = bytes.first(n);
+    bytes = bytes.sliced(n);
+    return field;
+  };
+  const auto word = [&] { return qFromBigEndian<qint32>(take(4).data()); };
+  const auto text = [&](int width) {
+    const auto field = take(width);
+    const auto end = field.indexOf('\0');
+    return QString::fromLatin1(end < 0 ? field : field.first(end));
+  };
   QHash<QString, QList<Final>> finals;
-  for (auto site = records.cbegin(); site != records.cend(); ++site) {
-    auto& list = finals[QString::fromLatin1(site.key())];
-    for (auto route = site->routes.cbegin(); route != site->routes.cend();
-         ++route)
-      if (auto parsed = decode(*site, route.key(), *route))
-        list.append(std::move(*parsed));
-    std::stable_sort(
-        list.begin(), list.end(),
-        [](const Final& a, const Final& b) { return a.runway < b.runway; });
+  for (quint32 i = 0; i < db.routeCount(); ++i) {
+    auto& list = finals[text(4)];
+    Final route;
+    route.id = text(6);
+    route.runway = text(3);
+    const int count = word();
+    if (count < 2 || count > bytes.size() / 20)
+      throw std::runtime_error("Invalid final size");
+    route.fixes.reserve(count);
+    route.legs.reserve(count - 1);
+    for (int j = 0; j < count; ++j) {
+      Fix fix;
+      fix.point = db.point(word());
+      if (const int low = word()) fix.minimum = low;
+      if (const int high = word()) fix.maximum = high;
+      if (const int ref = word(); ref != std::numeric_limits<qint32>::min())
+        fix.reference = ref;
+      const int radius = word();
+      if ((!j || j == count - 1) && !fix.reference)
+        throw std::runtime_error("Missing final altitude");
+      if (j) {
+        const auto& previous = route.fixes.last();
+        auto leg = makeLeg(previous.point, fix.point, radius,
+                           radius ? db.point(word()) : QPointF());
+        fix.along = previous.along + leg.length;
+        route.legs.append(leg);
+      }
+      route.fixes.append(fix);
+    }
+    list.append(std::move(route));
   }
+  if (!bytes.empty()) throw std::runtime_error("Trailing navigation data");
   return finals;
 }
 

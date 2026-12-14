@@ -1,6 +1,12 @@
 name: Update CIFP resources
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/cifp.yml'
+      - 'cmd/cifp2stars/**'
+      - 'resources/cfp/cifp.zst'
+      - 'resources/cfp/navigation.zst'
   schedule:
     # Weekly, late on Thursday; CIFP effective cycles are 28 days apart.
     - cron: '17 21 * * 4'
@@ -10,15 +16,40 @@ permissions:
   contents: read
 
 concurrency:
-  group: cifp-resources
+  group: cifp-resources-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Test converters and reproduce the checked-in database
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ocaml-nox ocaml-dune zstd
+          go test ./cmd/cifp2stars
+          dune runtest --root cmd/cifp2stars
+          # Compare the portable format across different zstd releases.
+          zstd -dc resources/cfp/navigation.zst > "$RUNNER_TEMP/expected"
+          cmd/cifp2stars/generate.sh
+          zstd -dc resources/cfp/navigation.zst | cmp "$RUNNER_TEMP/expected" -
+          cp resources/cfp/navigation.zst "$RUNNER_TEMP/first.zst"
+          cmd/cifp2stars/generate.sh
+          cmp "$RUNNER_TEMP/first.zst" resources/cfp/navigation.zst
+
   update:
     name: Update CIFP data
     # Manual runs must also use the default branch's converter and resources.
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: write
@@ -40,11 +71,18 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Test CIFP converters
-        run: go test ./cmd/cifp2stars
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ocaml-nox ocaml-dune zstd
+          go test ./cmd/cifp2stars
+          dune runtest --root cmd/cifp2stars
 
       - name: Update CIFP
         id: cifp
         run: go run ./cmd/cifp2stars
+
+      - name: Compile navigation database
+        run: cmd/cifp2stars/generate.sh
 
       - name: Summarize CIFP data
         env:
@@ -62,6 +100,7 @@ jobs:
           # Extend this list alongside each new product's conversion step.
           resources=(
             resources/cfp/cifp.zst
+            resources/cfp/navigation.zst
           )
 
           git add -- "${resources[@]}"

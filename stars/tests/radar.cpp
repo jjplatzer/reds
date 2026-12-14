@@ -9,7 +9,9 @@
 #include <cmath>
 #include <numbers>
 
+#include "../aviation/cifp.h"
 #include "../aviation/finals.h"
+#include "../aviation/navigation.h"
 #include "../radar/magnetic.h"
 #include "../util/resources.h"
 #include "config.h"
@@ -419,6 +421,23 @@ class RadarTest : public QObject {
     slew();
     QVERIFY(!pane.systemListText("TM").join(' ').contains("TEST42"));
     QVERIFY(!pane.msawAudioWanted());
+  }
+
+  void compiledNavigation() {
+    const auto jfk = aviation::lookupWaypoint("  jFk ");
+    QVERIFY(jfk);
+    QVERIFY(std::abs(jfk->x() + 73.77) < .02);
+    QVERIFY(std::abs(jfk->y() - 40.63) < .02);
+    QVERIFY(!aviation::lookupWaypoint("JFK000"));
+    QVERIFY(!aviation::lookupWaypoint("?????"));
+    auto bytes =
+        readCompressedResource(":/resources/cfp/navigation.zst", 32 << 20);
+    const aviation::Navigation db(bytes);
+    QVERIFY_EXCEPTION_THROWN(db.point(0xffffffff), std::runtime_error);
+    bytes[7] = 2;
+    QVERIFY_EXCEPTION_THROWN(aviation::Navigation{bytes}, std::runtime_error);
+    QVERIFY_EXCEPTION_THROWN(aviation::Navigation{QByteArray()},
+                             std::runtime_error);
   }
 
   void msawFinalApproach() {
