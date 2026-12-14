@@ -89,7 +89,7 @@ void Fusion::reconcile(const QMap<QString, net::RadarTrack>& tracks,
     }
     if (slices != interest.slices) {
       interest.slices = std::move(slices);
-      interest.segments.clear();
+      interest.invalidate();
       dirty_ = true;
     }
   }
@@ -272,7 +272,7 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     working_ = false;
     if (!pending_.isCanceled() && generation_ == jobGeneration_ &&
         snapshots == requested_) {
-      for (auto& interest : interests_) interest.segments.clear();
+      for (auto& interest : interests_) interest.invalidate();
       index_ = pending_.takeResult();
       dirty_ = true;
     } else {
@@ -374,17 +374,21 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     if (!match) continue;
     const auto* last = match->points.last();
     const auto* next = match->recoveryEnd;
-    std::optional<net::RecoveryPath> recovery;
+    const net::Reconstruction* recovery = nullptr;
     if (assisted_ && next && last->anchor.timeMs == r.mrtMs) {
       auto key = net::adsb::normalizeIcao(r.address);
-      auto interest = key ? interests_.constFind(*key) : interests_.cend();
-      if (interest != interests_.cend()) {
+      auto interest = key ? interests_.find(*key) : interests_.end();
+      if (interest != interests_.end()) {
         auto day =
             QDateTime::fromMSecsSinceEpoch(r.mrtMs, QTimeZone::utc()).date();
         if (auto slice = interest->slices.value(day)) {
           const auto receipt = next->receiptNs / 1000000;
-          recovery = net::RecoveryPath::between(last->anchor, next->anchor,
-                                                receipt, *slice);
+          if (interest->recoveryStart != last) {
+            interest->recoveryStart = last;
+            interest->recovery = net::Reconstruction::between(
+                last->anchor, next->anchor, receipt, *slice);
+          }
+          if (interest->recovery) recovery = &*interest->recovery;
           if (recovery)
             recoveries_.insert(
                 r.number, {r.address, r.mrtMs, next->anchor.timeMs, receipt});
@@ -421,8 +425,9 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
               if (segments.size() >= 32) segments.clear();
               const char* reason = nullptr;
               descriptor = segments.insert(
-                  lo, net::AssistedSegment::between(lo->anchor, (*hi)->anchor,
-                                                    *slice, &reason));
+                  lo, net::Reconstruction::between(lo->anchor, (*hi)->anchor,
+                                                   (*hi)->receiptNs / 1000000,
+                                                   *slice, &reason));
               if (*descriptor)
                 ++counts_.accepted;
               else {

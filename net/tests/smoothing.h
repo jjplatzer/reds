@@ -2,6 +2,7 @@
 #include <map>
 
 #include "net/adsbfusion.h"
+#include "net/smoothing.h"
 
 namespace stars::net {
 // Only the offline target can request the longer validation horizon.
@@ -12,14 +13,11 @@ struct RecoveryExperiment {
   }
 };
 namespace experiment {
-constexpr double degree = 60 * 1852., knot = 1852. / 3600;
-struct Frame {
-  QPointF origin;
-  double east;
-  Frame(QPointF a, QPointF b);
-  QPointF local(QPointF p) const;
-};
-enum class Model { CV, CA, Residual, Cubic };
+using smoothing::Curve;
+using smoothing::degree;
+using smoothing::Frame;
+using smoothing::knot;
+using smoothing::Model;
 // Experimental sparse metadata stays outside the production trace cache.
 struct Supplement {
   float rate, bank, tas, heading, windSpeed, windFrom;
@@ -33,16 +31,6 @@ struct Tuning {
 };
 std::optional<QPointF> acceleration(const Supplement& m, QPointF ground,
                                     int sensor);
-struct Knot {
-  qint64 time;
-  QPointF p, v;
-};
-struct Curve {
-  std::vector<Knot> knots;
-  QPointF at(qint64 time) const;
-};
-// Precondition: lifecycle, identity and the complete ADS-B chain passed
-// validation.
 std::optional<Curve> smooth(TrajectoryAnchor a, TrajectoryAnchor b,
                             const adsb::Slice& slice, Model model,
                             bool velocity, double noise, Tuning tuning = {});

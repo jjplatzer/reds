@@ -3,7 +3,7 @@
 #include <QPointer>
 
 #include "net/adsb.h"
-#include "net/adsbfusion.h"
+#include "net/reconstruction.h"
 #include "net/tais.h"
 #include "net/track.h"
 #include "net/trajectory.h"
@@ -80,7 +80,15 @@ class Fusion {
   struct Interest {
     // Segment pointers belong to the currently published TAIS index. Either a
     // replacement index or a replacement immutable slice invalidates them.
-    QMap<const Measurement*, std::optional<net::AssistedSegment>> segments;
+    QMap<const Measurement*, std::optional<net::Reconstruction>> segments;
+    // Keep recovery separate so history lookups cannot evict the active path.
+    const Measurement* recoveryStart{};
+    std::optional<net::Reconstruction> recovery;
+    void invalidate() {
+      segments.clear();
+      recoveryStart = nullptr;
+      recovery.reset();
+    }
     net::adsb::Consumer id{};
     qint64 minute{-1};
     QMap<QDate, std::shared_ptr<const net::adsb::Slice>> slices;

@@ -9,6 +9,7 @@
 #include <numeric>
 #include <stdexcept>
 
+#include "acceptance.h"
 #include "smoothing.h"
 
 namespace stars::net::experiment {
@@ -81,7 +82,7 @@ inline Features features(const TrajectoryAnchor& a, const TrajectoryAnchor& b,
 inline void evaluate(const Calibration& cal, const Extras& extra,
                      const std::string& id, int band,
                      const std::vector<TrajectoryAnchor>& block, qint64 receipt,
-                     const adsb::Slice& raw) {
+                     const adsb::Slice& raw, bool acceptance = false) {
   auto& a = block.front();
   auto& b = block.back();
   Frame frame(a.position, b.position);
@@ -217,6 +218,11 @@ inline void evaluate(const Calibration& cal, const Extras& extra,
       out += blend[i == 22 ? 5 : i - 16][k] * component(candidates[k], t);
     return out;
   };
+  if (acceptance) {
+    Acceptance::report(id, band, block, receipt, raw,
+                       [&](qint64 t) { return at(15, t); });
+    return;
+  }
   std::cout << "B " << id << " " << band << " " << accepted << " " << bool(p[0])
             << " " << bool(p[12]) << " " << rate << " " << bank;
   for (auto v : x) std::cout << " " << v;

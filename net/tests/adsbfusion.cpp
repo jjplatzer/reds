@@ -24,6 +24,78 @@ adsb::Slice slice() {
 class AssistedTest : public QObject {
   Q_OBJECT
  private slots:
+  void alignedProduction() {
+    auto s = slice();
+    auto tail = s.points.back();
+    tail.timeMs += 1700;
+    tail.position.rx() += .00085;
+    s.points.push_back(tail);
+    s.points[1].timeMs += 137;
+    for (auto& o : s.points) o.motion = {1080, 900, 9, 2};
+    auto path = Reconstruction::between(a, b, b.timeMs, s);
+    QVERIFY(path && path->smoothed());
+    QCOMPARE(path->at(a.timeMs), a.position);
+    QCOMPARE(path->at(b.timeMs), b.position);
+    auto shifted = s;
+    for (auto& o : shifted.points) o.timeMs -= 156;
+    auto expected =
+        experiment::smooth(a, b, shifted, experiment::Model::CA, true, 1.);
+    QVERIFY(expected);
+    experiment::Frame frame(a.position, b.position);
+    for (int t : {10001, 3501, 6000, 3501})
+      QVERIFY(QLineF(frame.local(path->at(t)), expected->at(t)).length() <
+              1e-6);
+    auto prior = AssistedSegment::between(a, b, s);
+    QVERIFY(prior);
+    // The final sample is only needed by the shifted bracket.
+    for (auto source : {adsb::Source::Mlat, adsb::Source::Tisb}) {
+      s.points.back().source = source;
+      auto fallback = Reconstruction::between(a, b, b.timeMs, s);
+      QVERIFY(fallback && !fallback->smoothed());
+      QCOMPARE(fallback->at(6000), *prior->at(6000));
+    }
+    s.points.back() = tail;
+    for (auto& o : s.points) o.motion = {};
+    auto missing = Reconstruction::between(a, b, b.timeMs, s);
+    QVERIFY(missing && !missing->smoothed());
+    s.points[2].timeMs = s.points[1].timeMs;
+    QVERIFY(!Reconstruction::between(a, b, b.timeMs, s));
+  }
+  void productionRecovery() {
+    auto data = slice();
+    data.points.clear();
+    for (int i = 0; i < 33; i++) {
+      adsb::Observation o{1000 + i * 2000,
+                          {200. * i / scale, 0},
+                          0,
+                          adsb::Source::Adsb,
+                          false,
+                          true};
+      o.motion = {1944, 900, 9, 2};
+      data.points.push_back(o);
+    }
+    TrajectoryAnchor first{1000, {}, {}};
+    for (int dt : {4000, 5000, 9999, 10000, 19999, 20000, 25000, 29999, 30000,
+                   45000, 60000}) {
+      TrajectoryAnchor last{1000 + dt, {dt * .1 / scale, 0}, {}};
+      const auto received = std::min<qint64>(61000, last.timeMs + 30000);
+      auto p = Reconstruction::between(first, last, received, data);
+      QVERIFY(p);
+      QCOMPARE(p->smoothed(), (dt >= 5000 && dt < 20000) || dt >= 30000);
+      auto raw = RecoveryPath::between(first, last, received, data);
+      QVERIFY(raw);
+      QCOMPARE(p->at(received), raw->at(received));
+      QVERIFY(!Reconstruction::between(first, last, 61001, data));
+    }
+    auto stationary = data;
+    for (auto& o : stationary.points) o.position = {};
+    auto slow =
+        Reconstruction::between(first, {31000, {}, {}}, 41000, stationary);
+    QVERIFY(slow && !slow->smoothed());
+    data.points[5].position.ry() = 1;
+    QVERIFY(!Reconstruction::between(first, {31000, {3000 / scale, 0}, {}},
+                                     41000, data));
+  }
   void calibrationInputs() {
     using namespace experiment;
     auto data = slice();

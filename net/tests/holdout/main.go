@@ -93,6 +93,9 @@ func cases(rows []report, w io.Writer) error {
 }
 
 func run() error {
+	if len(os.Args) == 4 && os.Args[1] == "accept" {
+		return accept(os.Args[2], os.Args[3])
+	}
 	if len(os.Args) == 3 && os.Args[1] == "calibrate" {
 		return calibrate(os.Args[2])
 	}
