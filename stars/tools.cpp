@@ -151,7 +151,7 @@ void STARSPane::drawRangeBearingLines(renderer::CmdBuffer& cb,
     QString label =
         QString(" %1/%2")
             .arg(degrees ? degrees : 360, 3, 10, QChar('0'))
-            .arg(nm > 999.99 ? "******" : QString::number(nm, 'f', 2));
+            .arg(nm > 999.99 ? "***.**" : QString::number(nm, 'f', 2));
     if (first.track.isEmpty() != second.track.isEmpty()) {
       const auto speed =
           tracks_[first.track.isEmpty() ? second.track : first.track]

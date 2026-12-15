@@ -6,7 +6,9 @@
 #include <QtTest>
 
 #include "../renderer/frame.h"
+#include "aviation/cifp.h"
 #include "net/tests/window.h"
+#include "radar/latlon.h"
 #include "stars.h"
 
 using namespace stars;
@@ -566,6 +568,44 @@ class DisplayTest : public QObject {
       QCOMPARE(v.u, expected.vertices[i].u);
       QCOMPARE(v.color.r, .4f);
     }
+  }
+  void rblLongRange() {
+    STARSPane pane("MIA/01GFENJ4X8TZ7YFMZ6JP59Z010");
+    Fonts fonts;
+    pane.preferences().brightness.compass = 0;
+    for (auto& list : pane.preferences().lists) list.visible = false;
+    pane.key("Ctrl+F9");
+    auto check = [&](const QString& fix, bool overflow) {
+      const auto point = aviation::lookupWaypoint(fix);
+      QVERIFY(point);
+      const double nm = radar::distanceNM(*point, pane.center());
+      QCOMPARE(nm > 999.99, overflow);
+      type(pane, "*T" + fix);
+      QCOMPARE(pane.preview(), "\n*T");
+      pane.hover({800, 500});
+      CmdBuffer cb;
+      pane.draw(cb, fonts, 1600, 1000, 1600, 1000, 0);
+      const auto commands = cb.commands();
+      auto label = std::find_if(
+          commands.begin(), commands.end(),
+          [](const Command& cmd) { return cmd.op == Op::FontTriangles; });
+      QVERIFY(label != commands.end());
+      // Skip the leading space and three digits of the magnetic bearing.
+      const auto range =
+          overflow ? QString("***.**") : QString::number(nm, 'f', 2);
+      TextBuilder expected;
+      expected.addText(fonts.sizes[pane.preferences().charSize.tools],
+                       ("/" + range + "-1").toStdString(), {}, {});
+      QCOMPARE(label->vertexCount, 4 * 4 + expected.vertices.size());
+      for (size_t i = 0; i < expected.vertices.size(); ++i) {
+        const auto& v = cb.fontPoints()[label->vertexOffset + 4 * 4 + i];
+        QCOMPARE(v.u, expected.vertices[i].u);
+        QCOMPARE(v.v, expected.vertices[i].v);
+      }
+      pane.key("Escape");
+    };
+    check("CAMRN", false);
+    check("SEA", true);
   }
   void rangeRings() {
     STARSPane pane(config(), {});
