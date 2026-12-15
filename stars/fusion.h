@@ -17,12 +17,13 @@ struct FusionTrack {
   QList<QPointF> history;
   std::optional<QPointF>
       velocity;  // Local trajectory velocity in east/north knots.
-  Surveillance context{};
 };
 
 // Owned by one pane. Workers capture immutable inputs, never this object.
 class Fusion {
   friend struct ContinuityAudit;
+  friend struct PlaybackTrial;
+  bool reusePending_{};  // Offline comparison only.
 
  public:
   ~Fusion();
@@ -46,6 +47,7 @@ class Fusion {
   QString aircraftType(const net::RadarTrack& track, qint64 timeMs) const;
   QString readoutIdentity(const net::RadarTrack& track, qint64 timeMs) const;
   QList<QPointF> history(const QString& number) const;
+  const Surveillance* context(const QString& number) const;
   const FusionTrack* display(const QString& number) const;
 
  private:
@@ -55,7 +57,7 @@ class Fusion {
     QString number, address;
     net::TrajectoryAnchor anchor;
     qint64 receiptNs;
-    bool usable, drop, acquisition;
+    bool usable, drop, acquisition, coast, frozen;
   };
   using Measurements = QList<Measurement>;
   struct Parsed {
@@ -63,6 +65,7 @@ class Fusion {
     std::shared_ptr<const Measurements> measurements;
   };
   struct Run {
+    const Measurement* barrier{};
     const Measurement* drop{};
     const Measurement* interruption{};
     // Pointers are stable for the lifetime of Index::windows. Keep each raw
@@ -97,7 +100,7 @@ class Fusion {
     net::adsb::Consumer id{};
     qint64 minute{-1};
     QMap<QDate, std::shared_ptr<const net::adsb::Slice>> slices;
-    bool pending{};
+    Surveillance::Trace trace = Surveillance::Trace::Unrequested;
   };
   QPointer<net::adsb::Service> service_;
   QPointer<QObject> owner_;
@@ -117,6 +120,7 @@ class Fusion {
   int historyCount_ = -1;
   ReconstructionMode mode_ = ReconstructionMode::Original;
   struct Trail {
+    Surveillance context;
     ObservationCursor radar, trace;
     QString key;
     qint64 generation{};

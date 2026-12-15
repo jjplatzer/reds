@@ -88,11 +88,39 @@ void Fusion::reconcile(const QMap<QString, net::RadarTrack>& tracks,
         slices[day] = slice;
     }
     const auto currentDay = QDate(1970, 1, 1).addDays(epoch / 86400000);
-    const bool pending = !slices.contains(currentDay) &&
-                         service_->status(interest.id, currentDay) ==
-                             net::adsb::Availability::Pending;
-    dirty_ |= pending != interest.pending;
-    interest.pending = pending;
+    using Trace = Surveillance::Trace;
+    using State = net::adsb::Availability;
+    auto trace = Trace::Invalid;
+    if (!slices.contains(currentDay)) {
+      switch (service_->status(interest.id, currentDay)) {
+        case State::Pending:
+          trace = Trace::Pending;
+          break;
+        case State::Absent:
+          trace = Trace::Absent;
+          break;
+        case State::Rejected:
+          break;
+        default:
+          trace = Trace::Unavailable;
+      }
+    }
+    // A replacement may be pending solely because the new request
+    // extends beyond the previous minute. Never pin an obsolete identity,
+    // a different UTC day, or a slice too short for the receipt gate.
+    if (reusePending_ && trace == Trace::Pending) {
+      auto previous = interest.slices.value(currentDay);
+      if (previous && previous->beginMs <= begin &&
+          previous->endMs >= epoch + net::TrackRecovery::maxDurationMs) {
+        if (auto index = service_->index(currentDay)) {
+          auto entry = index->find(key);
+          if (entry && index->traceKey(*entry) == previous->key)
+            slices.insert(currentDay, previous);
+        }
+      }
+    }
+    dirty_ |= trace != interest.trace;
+    interest.trace = trace;
     if (slices != interest.slices) {
       interest.slices = std::move(slices);
       interest.invalidate();
@@ -171,6 +199,11 @@ const FusionTrack* Fusion::display(const QString& number) const {
   return it == displayed_.cend() ? nullptr : &it.value();
 }
 
+const Surveillance* Fusion::context(const QString& number) const {
+  auto it = trails_.constFind(number);
+  return it == trails_.cend() ? nullptr : &it->context;
+}
+
 void Fusion::index(QPromise<Index>& work,
                    const net::TaisCache::Snapshots& snapshots,
                    QMap<qint64, Parsed> previous) {
@@ -178,7 +211,7 @@ void Fusion::index(QPromise<Index>& work,
   struct State {
     qint64 lastMrt{}, dropped{};
     QString address;
-    bool continuous = false;
+    bool continuous = false, mayDrop = false;
   };
   QMap<QString, State> states;
   for (auto window = snapshots.cbegin(); window != snapshots.cend(); ++window) {
@@ -186,7 +219,7 @@ void Fusion::index(QPromise<Index>& work,
     if (!window.value() || window.value()->parts.isEmpty()) {
       // Retain the observation-time watermark so a late duplicate on the other
       // side of an archive gap cannot be mistaken for a newer generation.
-      for (auto& state : states) state.continuous = false;
+      for (auto& state : states) state.continuous = state.mayDrop = false;
       continue;
     }
     auto parsed = previous.value(window.key());
@@ -204,7 +237,9 @@ void Fusion::index(QPromise<Index>& work,
                         r.location && !r.pseudo && !r.frozen &&
                             !r.status.startsWith("coast"),
                         r.status == "drop",
-                        r.newTrack});
+                        r.newTrack,
+                        r.status.startsWith("coast"),
+                        r.frozen});
         }
       }
       parsed = {window.value(), rows};
@@ -215,22 +250,35 @@ void Fusion::index(QPromise<Index>& work,
       auto& state = states[m.number];
       const auto time = m.anchor.timeMs, receipt = m.receiptNs / 1000000;
       if (time <= 0) {
+        state.mayDrop = false;
         state.continuous = false;
         continue;
       }
       if (time <= state.dropped || time < state.lastMrt) continue;
       auto endRun = [&] {
-        if (state.continuous) result.runs[m.number].last().discontinuity = time;
+        if (state.continuous) {
+          auto& run = result.runs[m.number].last();
+          run.discontinuity = time;
+          run.barrier = &m;
+        }
         state.continuous = false;
       };
       if (m.drop) {
-        if (state.continuous) result.runs[m.number].last().drop = &m;
+        // Coast/freeze ends interpolation, but a later drop may still
+        // close the same identity. Never cross a missing window or reuse.
+        if (state.mayDrop &&
+            (m.address.isEmpty() || state.address == m.address))
+          result.runs[m.number].last().drop = &m;
         // Traffic removes the target on receipt. Until then the completed run
         // supplies its last measured position, even after the drop's MRT.
         state = {};
         state.dropped = time;
         continue;
       }
+      if (m.acquisition ||
+          (!m.address.isEmpty() && m.address != state.address) ||
+          (!m.usable && !m.coast && !m.frozen))
+        state.mayDrop = false;
       if (!m.usable || receipt - time > net::Traffic::coastSeconds * 1000) {
         endRun();
         continue;
@@ -268,7 +316,7 @@ void Fusion::index(QPromise<Index>& work,
       runs.last().points.append(&m);
       state.lastMrt = time;
       state.address = m.address;
-      state.continuous = true;
+      state.continuous = state.mayDrop = true;
     }
   }
   work.addResult(std::move(result));
@@ -356,9 +404,81 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
   auto day = QDate(1970, 1, 1).addDays(epoch / 86400000);
   for (const auto& track : tracks) {
     const auto& r = track.report;
-    if (!r.location || r.frozen || r.status.startsWith("coast")) continue;
+    auto& trail = trails_[r.number];
+    auto& context = trail.context;
+    using End = Surveillance::End;
+    using Method = Surveillance::Method;
+    using Reject = Surveillance::Reject;
+    using Barrier = Surveillance::Barrier;
+    context = {};
+    context.horizon = horizon > startWindow ? horizon * 1000 : 0;
+    context.method = Method::Raw;
+    context.end = working_ ? End::Loading : End::Missing;
+    context.rejection = Reject::NotIndexed;
+    trail.generation = track.firstMrtMs;
+    if (assisted_ && service_) {
+      context.trace = Surveillance::Trace::Unrequested;
+      if (trail.address != r.address || trail.key.isNull())
+        trail.key =
+            net::adsb::normalizeIcao(r.address).value_or(QStringLiteral(""));
+      auto interest = interests_.constFind(trail.key);
+      if (interest != interests_.cend()) {
+        using Trace = Surveillance::Trace;
+        context.trace = interest->trace;
+        if (auto slice = interest->slices.value(day);
+            slice && slice->beginMs <= epoch && epoch < slice->endMs) {
+          const auto& pts = slice->points;
+          auto i = trail.trace.after(pts, epoch,
+                                     [](const auto& o) { return o.timeMs; });
+          // Do not skip bad rows to manufacture a bracket across a barrier.
+          auto time = [](const auto& o) -> qint64 {
+            using net::adsb::Source;
+            return o.hasPosition && !o.ambiguous && !(o.flags & 1) &&
+                           (o.source == Source::Adsb ||
+                            o.source == Source::Adsr)
+                       ? o.timeMs
+                       : 0;
+          };
+          if (i) context.before = time(pts[i - 1]);
+          if (i < qsizetype(pts.size())) context.after = time(pts[i]);
+          if (context.before && context.after) context.trace = Trace::Available;
+        }
+      }
+    }
+
+    trail.address = r.address;
+    bool stopped = r.frozen || r.status.startsWith("coast");
+    if (stopped) {
+      context.barrier = r.frozen ? Barrier::Freeze : Barrier::Coast;
+      context.barrierTime = r.mrtMs;
+      context.rejection = Reject::Barrier;
+    } else if (r.location && r.mrtMs <= epoch)
+      context.previous = r.mrtMs;
+    if (!r.location) continue;
     auto runs = index_.runs.constFind(r.number);
     if (runs == index_.runs.cend()) continue;
+    if (stopped) {
+      auto it = std::ranges::upper_bound(
+          *runs, r.mrtMs, {},
+          [](const Run& run) { return run.points.first()->anchor.timeMs; });
+      if (it != runs->begin()) {
+        const auto& run = *std::prev(it);
+        auto last = run.points.last();
+        if (last->address == r.address &&
+            last->anchor.timeMs >= track.firstMrtMs && run.barrier &&
+            (run.barrier->coast || run.barrier->frozen)) {
+          context.previous = last->anchor.timeMs;
+          context.barrierTime = run.barrier->anchor.timeMs;
+          context.barrierReceipt = run.barrier->receiptNs / 1000000;
+          context.end = End::Discontinuity;
+          if (run.drop) {
+            context.drop = run.drop->anchor.timeMs;
+            context.dropReceipt = run.drop->receiptNs / 1000000;
+          }
+        }
+      }
+      continue;
+    }
     // Bind the display segment to the exact observation already delivered to
     // Traffic. A future reuse of this number cannot select a newer run.
     const Run* match = nullptr;
@@ -387,7 +507,19 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
       }
       match = &run;
     }
-    if (!match) continue;
+    if (!match) {
+      context.rejection = Reject::Identity;
+      continue;
+    }
+    if (auto m = match->barrier; m && !match->interruption) {
+      context.barrierTime = m->anchor.timeMs;
+      context.barrierReceipt = m->receiptNs / 1000000;
+      context.barrier = m->acquisition            ? Barrier::Acquisition
+                        : m->address != r.address ? Barrier::Identity
+                        : m->coast                ? Barrier::Coast
+                        : m->frozen               ? Barrier::Freeze
+                                                  : Barrier::Invalid;
+    }
     const auto* last = match->points.last();
     const auto* next = match->interruption;
     if (next && next->receiptNs / 1000000 - last->anchor.timeMs >
@@ -414,14 +546,7 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
         }
       }
     }
-    if (!recovery && match->discontinuity && epoch >= *match->discontinuity)
-      continue;
-    auto& trail = trails_[r.number];
-    Surveillance context;
-    using End = Surveillance::End;
-    using Method = Surveillance::Method;
-    using Reject = Surveillance::Reject;
-    context.horizon = horizon > startWindow ? horizon * 1000 : 0;
+
     const auto& sequence = match->points;
     auto cursor = trail.radar.after(sequence, epoch,
                                     [](auto m) { return m->anchor.timeMs; });
@@ -446,35 +571,14 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
              horizon > snapshots.lastKey())
       context.end = End::Horizon;
 
-    if (assisted_ && service_) {
-      if (trail.address != r.address || trail.key.isNull())
-        trail.key =
-            net::adsb::normalizeIcao(r.address).value_or(QStringLiteral(""));
-      auto interest = interests_.constFind(trail.key);
-      if (interest != interests_.cend()) {
-        using Trace = Surveillance::Trace;
-        context.trace = Trace::Invalid;
-        if (auto slice = interest->slices.value(day);
-            slice && slice->beginMs <= epoch && epoch < slice->endMs) {
-          const auto& pts = slice->points;
-          auto i = trail.trace.after(pts, epoch,
-                                     [](const auto& o) { return o.timeMs; });
-          // Do not skip bad rows to manufacture a bracket across a barrier.
-          auto time = [](const auto& o) -> qint64 {
-            using net::adsb::Source;
-            return o.hasPosition && !o.ambiguous && !(o.flags & 1) &&
-                           (o.source == Source::Adsb ||
-                            o.source == Source::Adsr)
-                       ? o.timeMs
-                       : 0;
-          };
-          if (i) context.before = time(pts[i - 1]);
-          if (i < qsizetype(pts.size())) context.after = time(pts[i]);
-          if (context.before && context.after) context.trace = Trace::Available;
-        } else if (interest->pending)
-          context.trace = Trace::Pending;
-      }
+    if (!recovery && match->discontinuity && epoch >= *match->discontinuity) {
+      context.rejection = next                  ? Reject::Validation
+                          : match->interruption ? Reject::Duration
+                                                : Reject::Barrier;
+      continue;
     }
+    context.method = Method::Clamp;
+    context.rejection = Reject::None;
     if (recovery)
       context.method = recovery->smoothed() && epoch <= next->anchor.timeMs
                            ? Method::Smoothed
@@ -570,7 +674,7 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     constexpr qint64 historyInterval = 4500;
     const auto historyEpoch =
         epoch - (epoch - track.firstMrtMs) % historyInterval;
-    display.context = context;
+
     if (recovery) {
       trail.recoveredMs = displayTime;
       trail.recoveredPosition = display.position;
@@ -578,12 +682,11 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
                epoch >= trail.recoveredMs) {
       // The next report has arrived, but a later bracket might still be
       // loading. Keep the position already shown through receipt latency.
-      display.context.method = Method::Held;
+      context.method = Method::Held;
       display.position = trail.recoveredPosition;
       display.velocity.reset();
     }
-    trail.generation = track.firstMrtMs;
-    trail.address = r.address;
+
     for (int i = 1; i <= historyCount; ++i) {
       const auto stamp = historyEpoch - i * historyInterval;
       if (trail.dots.contains(stamp)) continue;

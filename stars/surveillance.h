@@ -28,26 +28,48 @@ struct Surveillance {
     Drop,
     Discontinuity
   };
-  enum class Trace : quint8 { Unassociated, Pending, Invalid, Available };
+  enum class Trace : quint8 {
+    Unassociated,
+    Unrequested,
+    Absent,
+    Unavailable,
+    Pending,
+    Invalid,
+    Available
+  };
   enum class Method : quint8 {
     Clamp,
     Hermite,
     Assisted,
     Recovery,
     Smoothed,
-    Held
+    Held,
+    Raw
   };
   enum class Reject : quint8 {
     None,
     NoSuccessor,
     NoTrace,
     Validation,
-    Duration
+    Duration,
+    Identity,
+    Barrier,
+    NotIndexed
   };
   // Unix milliseconds. Zero denotes unavailable. Drop is distinct from
   // a coast/freeze boundary or the end of a loaded archive window.
   qint64 previous{}, next{}, receipt{}, before{}, after{}, drop{},
       dropReceipt{}, horizon{};
+  enum class Barrier : quint8 {
+    None,
+    Coast,
+    Freeze,
+    Acquisition,
+    Identity,
+    Invalid
+  };
+  Barrier barrier = Barrier::None;
+  qint64 barrierTime{}, barrierReceipt{};
   End end = End::Missing;
   Trace trace = Trace::Unassociated;
   Method method = Method::Clamp;
