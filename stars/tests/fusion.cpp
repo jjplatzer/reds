@@ -9,7 +9,13 @@
 #include "net/archive.h"
 #include "net/tests/adsbfixture.h"
 #include "net/tests/window.h"
+#include "playbackclock.h"
 
+namespace stars {
+struct PlaybackTrial {
+  static void enableReuse(Fusion& f) { f.reusePending_ = true; }
+};
+}  // namespace stars
 using namespace stars;
 namespace {
 constexpr qint64 base = 1800000000000;
@@ -68,7 +74,7 @@ class FusionTest : public QObject {
       f.update(snapshots, {{"7", track(measuredAt)}}, base + t * 1000, 0, true);
     };
     QTRY_VERIFY((tick(2, 0), f.display("7")));
-    auto c = f.display("7")->context;
+    auto c = *f.context("7");
     QCOMPARE(c.previous, base);
     QCOMPARE(c.next, base + 6000);
     QCOMPARE(c.receipt, base + 8000);
@@ -76,27 +82,63 @@ class FusionTest : public QObject {
     QCOMPARE(c.dropReceipt, base + 16000);
     QCOMPARE(c.horizon, base + 300000);
     tick(10, 6);
-    QCOMPARE(f.display("7")->context.end, Surveillance::End::Drop);
+    QCOMPARE(f.context("7")->end, Surveillance::End::Drop);
     tick(1, 0);
-    QCOMPARE(f.display("7")->context.next, base + 6000);
+    QCOMPARE(f.context("7")->next, base + 6000);
     snapshots = window({measured(0, 0), measured(80, 4, {}, "abc123")});
-    QTRY_VERIFY(
-        (tick(2, 0), f.display("7") && f.display("7")->context.drop == 0));
-    QCOMPARE(f.display("7")->context.end, Surveillance::End::Discontinuity);
+    QTRY_VERIFY((tick(2, 0), f.display("7") && f.context("7")->drop == 0));
+    QCOMPARE(f.context("7")->end, Surveillance::End::Discontinuity);
     snapshots = window({measured(0, 0), measured(80, 4)});
-    QTRY_VERIFY((tick(2, 0), f.display("7") &&
-                                 f.display("7")->context.next == base + 80000));
-    QCOMPARE(f.display("7")->context.rejection, Surveillance::Reject::Duration);
+    QTRY_VERIFY(
+        (tick(2, 0), f.display("7") && f.context("7")->next == base + 80000));
+    QCOMPARE(f.context("7")->rejection, Surveillance::Reject::Duration);
     QVERIFY(f.recoveries().isEmpty());
     snapshots = window({measured(0, 0)});
     snapshots.insert(base / 1000 + 300, nullptr);
-    QTRY_VERIFY((tick(2, 0), f.display("7") && f.display("7")->context.end ==
+    QTRY_VERIFY((tick(2, 0), f.display("7") && f.context("7")->end ==
                                                    Surveillance::End::Missing));
-    QCOMPARE(f.display("7")->context.drop, 0);
+    QCOMPARE(f.context("7")->drop, 0);
     snapshots.remove(base / 1000 + 300);
-    QTRY_VERIFY((tick(2, 0), f.display("7") && f.display("7")->context.end ==
+    QTRY_VERIFY((tick(2, 0), f.display("7") && f.context("7")->end ==
                                                    Surveillance::End::Horizon));
-    QCOMPARE(f.display("7")->context.drop, 0);
+    QCOMPARE(f.context("7")->drop, 0);
+  }
+  void rawLifecycle() {
+    using S = Surveillance;
+    for (bool freeze : {false, true}) {
+      Fusion f;
+      f.setMode(ReconstructionMode::Hz2);
+      auto barrier =
+          freeze ? "<frozen>true</frozen>" : "<status>coasting</status>";
+      auto snapshots = window({measured(0, 0), measured(4, 6, barrier),
+                               measured(12, 7, "<status>drop</status>")});
+      auto target = track();
+      auto tick = [&](int seconds) {
+        f.update(snapshots, {{"7", target}}, base + seconds * 1000, 0, true);
+        return f.context("7");
+      };
+      QTRY_VERIFY(tick(2) && f.context("7")->dropReceipt == base + 19000);
+      QCOMPARE(tick(6)->method, S::Method::Raw);
+      QVERIFY(!f.display("7"));
+      QCOMPARE(tick(6)->barrierTime, base + 4000);
+      target = track(4);
+      target.report.frozen = freeze;
+      if (!freeze) target.report.status = "coasting";
+      auto c = tick(11);
+      QCOMPARE(c->previous, base);
+      QCOMPARE(c->barrier, freeze ? S::Barrier::Freeze : S::Barrier::Coast);
+      QCOMPARE(c->drop, base + 12000);
+      QCOMPARE(c->barrierReceipt, base + 10000);
+      QVERIFY(!f.display("7"));
+      // Reusing the same beacon address after a new acquisition is
+      // insufficient evidence for attaching its later drop to this run.
+      snapshots = window({measured(0, 0), measured(4, 6, barrier),
+                          measured(11, 1, "<new>true</new>"),
+                          measured(12, 7, "<status>drop</status>")});
+      QTRY_COMPARE(tick(11)->drop, qint64{0});
+      f.reset();
+      QVERIFY(!f.context("7"));
+    }
   }
   void segmentCache() {
     using namespace net::adsb;
@@ -110,7 +152,7 @@ class FusionTest : public QObject {
         QDateTime::fromMSecsSinceEpoch(base, QTimeZone::utc()).date();
     QJsonArray rows;
     QList<net::Delivery> events;
-    for (int i = 0; i <= 42; i++) {
+    for (int i = 0; i <= 72; i++) {
       if (!i || i >= 5) events.append(measured(i, 0, {}, "abc123"));
       rows.append(QJsonArray{i, 40. + (i == 2 ? .0001 : 0), point(i).x(), 0,
                              165, 90, 0, 0, 0, "adsb_icao"});
@@ -139,8 +181,8 @@ class FusionTest : public QObject {
     };
     QTRY_VERIFY((tick(0), f.counts().accepted > 0 && f.display("7")));
     auto first = f.display("7")->position;
-    QCOMPARE(f.display("7")->context.before, base);
-    QCOMPARE(f.display("7")->context.after, base + 1000);
+    QCOMPARE(f.context("7")->before, base);
+    QCOMPARE(f.context("7")->after, base + 1000);
     auto count = f.counts().accepted;
     tick(0);
     QCOMPARE(f.counts().accepted, count);
@@ -151,6 +193,15 @@ class FusionTest : public QObject {
     QVERIFY(f.counts().accepted > filled);
     QVERIFY(f.display("7"));
     QCOMPARE(f.display("7")->position, first);
+    // The next minute requests more future data. The old slice still
+    // covers the entire 60 s validation horizon during that read.
+    PlaybackTrial::enableReuse(f);
+    tick(61);
+    QCOMPARE(f.context("7")->method, Surveillance::Method::Assisted);
+    QCOMPARE(f.context("7")->before, base + 61500);
+    tick(0);
+    QCOMPARE(f.display("7")->position, first);
+    QCOMPARE(service.statistics().requests, 0);
   }
   void assistance() {
     using namespace net::adsb;
@@ -730,15 +781,25 @@ class FusionTest : public QObject {
     for (auto& e : index.entries) {
       QFile f(
           traces.filePath(QString("%1.json.gz").arg(e.icao, 6, 16, QChar(48))));
-      QVERIFY(f.open(QIODevice::ReadOnly));
-      QVERIFY(opts.disk.store(index.traceKey(e), at.date(), f.readAll()));
+      // Populate an isolated read-only fixture before starting the service.
+      const auto target = tmp.filePath(index.traceKey(e));
+      QVERIFY(QDir().mkpath(QFileInfo(target).absolutePath()));
+      QVERIFY(f.copy(target));
     }
     Service service(opts);
-    net::TaisCache cache("N90", {directory, {}});
+    auto policy = qEnvironmentVariable("STARS_POLICY");
+    bool preload =
+        policy == "ready" || policy == "combined" || policy == "prepared";
+    net::TaisCache cache(qEnvironmentVariable("STARS_SITE", "N90"),
+                         {directory, {}});
+    if (!policy.isEmpty())
+      net::PlaybackClock::seed(cache, at.toSecsSinceEpoch(), policy);
     net::Traffic traffic;
     Fusion fusion;
     fusion.setMode(ReconstructionMode::Hz2);
     fusion.setAssistance(true, &service, this);
+    if (policy == "reuse" || policy == "prepared")
+      PlaybackTrial::enableReuse(fusion);
     struct Last {
       qint64 generation, epoch;
       QPointF p;
@@ -747,18 +808,49 @@ class FusionTest : public QObject {
     QMap<QString, Last> previous;
     int samples = 0, holds = 0, clamps = 0, missing = 0;
     QMap<int, int> reasons;
+    QElapsedTimer timer;
+    auto begin = std::clock();
     for (int k = 0; k < 600; ++k) {
       auto t = at.toMSecsSinceEpoch() + 500 * k;
-      cache.prepare(t / 1000, net::Traffic::ownershipLookbehindSeconds);
-      QTRY_VERIFY_WITH_TIMEOUT(cache.ready(), 60000);
-      for (int pass = 0; pass < 3; ++pass) {
+      timer.start();
+      auto cpu = std::clock();
+      if (policy.isEmpty())
+        cache.prepare(t / 1000, net::Traffic::ownershipLookbehindSeconds);
+      if (policy.isEmpty()) {
+        QTRY_VERIFY_WITH_TIMEOUT(cache.ready(), 60000);
+      }
+      for (int pass = 0; pass < (preload ? 8 : 3); ++pass) {
         auto changed = traffic.advance(cache, t, &fusion.recoveries());
-        fusion.update(cache.snapshots(), traffic.tracks(), t, 5, changed);
+        fusion.update(cache.snapshots(), traffic.fusionCandidates(), t, 5,
+                      changed);
         QThreadPool::globalInstance()->waitForDone();
         QCoreApplication::processEvents();
       }
+      if (!policy.isEmpty()) {
+        std::cout << "tick " << k << " " << timer.nsecsElapsed() << " "
+                  << double(std::clock() - cpu) / CLOCKS_PER_SEC << " "
+                  << traffic.tracks().size() << "\n";
+        if (k < 60 || k >= 540) continue;
+      }
       for (auto& target : traffic.tracks()) {
         auto& r = target.report;
+        if (!policy.isEmpty() && r.location) {
+          auto c = fusion.context(r.number);
+          auto view = fusion.display(r.number);
+          auto p = view ? view->position : *r.location;
+          if (c)
+            std::cout << "row " << k << " " << r.number.toStdString() << " "
+                      << target.firstMrtMs << " "
+                      << (r.address.isEmpty() ? "-" : r.address.toStdString())
+                      << " " << qRound64(p.x() * 1e7) << " "
+                      << qRound64(p.y() * 1e7) << " " << int(c->method) << " "
+                      << int(c->rejection) << " " << int(c->trace) << " "
+                      << int(c->barrier) << " " << r.mrtMs << " "
+                      << (r.speed > 60 && !r.pseudo && !r.frozen &&
+                          !r.status.startsWith("coast") && r.altitude &&
+                          *r.altitude >= 1000)
+                      << " " << c->dropReceipt << " " << c->next << "\n";
+        }
         if (!r.location || r.frozen || r.pseudo ||
             r.status.startsWith("coast") || r.speed <= 60 || !r.altitude ||
             *r.altitude < 1000)
@@ -774,9 +866,10 @@ class FusionTest : public QObject {
           ++holds;
           if (!d)
             ++missing;
-          else if (d->context.method == Surveillance::Method::Clamp) {
+          else if (fusion.context(r.number)->method ==
+                   Surveillance::Method::Clamp) {
             ++clamps;
-            ++reasons[int(d->context.rejection)];
+            ++reasons[int(fusion.context(r.number)->rejection)];
           }
         } else if (old.holds) {
           net::smoothing::Frame frame(old.p, p);
@@ -788,6 +881,7 @@ class FusionTest : public QObject {
       }
     }
     qInfo() << "clamp reasons" << reasons;
+    qInfo() << "CPU" << double(std::clock() - begin) / CLOCKS_PER_SEC;
     auto stats = service.statistics();
     qInfo() << "samples holds clamps raw hits misses indexBytes" << samples
             << holds << clamps << missing << stats.diskHits << stats.diskMisses

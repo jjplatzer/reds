@@ -31,6 +31,8 @@ struct TaisWindow;
 // Use on the owning event-loop thread. All I/O, parsing and sorting run on
 // workers.
 class TaisCache final : public QObject {
+  friend struct PlaybackClock;
+
  public:
   TaisCache(QString facility,
             ArchiveSource source = ArchiveSource::configured());

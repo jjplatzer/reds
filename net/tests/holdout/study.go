@@ -73,6 +73,13 @@ func study(root, mode, site, stamp string) error {
 			}
 		}
 	}
+	if mode == "population" {
+		for _, r := range rows {
+			if id := address(r.address, r.address); id != "invalid" {
+				ids[id] = true
+			}
+		}
+	}
 	var keys []string
 	for id := range ids {
 		keys = append(keys, id)
@@ -85,7 +92,11 @@ func study(root, mode, site, stamp string) error {
 		return strings.Compare(fmt.Sprintf("%x", sha256.Sum256([]byte(a))), fmt.Sprintf("%x", sha256.Sum256([]byte(b))))
 	})
 	selected = map[string]bool{}
-	for _, id := range keys[:min(24, len(keys))] {
+	limit := min(24, len(keys))
+	if mode == "population" {
+		limit = len(keys)
+	}
+	for _, id := range keys[:limit] {
 		selected[id] = true
 	}
 	fmt.Fprintln(os.Stderr, "rows eligible selected", len(rows), len(keys), len(selected))
@@ -115,16 +126,29 @@ func study(root, mode, site, stamp string) error {
 		return fmt.Errorf("wrong day")
 	}
 	client := &http.Client{Timeout: 30 * time.Second}
+	found, failed := 0, 0
 	for _, x := range idx.Entries {
 		if !selected[x.ICAO] {
 			continue
 		}
+		found++
 		path := filepath.Join(dir, x.ICAO+".json.gz")
 		if _, e = os.Stat(path); e == nil {
 			continue
 		}
 		if e = fetch(client, idx.Source.Parts, x, path); e != nil {
+			if mode == "population" {
+				failed++
+				fmt.Fprintln(os.Stderr, "failed", x.ICAO, e)
+				continue
+			}
 			return fmt.Errorf("%s: %w", x.ICAO, e)
+		}
+	}
+	if mode == "population" {
+		fmt.Fprintln(os.Stderr, "indexed", found, "absent", len(selected)-found)
+		if failed > 0 {
+			return fmt.Errorf("%d missing downloads, retry population before scoring", failed)
 		}
 	}
 	return nil

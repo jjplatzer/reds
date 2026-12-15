@@ -1,3 +1,9 @@
+#include <ctime>
+#include <numeric>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <malloc/malloc.h>
+#endif
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -74,6 +80,54 @@ void close(QPointF a, QPointF b, double epsilon = 1e-8) {
 class RadarTest : public QObject {
   Q_OBJECT
  private slots:
+  void playbackFrames() {
+    auto root = qEnvironmentVariable("STARS_CONTINUITY_DIR");
+    if (root.isEmpty()) QSKIP("Optional offline N90 frame benchmark");
+    auto start = QDateTime::fromString(
+                     qEnvironmentVariable("STARS_FUSION_TEST_AT"), Qt::ISODate)
+                     .toSecsSinceEpoch();
+    QVERIFY(start > 0);
+    net::TaisCache cache("N90", {root, {}});
+    auto config = configuration();
+    config["facility"] = "N90";
+    STARSPane pane(config, "position", "2A");
+    pane.setReconstructionMode(ReconstructionMode::Hz2);
+    Fonts fonts;
+    fonts.trackTexture = 42;
+    QList<qint64> times;
+    auto begin = std::clock();
+    for (int k = 0; k < 600; ++k) {
+      auto ms = 1000 * start + k * 500;
+      cache.prepare(ms / 1000, 300);
+      QTRY_VERIFY_WITH_TIMEOUT(cache.ready(), 60000);
+      QElapsedTimer timer;
+      timer.start();
+      pane.updateTraffic(cache, ms);
+      QThreadPool::globalInstance()->waitForDone();
+      pane.updateTraffic(cache, ms);
+      renderer::CmdBuffer frame;
+      pane.draw(frame, fonts, 1440, 1000, 1440, 1000, 0);
+      times.append(timer.nsecsElapsed());
+    }
+    QVERIFY(pane.trafficInitialized());
+    std::ranges::sort(times);
+    qInfo() << "CPU seconds, frame mean/p95/p99 ns"
+            << double(std::clock() - begin) / CLOCKS_PER_SEC
+            << std::accumulate(times.begin(), times.end(), qint64{}) / 600
+            << times[569] << times[593];
+#ifdef __APPLE__
+    malloc_statistics_t stats{};
+    malloc_zone_statistics(nullptr, &stats);
+    mach_task_basic_info_data_t info{};
+    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+    QCOMPARE(task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+                       reinterpret_cast<task_info_t>(&info), &count),
+             KERN_SUCCESS);
+    qInfo() << "live heap/allocated heap/RSS/peak RSS" << stats.size_in_use
+            << stats.size_allocated << info.resident_size
+            << info.resident_size_max;
+#endif
+  }
   void conflictPresentation() {
     const qint64 start = 1800000000;
     const auto stamp = QDateTime::fromSecsSinceEpoch(start, QTimeZone::utc())
