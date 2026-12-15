@@ -15,11 +15,12 @@ class RecoveryPath {
 
  private:
   friend struct RecoveryExperiment;
+  friend struct ContinuityExperiment;
   static std::optional<RecoveryPath> checked(const TrajectoryAnchor& first,
                                              const TrajectoryAnchor& next,
                                              qint64 receipt,
                                              const adsb::Slice& slice,
-                                             qint64 limit);
+                                             qint64 limit, int capacity = 128);
   QMap<qint64, QPointF> points_;
 };
 class AssistedSegment {

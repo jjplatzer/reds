@@ -7,6 +7,7 @@
 #include "net/tais.h"
 #include "net/track.h"
 #include "net/trajectory.h"
+#include "surveillance.h"
 
 namespace stars {
 enum class ReconstructionMode { Original, Hz1, Hz2 };
@@ -16,10 +17,13 @@ struct FusionTrack {
   QList<QPointF> history;
   std::optional<QPointF>
       velocity;  // Local trajectory velocity in east/north knots.
+  Surveillance context{};
 };
 
 // Owned by one pane. Workers capture immutable inputs, never this object.
 class Fusion {
+  friend struct ContinuityAudit;
+
  public:
   ~Fusion();
   Fusion() = default;
@@ -59,12 +63,13 @@ class Fusion {
     std::shared_ptr<const Measurements> measurements;
   };
   struct Run {
+    const Measurement* drop{};
+    const Measurement* interruption{};
     // Pointers are stable for the lifetime of Index::windows. Keep each raw
     // observation once, even when the playback window moves.
     QList<const Measurement*> points;
     // First epoch at which this run can no longer supply even a history trail.
     std::optional<qint64> discontinuity;
-    const Measurement* recoveryEnd{};
   };
   using Runs = QMap<QString, QList<Run>>;
   struct Index {
@@ -92,6 +97,7 @@ class Fusion {
     net::adsb::Consumer id{};
     qint64 minute{-1};
     QMap<QDate, std::shared_ptr<const net::adsb::Slice>> slices;
+    bool pending{};
   };
   QPointer<net::adsb::Service> service_;
   QPointer<QObject> owner_;
@@ -111,6 +117,8 @@ class Fusion {
   int historyCount_ = -1;
   ReconstructionMode mode_ = ReconstructionMode::Original;
   struct Trail {
+    ObservationCursor radar, trace;
+    QString key;
     qint64 generation{};
     QString address;
     QMap<qint64, QPointF> dots;

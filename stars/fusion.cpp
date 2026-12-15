@@ -87,6 +87,12 @@ void Fusion::reconcile(const QMap<QString, net::RadarTrack>& tracks,
       if (auto slice = service_->available(interest.id, day))
         slices[day] = slice;
     }
+    const auto currentDay = QDate(1970, 1, 1).addDays(epoch / 86400000);
+    const bool pending = !slices.contains(currentDay) &&
+                         service_->status(interest.id, currentDay) ==
+                             net::adsb::Availability::Pending;
+    dirty_ |= pending != interest.pending;
+    interest.pending = pending;
     if (slices != interest.slices) {
       interest.slices = std::move(slices);
       interest.invalidate();
@@ -218,6 +224,7 @@ void Fusion::index(QPromise<Index>& work,
         state.continuous = false;
       };
       if (m.drop) {
+        if (state.continuous) result.runs[m.number].last().drop = &m;
         // Traffic removes the target on receipt. Until then the completed run
         // supplies its last measured position, even after the drop's MRT.
         state = {};
@@ -250,9 +257,11 @@ void Fusion::index(QPromise<Index>& work,
             state.address == m.address && time > state.lastMrt &&
             (time - state.lastMrt > net::TrajectorySegment::maxGapMs ||
              receipt - state.lastMrt > net::Traffic::coastSeconds * 1000) &&
-            receipt >= time &&
-            receipt - state.lastMrt <= net::TrackRecovery::maxDurationMs)
-          runs.last().recoveryEnd = &m;
+            receipt >= time) {
+          runs.last().interruption = &m;
+          // Keep the candidate for diagnostics. Admission is still capped
+          // below.
+        }
         endRun();
         runs.append(Run{});
       }
@@ -338,6 +347,13 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
   displayed_.clear();
   recoveries_.clear();
   counts_.current = counts_.history = 0;
+  // Only consecutive published windows with parts establish coverage.
+  auto startWindow = epoch / (1000 * net::windowSeconds) * net::windowSeconds;
+  auto horizon = startWindow;
+  for (auto it = index_.windows.constFind(startWindow);
+       it != index_.windows.cend() && it.key() == horizon; ++it)
+    horizon += net::windowSeconds;
+  auto day = QDate(1970, 1, 1).addDays(epoch / 86400000);
   for (const auto& track : tracks) {
     const auto& r = track.report;
     if (!r.location || r.frozen || r.status.startsWith("coast")) continue;
@@ -373,7 +389,10 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     }
     if (!match) continue;
     const auto* last = match->points.last();
-    const auto* next = match->recoveryEnd;
+    const auto* next = match->interruption;
+    if (next && next->receiptNs / 1000000 - last->anchor.timeMs >
+                    net::TrackRecovery::maxDurationMs)
+      next = nullptr;
     const net::Reconstruction* recovery = nullptr;
     if (assisted_ && next && last->anchor.timeMs == r.mrtMs) {
       auto key = net::adsb::normalizeIcao(r.address);
@@ -397,6 +416,79 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     }
     if (!recovery && match->discontinuity && epoch >= *match->discontinuity)
       continue;
+    auto& trail = trails_[r.number];
+    Surveillance context;
+    using End = Surveillance::End;
+    using Method = Surveillance::Method;
+    using Reject = Surveillance::Reject;
+    context.horizon = horizon > startWindow ? horizon * 1000 : 0;
+    const auto& sequence = match->points;
+    auto cursor = trail.radar.after(sequence, epoch,
+                                    [](auto m) { return m->anchor.timeMs; });
+    if (cursor) context.previous = sequence[cursor - 1]->anchor.timeMs;
+    auto successor =
+        cursor < sequence.size() ? sequence[cursor] : match->interruption;
+    if (match->drop) {
+      context.drop = match->drop->anchor.timeMs;
+      context.dropReceipt = match->drop->receiptNs / 1000000;
+    }
+    if (successor) {
+      context.next = successor->anchor.timeMs;
+      context.receipt = successor->receiptNs / 1000000;
+      context.end = End::Successor;
+    } else if (context.drop)
+      context.end = End::Drop;
+    else if (match->discontinuity)
+      context.end = End::Discontinuity;
+    else if (working_)
+      context.end = End::Loading;
+    else if (context.horizon && !snapshots.isEmpty() &&
+             horizon > snapshots.lastKey())
+      context.end = End::Horizon;
+
+    if (assisted_ && service_) {
+      if (trail.address != r.address || trail.key.isNull())
+        trail.key =
+            net::adsb::normalizeIcao(r.address).value_or(QStringLiteral(""));
+      auto interest = interests_.constFind(trail.key);
+      if (interest != interests_.cend()) {
+        using Trace = Surveillance::Trace;
+        context.trace = Trace::Invalid;
+        if (auto slice = interest->slices.value(day);
+            slice && slice->beginMs <= epoch && epoch < slice->endMs) {
+          const auto& pts = slice->points;
+          auto i = trail.trace.after(pts, epoch,
+                                     [](const auto& o) { return o.timeMs; });
+          // Do not skip bad rows to manufacture a bracket across a barrier.
+          auto time = [](const auto& o) -> qint64 {
+            using net::adsb::Source;
+            return o.hasPosition && !o.ambiguous && !(o.flags & 1) &&
+                           (o.source == Source::Adsb ||
+                            o.source == Source::Adsr)
+                       ? o.timeMs
+                       : 0;
+          };
+          if (i) context.before = time(pts[i - 1]);
+          if (i < qsizetype(pts.size())) context.after = time(pts[i]);
+          if (context.before && context.after) context.trace = Trace::Available;
+        } else if (interest->pending)
+          context.trace = Trace::Pending;
+      }
+    }
+    if (recovery)
+      context.method = recovery->smoothed() && epoch <= next->anchor.timeMs
+                           ? Method::Smoothed
+                           : Method::Recovery;
+    else if (epoch <= last->anchor.timeMs)
+      context.method = Method::Hermite;
+    else if (!successor)
+      context.rejection = Reject::NoSuccessor;
+    else if (!next)
+      context.rejection = Reject::Duration;
+    else
+      context.rejection = context.trace == Surveillance::Trace::Available
+                              ? Reject::Validation
+                              : Reject::NoTrace;
     const auto sample = [&](qint64 when,
                             bool countSample = true) -> std::optional<QPointF> {
       const auto& points = match->points;
@@ -404,9 +496,13 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
         return recovery->at(when);
       if (when < track.firstMrtMs || when > points.last()->anchor.timeMs)
         return {};
-      const auto hi = std::ranges::lower_bound(
-          points, when, {},
-          [](const Measurement* m) { return m->anchor.timeMs; });
+      const auto hi = when == epoch
+                          ? points.begin() + cursor -
+                                (cursor && context.previous == when ? 1 : 0)
+                          : std::ranges::lower_bound(points, when, {},
+                                                     [](const Measurement* m) {
+                                                       return m->anchor.timeMs;
+                                                     });
       if ((*hi)->anchor.timeMs == when) return (*hi)->anchor.position;
       if (hi == points.begin()) return {};
       auto lo = *std::prev(hi);
@@ -435,11 +531,16 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
                 ++counts_.rejectedByReason[QString::fromLatin1(reason)];
               }
             }
+            if (when == epoch && !*descriptor)
+              context.rejection = Reject::Validation;
             if (*descriptor) {
               if (when == epoch)
                 ++counts_.current;
               else if (countSample)
                 ++counts_.history;
+              if (when == epoch)
+                context.method = (*descriptor)->smoothed() ? Method::Smoothed
+                                                           : Method::Assisted;
               return (*descriptor)->at(when);
             }
           }
@@ -469,7 +570,7 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     constexpr qint64 historyInterval = 4500;
     const auto historyEpoch =
         epoch - (epoch - track.firstMrtMs) % historyInterval;
-    auto& trail = trails_[r.number];
+    display.context = context;
     if (recovery) {
       trail.recoveredMs = displayTime;
       trail.recoveredPosition = display.position;
@@ -477,6 +578,7 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
                epoch >= trail.recoveredMs) {
       // The next report has arrived, but a later bracket might still be
       // loading. Keep the position already shown through receipt latency.
+      display.context.method = Method::Held;
       display.position = trail.recoveredPosition;
       display.velocity.reset();
     }

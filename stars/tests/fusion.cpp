@@ -50,6 +50,54 @@ net::RadarTrack track(int second = 0, QString number = "7") {
 class FusionTest : public QObject {
   Q_OBJECT
  private slots:
+  void surveillance() {
+    ObservationCursor cursor;
+    std::vector<int> times(1024);
+    for (int i = 0; i < 1024; ++i) times[i] = i * 2;
+    for (int t : {0, 1, 2, 2000, 1999, 0, 5000, -1}) {
+      QCOMPARE(cursor.after(times, t, [](int x) { return x; }),
+               std::ranges::upper_bound(times, t) - times.begin());
+    }
+    times.resize(1);
+    QCOMPARE(cursor.after(times, 300, [](int x) { return x; }), 1);
+    Fusion f;
+    f.setMode(ReconstructionMode::Hz2);
+    auto snapshots = window({measured(0, 0), measured(6, 2),
+                             measured(12, 4, "<status>drop</status>")});
+    auto tick = [&](int t, int measuredAt) {
+      f.update(snapshots, {{"7", track(measuredAt)}}, base + t * 1000, 0, true);
+    };
+    QTRY_VERIFY((tick(2, 0), f.display("7")));
+    auto c = f.display("7")->context;
+    QCOMPARE(c.previous, base);
+    QCOMPARE(c.next, base + 6000);
+    QCOMPARE(c.receipt, base + 8000);
+    QCOMPARE(c.drop, base + 12000);
+    QCOMPARE(c.dropReceipt, base + 16000);
+    QCOMPARE(c.horizon, base + 300000);
+    tick(10, 6);
+    QCOMPARE(f.display("7")->context.end, Surveillance::End::Drop);
+    tick(1, 0);
+    QCOMPARE(f.display("7")->context.next, base + 6000);
+    snapshots = window({measured(0, 0), measured(80, 4, {}, "abc123")});
+    QTRY_VERIFY(
+        (tick(2, 0), f.display("7") && f.display("7")->context.drop == 0));
+    QCOMPARE(f.display("7")->context.end, Surveillance::End::Discontinuity);
+    snapshots = window({measured(0, 0), measured(80, 4)});
+    QTRY_VERIFY((tick(2, 0), f.display("7") &&
+                                 f.display("7")->context.next == base + 80000));
+    QCOMPARE(f.display("7")->context.rejection, Surveillance::Reject::Duration);
+    QVERIFY(f.recoveries().isEmpty());
+    snapshots = window({measured(0, 0)});
+    snapshots.insert(base / 1000 + 300, nullptr);
+    QTRY_VERIFY((tick(2, 0), f.display("7") && f.display("7")->context.end ==
+                                                   Surveillance::End::Missing));
+    QCOMPARE(f.display("7")->context.drop, 0);
+    snapshots.remove(base / 1000 + 300);
+    QTRY_VERIFY((tick(2, 0), f.display("7") && f.display("7")->context.end ==
+                                                   Surveillance::End::Horizon));
+    QCOMPARE(f.display("7")->context.drop, 0);
+  }
   void segmentCache() {
     using namespace net::adsb;
     using namespace net::adsb::test;
@@ -91,6 +139,8 @@ class FusionTest : public QObject {
     };
     QTRY_VERIFY((tick(0), f.counts().accepted > 0 && f.display("7")));
     auto first = f.display("7")->position;
+    QCOMPARE(f.display("7")->context.before, base);
+    QCOMPARE(f.display("7")->context.after, base + 1000);
     auto count = f.counts().accepted;
     tick(0);
     QCOMPARE(f.counts().accepted, count);
@@ -617,6 +667,133 @@ class FusionTest : public QObject {
     qInfo() << activeEpochs << "epochs with reconstructed traffic out of"
             << seconds * 2;
     QVERIFY(activeEpochs > seconds);
+  }
+  void continuityLoads() {
+    if (!qEnvironmentVariableIsSet("STARS_CONTINUITY_LOAD"))
+      QSKIP("Optional synthetic fusion benchmark");
+    for (int n : {50, 100, 200, 256, 512}) {
+      Fusion f;
+      f.setMode(ReconstructionMode::Hz2);
+      QList<net::Delivery> events;
+      QMap<QString, net::RadarTrack> tracks;
+      for (int t = 0; t <= 60; t += 5)
+        for (int j = 1; j <= n; ++j) {
+          auto id = QString::number(j);
+          events.append(measured(t, 0, {}, "000000", id));
+          if (!t) tracks.insert(id, track(0, id));
+        }
+      auto snapshots = window(events);
+      f.update(snapshots, tracks, base, 5, true);
+      QThreadPool::globalInstance()->waitForDone();
+      f.update(snapshots, tracks, base, 5, true);
+      QVERIFY(f.display("1"));
+      for (int step : {1, 8, 83, -1}) {
+        QList<qint64> samples;
+        for (int i = 1; i <= 240; ++i) {
+          QElapsedTimer timer;
+          timer.start();
+          f.update(snapshots, tracks,
+                   base + ((i * step % 120 + 120) % 120) * 500, 5, true);
+          samples.append(timer.nsecsElapsed());
+        }
+        std::ranges::sort(samples);
+        qInfo() << "load step median p95 p99 ns" << n << step << samples[120]
+                << samples[227] << samples[237];
+      }
+    }
+  }
+  void continuityReplay() {
+    using namespace net::adsb;
+    using namespace net::adsb::test;
+    auto directory = qEnvironmentVariable("STARS_CONTINUITY_DIR");
+    if (directory.isEmpty()) QSKIP("Optional offline continuity study");
+    const auto at = QDateTime::fromString(
+        qEnvironmentVariable("STARS_FUSION_TEST_AT"), Qt::ISODate);
+    QVERIFY(at.isValid());
+    QTemporaryDir tmp;
+    Options opts;
+    opts.offline = true;
+    opts.disk.root = tmp.path();
+    opts.disk.days = 100000;
+    QDir traces(qEnvironmentVariable("STARS_CONTINUITY_TRACES"));
+    QJsonArray rows;
+    qint64 size = 0;
+    for (const auto& file : traces.entryList({"*.json.gz"}, QDir::Files)) {
+      auto n = QFileInfo(traces.filePath(file)).size();
+      rows.append(entry(file.left(6), size, n));
+      size += n;
+    }
+    QVERIFY(size);
+    auto packed = encoded(indexObject({size}, rows, at.date()));
+    auto index = decodeIndex(packed, at.date());
+    QVERIFY(opts.disk.store(indexKey(at.date()), at.date(), packed));
+    for (auto& e : index.entries) {
+      QFile f(
+          traces.filePath(QString("%1.json.gz").arg(e.icao, 6, 16, QChar(48))));
+      QVERIFY(f.open(QIODevice::ReadOnly));
+      QVERIFY(opts.disk.store(index.traceKey(e), at.date(), f.readAll()));
+    }
+    Service service(opts);
+    net::TaisCache cache("N90", {directory, {}});
+    net::Traffic traffic;
+    Fusion fusion;
+    fusion.setMode(ReconstructionMode::Hz2);
+    fusion.setAssistance(true, &service, this);
+    struct Last {
+      qint64 generation, epoch;
+      QPointF p;
+      int holds;
+    };
+    QMap<QString, Last> previous;
+    int samples = 0, holds = 0, clamps = 0, missing = 0;
+    QMap<int, int> reasons;
+    for (int k = 0; k < 600; ++k) {
+      auto t = at.toMSecsSinceEpoch() + 500 * k;
+      cache.prepare(t / 1000, net::Traffic::ownershipLookbehindSeconds);
+      QTRY_VERIFY_WITH_TIMEOUT(cache.ready(), 60000);
+      for (int pass = 0; pass < 3; ++pass) {
+        auto changed = traffic.advance(cache, t, &fusion.recoveries());
+        fusion.update(cache.snapshots(), traffic.tracks(), t, 5, changed);
+        QThreadPool::globalInstance()->waitForDone();
+        QCoreApplication::processEvents();
+      }
+      for (auto& target : traffic.tracks()) {
+        auto& r = target.report;
+        if (!r.location || r.frozen || r.pseudo ||
+            r.status.startsWith("coast") || r.speed <= 60 || !r.altitude ||
+            *r.altitude < 1000)
+          continue;
+        ++samples;
+        auto d = fusion.display(r.number);
+        auto p = d ? d->position : *r.location;
+        auto& old = previous[r.number];
+        if (old.generation != target.firstMrtMs || old.epoch != t - 500)
+          old.holds = 0;
+        else if (p == old.p) {
+          ++old.holds;
+          ++holds;
+          if (!d)
+            ++missing;
+          else if (d->context.method == Surveillance::Method::Clamp) {
+            ++clamps;
+            ++reasons[int(d->context.rejection)];
+          }
+        } else if (old.holds) {
+          net::smoothing::Frame frame(old.p, p);
+          qInfo() << "resume" << old.holds * 500
+                  << QLineF({}, frame.local(p)).length();
+          old.holds = 0;
+        }
+        old = {target.firstMrtMs, t, p, old.holds};
+      }
+    }
+    qInfo() << "clamp reasons" << reasons;
+    auto stats = service.statistics();
+    qInfo() << "samples holds clamps raw hits misses indexBytes" << samples
+            << holds << clamps << missing << stats.diskHits << stats.diskMisses
+            << stats.indexBytes;
+    QCOMPARE(stats.requests, 0);
+    QVERIFY(fusion.counts().accepted > 0);
   }
   void localAssistance() {
     const auto directory = qEnvironmentVariable("STARS_FUSION_TEST_DIR"),

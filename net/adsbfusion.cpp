@@ -18,7 +18,8 @@ using Iterator = std::vector<adsb::Observation>::const_iterator;
 std::optional<std::pair<Iterator, Iterator>> bracket(const adsb::Slice& slice,
                                                      qint64 begin, qint64 end,
                                                      double east,
-                                                     const char*& reason) {
+                                                     const char*& reason,
+                                                     int capacity = 128) {
   auto reject = [&](const char* why) {
     reason = why;
     return std::nullopt;
@@ -31,7 +32,7 @@ std::optional<std::pair<Iterator, Iterator>> bracket(const adsb::Slice& slice,
   if (left == pts.begin() || right == pts.end())
     return reject("missing bracket");
   --left;
-  if (right - left > 128 || left->timeMs / 86400000 != begin / 86400000 ||
+  if (right - left > capacity || left->timeMs / 86400000 != begin / 86400000 ||
       right->timeMs / 86400000 != end / 86400000)
     return reject("chain extent");
   if ((left != pts.begin() && (left - 1)->timeMs == left->timeMs) ||
@@ -67,7 +68,7 @@ std::optional<RecoveryPath> RecoveryPath::checked(const TrajectoryAnchor& a,
                                                   const TrajectoryAnchor& b,
                                                   qint64 receipt,
                                                   const adsb::Slice& slice,
-                                                  qint64 limit) {
+                                                  qint64 limit, int capacity) {
   const auto end = std::max(b.timeMs, receipt);
   if (b.timeMs <= a.timeMs || end - a.timeMs > limit ||
       a.timeMs / 86400000 != end / 86400000 ||
@@ -77,7 +78,7 @@ std::optional<RecoveryPath> RecoveryPath::checked(const TrajectoryAnchor& a,
   const double east = degree * std::cos((a.position.y() + b.position.y()) *
                                         std::numbers::pi / 360);
   const char* reason = nullptr;
-  auto chain = bracket(slice, a.timeMs, end, east, reason);
+  auto chain = bracket(slice, a.timeMs, end, east, reason, capacity);
   if (!chain) return {};
   RecoveryPath result;
   auto [left, right] = *chain;
