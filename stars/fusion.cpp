@@ -13,6 +13,7 @@ Q_LOGGING_CATEGORY(fusionLog, "stars.fusion")
 }
 namespace stars {
 void Fusion::clearInterests() {
+  if (trial_) trial_->state.clear();
   if (service_)
     for (const auto& interest : interests_) service_->release(interest.id);
   interests_.clear();
@@ -38,13 +39,20 @@ void Fusion::reconcile(const QMap<QString, net::RadarTrack>& tracks,
       ++addresses[*key];
   }
   QSet<QString> wanted;
+  if (trial_) trial_->begin(epoch);
   for (const auto& t : tracks) {
     auto key = net::adsb::normalizeIcao(t.report.address);
     if (key && addresses.value(*key) == 1 && t.report.location &&
         !t.report.frozen && !t.report.status.startsWith("coast") &&
-        !t.report.pseudo && wanted.size() < 256)
-      wanted.insert(*key);
+        !t.report.pseudo) {
+      if (trial_)
+        trial_->offer(*key, t.report.number, t.firstMrtMs,
+                      context(t.report.number));
+      else if (wanted.size() < 256)
+        wanted.insert(*key);
+    }
   }
+  if (trial_) trial_->select(wanted);
   for (auto i = interests_.begin(); i != interests_.end();) {
     if (wanted.contains(i.key())) {
       ++i;
@@ -68,10 +76,15 @@ void Fusion::reconcile(const QMap<QString, net::RadarTrack>& tracks,
         std::max<qint64>(60000, historyCount * 4500LL + 20000);
     const auto begin = std::max<qint64>(0, minute - historyMs),
                end = minute + 180000;
+    const bool ranked = trial_ && trial_->policy != Scheduling::Order;
+    const auto priority = ranked && !trial_->state[key].urgent
+                              ? net::adsb::Priority::History
+                              : net::adsb::Priority::Current;
     const bool windowChanged =
         interest.minute != minute || historyCount != historyCount_;
     if (!interest.id ||
-        (windowChanged && !service_->request(interest.id, key, begin, end))) {
+        ((windowChanged || ranked) &&
+         !service_->request(interest.id, key, begin, end, priority))) {
       if (interest.id) service_->release(interest.id);
       if (!interest.slices.isEmpty()) {
         dirty_ = true;
@@ -330,6 +343,8 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     if (!pending_.isCanceled() && generation_ == jobGeneration_ &&
         snapshots == requested_) {
       for (auto& interest : interests_) interest.invalidate();
+      // Retire predictive hints when replacing the published measurement runs.
+      if (trial_ && !index_.windows.empty()) trial_->state.clear();
       index_ = pending_.takeResult();
       dirty_ = true;
     } else {
@@ -357,6 +372,7 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     }
     if ((!overlap || gap) && !index_.runs.isEmpty()) {
       index_.runs.clear();
+      if (trial_) trial_->state.clear();
       dirty_ = true;
     }
     if (!working_ && snapshots != requested_) {
@@ -421,6 +437,10 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
       if (trail.address != r.address || trail.key.isNull())
         trail.key =
             net::adsb::normalizeIcao(r.address).value_or(QStringLiteral(""));
+      if (trial_) {
+        auto it = trial_->state.find(trail.key);
+        if (it != trial_->state.end()) it->onset = 0;
+      }
       auto interest = interests_.constFind(trail.key);
       if (interest != interests_.cend()) {
         using Trace = Surveillance::Trace;
@@ -522,6 +542,13 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     }
     const auto* last = match->points.last();
     const auto* next = match->interruption;
+    if (trial_) {
+      auto it = trial_->state.find(trail.key);
+      if (it != trial_->state.end() && it->number == r.number) {
+        it->onset = next ? last->anchor.timeMs : 0;
+        it->receipt = next ? next->receiptNs / 1000000 : 0;
+      }
+    }
     if (next && next->receiptNs / 1000000 - last->anchor.timeMs >
                     net::TrackRecovery::maxDurationMs)
       next = nullptr;

@@ -27,6 +27,7 @@
 #include "msaw.h"
 #include "net/tais.h"
 #include "net/tests/window.h"
+#include "playbacktrial.h"
 #include "stars.h"
 
 using namespace stars;
@@ -90,8 +91,16 @@ class RadarTest : public QObject {
     net::TaisCache cache("N90", {root, {}});
     auto config = configuration();
     config["facility"] = "N90";
+    QTemporaryDir tmp;
+    net::adsb::Options opts;
+    bool assisted = qEnvironmentVariableIsSet("STARS_CONTINUITY_TRACES");
+    if (assisted)
+      PlaybackTrial::populate(
+          opts, tmp, QDateTime::fromSecsSinceEpoch(start, Qt::UTC).date());
+    net::adsb::Service service(opts);
     STARSPane pane(config, "position", "2A");
     pane.setReconstructionMode(ReconstructionMode::Hz2);
+    if (assisted) PlaybackTrial::attach(pane, service, this);
     Fonts fonts;
     fonts.trackTexture = 42;
     QList<qint64> times;
@@ -104,6 +113,7 @@ class RadarTest : public QObject {
       timer.start();
       pane.updateTraffic(cache, ms);
       QThreadPool::globalInstance()->waitForDone();
+      if (assisted) QCoreApplication::processEvents();
       pane.updateTraffic(cache, ms);
       renderer::CmdBuffer frame;
       pane.draw(frame, fonts, 1440, 1000, 1440, 1000, 0);

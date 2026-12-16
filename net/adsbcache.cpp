@@ -21,6 +21,7 @@ bool validKey(const QString& root, const QString& key) {
 QByteArray Disk::read(const QString& key, qint64 limit) const {
   if (!validKey(root, key) || !QFileInfo::exists(QDir(root).filePath(key)))
     return {};
+  QMutexLocker guard(local.get());
   QLockFile lock(QDir(root).filePath("maintenance.lock"));
   if (!lock.tryLock(2000)) return {};
   QFile f(QDir(root).filePath(key));
@@ -40,6 +41,7 @@ QByteArray Disk::read(const QString& key, qint64 limit) const {
 }
 void Disk::discard(const QString& key, const QByteArray& observed) const {
   if (!validKey(root, key)) return;
+  QMutexLocker guard(local.get());
   QLockFile lock(QDir(root).filePath("maintenance.lock"));
   if (!lock.tryLock(500)) return;
   QFile f(QDir(root).filePath(key));
@@ -59,6 +61,7 @@ bool Disk::store(const QString& key, QDate date,
   QDir dir(root);
   // Serialize maintenance and atomic commits across processes. Reads hold an
   // open descriptor only until their bounded compressed copy is complete.
+  QMutexLocker guard(local.get());
   QLockFile lock(dir.filePath("maintenance.lock"));
   if (!lock.tryLock(2000)) return false;
   const auto path = dir.filePath(key);

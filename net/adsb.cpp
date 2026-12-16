@@ -44,7 +44,7 @@ struct Decoded {
   std::shared_ptr<const Index> index;
   std::shared_ptr<const Slice> slice;
   QString error;
-  qint64 bytes{}, ms{};
+  qint64 bytes{}, ms{}, parseNs{};
   bool hit = false, writeFailed = false;
 };
 struct Failure {
@@ -210,6 +210,7 @@ struct Service::Impl {
           break;
         retainedBytes -= cost(*it->second.slice);
         memory.erase(it);
+        ++stats.evictions;
       }
       if (retainedBytes + needed > opts.memoryBytes || memory.size() >= 1024)
         return false;
@@ -241,6 +242,8 @@ struct Service::Impl {
             indexes[j->day] = result.index;
             stats.indexBytes = result.bytes;
           } else if (result.slice) {
+            stats.traceBytes += result.bytes;
+            stats.parseNs += result.parseNs;
             if (!retain(std::move(result.slice)))
               return fail(j, Availability::TemporaryFailure, 5);
           } else if (diskRead && !opts.offline) {
@@ -277,11 +280,13 @@ struct Service::Impl {
             try {
               if (size && bytes.size() != size)
                 throw std::runtime_error("wrong cache size");
+              const auto before = timer.nsecsElapsed();
               if (address.isEmpty())
                 result.index = std::make_shared<Index>(decodeIndex(bytes, day));
               else
                 result.slice = std::make_shared<Slice>(
                     decodeTrace(bytes, address, day, key, begin, end));
+              result.parseNs = timer.nsecsElapsed() - before;
               result.hit = diskRead;
               result.bytes = bytes.size();
               if (!diskRead) result.writeFailed = !disk.store(key, day, bytes);
@@ -549,6 +554,7 @@ quint64 Service::revision() const { return impl_->revision; }
 Statistics Service::statistics() const {
   auto s = impl_->stats;
   s.jobs = impl_->jobs.size();
+  s.retainedBytes = impl_->retainedBytes;
   return s;
 }
 }  // namespace stars::net::adsb

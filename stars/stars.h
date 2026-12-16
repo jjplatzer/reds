@@ -436,6 +436,7 @@ class STARSPane {
   QString altitudeFilters(bool ssa) const;
   Atpa atpa_;
   net::Traffic traffic_;
+  friend struct PlaybackTrial;
   Fusion fusion_;
   bool atpaCommand(bool selected = false, const QString& track = {});
   void drawAtpa(renderer::CmdBuffer&, const Fonts&, QSizeF, float) const;

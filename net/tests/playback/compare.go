@@ -65,6 +65,10 @@ func (r *result) load(file string) {
 			r.ids[key] = a
 			r.count += n(f[2])
 			r.held += n(f[3])
+		case "delay", "onset":
+			add(f[0], v(1))
+		case "denied":
+			r.causes["denied"+f[1]]++
 		case "hold":
 			r.causes["method"+f[1]]++
 			r.causes["reject"+f[2]]++
@@ -130,7 +134,11 @@ func paired(a, b result) string {
 }
 func compare(dirs []string) {
 	var base result
-	for _, mode := range strings.Fields("recorded ready minus5 plus5 mrt combined reuse prepared") {
+	modes := os.Getenv("STARS_COMPARE")
+	if modes == "" {
+		modes = "recorded ready minus5 plus5 mrt combined reuse prepared"
+	}
+	for i, mode := range strings.Fields(modes) {
 		if mode == "reuse" || mode == "prepared" {
 			if _, err := os.Stat(filepath.Join(dirs[0], mode+".summary.gz")); os.IsNotExist(err) {
 				continue
@@ -140,7 +148,7 @@ func compare(dirs []string) {
 		for _, d := range dirs {
 			r.load(filepath.Join(d, mode+".summary.gz"))
 		}
-		if mode == "recorded" {
+		if i == 0 {
 			base = r
 		}
 		fmt.Println(mode, r.count, r.held, paired(base, r), r.causes)
@@ -150,7 +158,7 @@ func compare(dirs []string) {
 		}
 		slices.Sort(keys)
 		for _, k := range keys {
-			if mode == "recorded" || k == "jump" || k == "duration" || k == "cpu" || k == "wall" {
+			if k == "delay" || k == "onset" || mode == "recorded" || k == "jump" || k == "duration" || k == "cpu" || k == "wall" {
 				fmt.Println(mode, k, r.series[k].summary())
 			}
 		}

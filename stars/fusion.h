@@ -7,6 +7,7 @@
 #include "net/tais.h"
 #include "net/track.h"
 #include "net/trajectory.h"
+#include "scheduling.h"
 #include "surveillance.h"
 
 namespace stars {
@@ -24,6 +25,7 @@ class Fusion {
   friend struct ContinuityAudit;
   friend struct PlaybackTrial;
   bool reusePending_{};  // Offline comparison only.
+  std::unique_ptr<Scheduling> trial_;
 
  public:
   ~Fusion();
