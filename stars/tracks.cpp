@@ -11,6 +11,8 @@ constexpr qint64 kSpcToneDurationMs = 10000;
 constexpr float primaryTargetRadius = 7.5f;
 constexpr float historyTargetRadius = 4.0f;
 constexpr float leaderHalfExtent = 8.0f;
+constexpr float datablockClearance = 3.0f;
+constexpr float datablockLift = 1.5f;
 
 renderer::FontSize makeTrackMasks() {
   renderer::FontSize atlas;
@@ -401,14 +403,18 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
                          end, d.leaderColor);
     }
     if (!length) end.x += west ? -10.5f : 10.5f;
+    // Row 2 stays attached to the leader regardless of optional rows.
+    const float primaryTop = end.y - datablockLift - .5f * font.lineHeight;
     for (int i = 0; i < 5; ++i) {
       const auto& row = d.rows[i];
       if (row.isEmpty()) continue;
       const bool mark = i == 2 && d.adsMark != Datablock::AdsMark::None;
       const auto width =
           row.size() + int(mark) + (i == d.alertRow ? d.alertSuffix.size() : 0);
-      const float x = west ? end.x - 4 - width * font.charSize().x : end.x + 4;
-      const float y = end.y + (i - 2.5f) * font.lineHeight;
+      const float x =
+          west ? end.x - datablockClearance - width * font.charSize().x
+               : end.x + datablockClearance;
+      const float y = primaryTop + (i - 2.f) * font.lineHeight;
       if (mark) {
         const auto glyph = d.adsMark == Datablock::AdsMark::Filled
                                ? "\x07"

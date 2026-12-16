@@ -265,6 +265,80 @@ class RadarTest : public QObject {
     qInfo() << "I90 unique conflict pairs" << observed.size() << "seek UTC"
             << QDateTime::fromMSecsSinceEpoch(sample, QTimeZone::utc());
   }
+  void leaderDatablockGeometry() {
+    constexpr qint64 start = 1800000000;
+    constexpr auto time = start * 1000 + 750;  // SPC flash on.
+    QTemporaryDir dir;
+    net::test::part(
+        dir, start, 1,
+        "{\"facility\":\"N90\",\"version\":1,\"writer\":\"test\",\"sequence\":"
+        "1,"
+        "\"receivedAt\":\"2027-01-15T08:00:00Z\",\"queue\":\"N90\","
+        "\"root\":\"TATrackAndFlightPlan\",\"encoding\":\"text\",\"body\":\""
+        "<TATrackAndFlightPlan><src>N90</src><record><track>"
+        "<trackNum>42</trackNum><mrtTime>2027-01-15T08:00:00Z</mrtTime>"
+        "<lat>40</lat><lon>-74</lon><reportedAltitude>5000</reportedAltitude>"
+        "<reportedBeaconCode>7700</reportedBeaconCode></track>"
+        "<flightPlan><sfpn>42</sfpn><acid>TEST42</acid><cps>2A</cps>"
+        "<assignedBeaconCode>7700</assignedBeaconCode>"
+        "<assignedAltitude>10000</assignedAltitude></flightPlan>"
+        "</record></TATrackAndFlightPlan>\"}"
+        "\n");
+    net::TaisCache cache("N90", {dir.path(), {}});
+    cache.prepare(start, net::Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY(cache.ready());
+    STARSPane pane(configuration(), "position", "2A");
+    net::Traffic reference;
+    QTRY_VERIFY(
+        (reference.advance(cache, time), pane.updateTraffic(cache, time),
+         reference.tracks().contains("42") && pane.trafficInitialized()));
+    const auto track = reference.tracks().value("42");
+    QVERIFY(track.report.location);
+    const auto center = pane.screen(*track.report.location, {1600, 1000});
+    auto& prefs = pane.preferences();
+    prefs.leaderLength = 1;
+    for (bool setB : {false, true}) {
+      Fonts fonts(setB);
+      for (int size = 0; size < 6; ++size) {
+        prefs.charSize.datablocks = size;
+        const auto& font = fonts.sizes[size];
+        for (int direction = 0; direction < 8; ++direction) {
+          prefs.leaderDirection = direction;
+          renderer::CmdBuffer frame;
+          pane.draw(frame, fonts, 1600, 1000, 1600, 1000, 0);
+          const auto block = pane.trackDatablock(track);
+          QCOMPARE(block.direction, direction);
+          QCOMPARE(block.alertRow, 1);
+          QCOMPARE(block.rows[2], "TEST42");
+          QVERIFY(block.rows[4].endsWith("A100"));
+          const auto angle = direction * std::numbers::pi / 4;
+          const auto end =
+              center + 17 * QPointF(std::sin(angle), -std::cos(angle));
+          // Check the leading visible glyph in every row, including the
+          // padded assigned altitude. Undo glyph bearings and row spacing.
+          for (int i = 1; i <= 4; ++i) {
+            const auto& row = block.rows[i];
+            const auto visible = row.trimmed();
+            QVERIFY(!visible.isEmpty());
+            const auto* glyph = font.glyph(visible.front().unicode());
+            QVERIFY(glyph);
+            const auto x =
+                end.x() +
+                (direction < 4 ? 3 : -3 - row.size() * font.charSize().x);
+            const auto y = end.y() - 1.5 + (i - 2.5) * font.lineHeight;
+            const auto left =
+                x + row.indexOf(visible) * font.charSize().x + glyph->offsetX;
+            QVERIFY(std::ranges::any_of(frame.fontPoints(), [&](const auto& v) {
+              return std::abs(v.x - left) < .001 &&
+                     std::abs(v.y - y - glyph->offsetY) < .001 &&
+                     std::abs(v.u * font.atlasWidth - glyph->x) < .001 &&
+                     std::abs(v.v * font.atlasHeight - glyph->y) < .001;
+            }));
+          }
+        }
+      }
+    }
+  }
   void fusionPlaybackSlew() {
     const qint64 start = 1800000000;
     const auto stamp = [&](int delta) {
