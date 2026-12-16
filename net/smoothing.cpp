@@ -132,7 +132,7 @@ bool backward(Estimate& s, const Estimate& pred, const State& next,
 }
 double norm(QPointF p) { return std::hypot(p.x(), p.y()); }
 // The chain has passed the same bracket and quality checks as the polyline.
-std::optional<Curve> cubic(const adsb::Slice& slice, Frame frame, qint64 begin,
+std::optional<Curve> cubic(adsb::Samples slice, Frame frame, qint64 begin,
                            qint64 end, QPointF finish) {
   const auto& points = slice.points;
   auto left =
@@ -187,7 +187,7 @@ std::optional<Curve> cubic(const adsb::Slice& slice, Frame frame, qint64 begin,
 }  // namespace
 
 std::optional<Curve> fit(TrajectoryAnchor a, TrajectoryAnchor b,
-                         const adsb::Slice& slice, Model model, bool velocity,
+                         adsb::Samples slice, Model model, bool velocity,
                          double noise, Noise tuning) {
   if (!(tuning.position > 0 && tuning.velocity > 0 && tuning.bias > 0 &&
         std::abs(tuning.correlation) < 1 &&

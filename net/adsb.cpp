@@ -53,10 +53,13 @@ struct Failure {
   int attempts;
 };
 struct Stored {
+  // Weak memoization never prevents eviction of a released interval.
   std::shared_ptr<const Slice> slice;
   quint64 access;
+  std::weak_ptr<const Window> recent;
 };
 struct Request {
+  mutable std::array<std::weak_ptr<const Window>, 2> views;
   Interest interest;
   QList<QDate> days;
   quint64 served{};
@@ -120,14 +123,14 @@ struct Service::Impl {
     auto start = day.startOfDay(QTimeZone::utc()).toMSecsSinceEpoch();
     return {std::max(i.begin, start), std::min(i.end, start + kDay)};
   }
-  std::shared_ptr<const Slice> lookup(const QString& key, qint64 begin,
-                                      qint64 end) {
+  Stored* lookup(const QString& key, qint64 begin, qint64 end) {
     auto [first, last] = memory.equal_range(key);
-    for (auto it = first; it != last; ++it) {
+    for (auto it = last; it != first;) {
+      --it;
       auto& item = it->second;
       if (item.slice->beginMs <= begin && item.slice->endMs >= end) {
         item.access = ++clock;
-        return item.slice;
+        return &item;
       }
     }
     return {};
@@ -176,7 +179,7 @@ struct Service::Impl {
     ++revision;
     schedule();
   }
-  bool retain(std::shared_ptr<const Slice> slice) {
+  bool retain(std::shared_ptr<const Slice> slice, bool allowEviction) {
     const auto cost = [](const Slice& s) {
       return qint64(sizeof(Slice) + s.key.size() * 2 +
                     s.points.capacity() * sizeof(Observation) + 128);
@@ -184,6 +187,8 @@ struct Service::Impl {
     const auto needed = cost(*slice);
     if (needed > opts.memoryBytes) return false;
     if (retainedBytes + needed > opts.memoryBytes || memory.size() >= 1024) {
+      // Try the compact request before sacrificing any cached windows.
+      if (!allowEviction) return false;
       // Protect both current subscribers and immutable snapshots retained by a
       // caller across seeks. Accounting follows allocation capacity.
       std::multimap<QString, std::pair<qint64, qint64>> interests;
@@ -205,22 +210,86 @@ struct Service::Impl {
           victims.push_back(it);
       }
       std::ranges::sort(victims, {}, [](auto it) { return it->second.access; });
-      for (auto it : victims) {
-        if (retainedBytes + needed <= opts.memoryBytes && memory.size() < 1024)
-          break;
+      // Pinned owners may make admission impossible even after eviction.
+      // Commit the LRU prefix only once we know it frees enough space.
+      auto remaining = retainedBytes;
+      size_t count = 0;
+      while (remaining + needed > opts.memoryBytes ||
+             memory.size() - count >= 1024) {
+        if (count == victims.size()) return false;
+        remaining -= cost(*victims[count++]->second.slice);
+      }
+      for (size_t i = 0; i < count; ++i) {
+        auto it = victims[i];
         retainedBytes -= cost(*it->second.slice);
         memory.erase(it);
         ++stats.evictions;
       }
-      if (retainedBytes + needed > opts.memoryBytes || memory.size() >= 1024)
-        return false;
+    }
+    // Retire redundant owners. Pinned old views remain charged until a
+    // later admission or normal LRU eviction can release them safely.
+    if (opts.coalesce) {
+      auto [it, last] = memory.equal_range(slice->key);
+      while (it != last) {
+        const auto& old = it->second.slice;
+        if (old.use_count() == 1 && slice->beginMs <= old->beginMs &&
+            slice->endMs >= old->endMs) {
+          retainedBytes -= cost(*old);
+          it = memory.erase(it);
+        } else
+          ++it;
+      }
     }
     retainedBytes += needed;
     const auto key = slice->key;
     memory.emplace(key, Stored{std::move(slice), ++clock});
     return true;
   }
+  // On the event loop, merge the overlapping component of this request.
+  // Re-evaluate after a network fetch. A day has one current immutable index.
+  std::pair<qint64, qint64> coverage(const Job& job) const {
+    const auto requested = std::pair{job.begin, job.end};
+    if (!opts.coalesce || job.address.isEmpty()) return requested;
+    auto idx = indexes.value(job.day);
+    auto entry = idx ? idx->find(job.address) : nullptr;
+    if (!entry || idx->traceKey(*entry) != job.key) return requested;
+    std::vector<std::pair<qint64, qint64>> ranges;
+    for (const auto& r : consumers)
+      if (r.interest.address == job.address && r.days.contains(job.day))
+        ranges.push_back(bounds(r.interest, job.day));
+    if (ranges.empty()) return requested;
+    std::ranges::sort(ranges);
+    auto [begin, end] = ranges.front();
+    for (auto [lo, hi] : ranges) {
+      if (lo >= end) {
+        if (end > job.begin) break;
+        begin = lo;
+      }
+      end = std::max(end, hi);
+    }
+    if (begin > job.begin || end < job.end) return requested;
+    // Keep one rolling minute from the same gzip pass. This does not change
+    // request bounds, expose future rows or cross a UTC day.
+    if (job.end - job.begin == 240000)
+      end = std::min(
+          end + 60000,
+          job.day.startOfDay(QTimeZone::utc()).toMSecsSinceEpoch() + kDay);
+    // Consolidate small rolling buffers while this member is being parsed
+    // anyway. Bound historical growth to two ordinary request lengths.
+    auto [first, last] = memory.equal_range(job.key);
+    for (auto i = first; i != last; ++i) {
+      const auto& old = *i->second.slice;
+      const auto lo = std::min(begin, old.beginMs),
+                 hi = std::max(end, old.endMs);
+      if (old.beginMs < end && old.endMs > begin && hi - lo <= 8 * 60000) {
+        begin = lo;
+        end = hi;
+      }
+    }
+    return {begin, end};
+  }
   void decode(const std::shared_ptr<Job>& j, bool diskRead) {
+    const auto range = coverage(*j);
     auto watcher = new QFutureWatcher<Decoded>(&owner);
     QObject::connect(
         watcher, &QFutureWatcher<Decoded>::finished, &owner,
@@ -243,9 +312,24 @@ struct Service::Impl {
             stats.indexBytes = result.bytes;
           } else if (result.slice) {
             stats.traceBytes += result.bytes;
+            stats.pointBytes +=
+                result.slice->points.capacity() * sizeof(Observation);
             stats.parseNs += result.parseNs;
-            if (!retain(std::move(result.slice)))
-              return fail(j, Availability::TemporaryFailure, 5);
+            const bool exact = result.slice->beginMs == j->begin &&
+                               result.slice->endMs == j->end;
+            if (!retain(result.slice, exact)) {
+              if (exact) return fail(j, Availability::TemporaryFailure, 5);
+              Window w(result.slice, j->begin, j->end);
+              auto small = std::make_shared<Slice>(
+                  Slice{w.key,
+                        w.date,
+                        w.beginMs,
+                        w.endMs,
+                        {w.points.begin(), w.points.end()},
+                        w.aircraftType});
+              if (!retain(std::move(small), true))
+                return fail(j, Availability::TemporaryFailure, 5);
+            }
           } else if (diskRead && !opts.offline) {
             for (const auto& r : consumers)
               if (r.days.contains(j->day) &&
@@ -270,7 +354,7 @@ struct Service::Impl {
     // the thread boundary, including when a consumer replaces its interest.
     watcher->setFuture(QtConcurrent::run(
         &pool, [disk, day = j->day, address = j->address, key = j->key,
-                size = j->size, begin = j->begin, end = j->end,
+                size = j->size, begin = range.first, end = range.second,
                 bytes = std::move(j->body), diskRead]() mutable {
           QElapsedTimer timer;
           timer.start();
@@ -542,13 +626,24 @@ Availability Service::status(Consumer id, QDate day) const {
 std::shared_ptr<const Index> Service::index(QDate date) const {
   return impl_->indexes.value(date);
 }
-std::shared_ptr<const Slice> Service::available(Consumer id, QDate day) const {
+std::shared_ptr<const Window> Service::available(Consumer id, QDate day) const {
   auto it = impl_->consumers.constFind(id);
   auto idx = index(day);
   if (!idx || it == impl_->consumers.cend() || !it->days.contains(day))
     return {};
   auto [begin, end] = Impl::bounds(it->interest, day);
-  return impl_->lookup(Impl::traceId(*idx, it->interest), begin, end);
+  auto stored = impl_->lookup(Impl::traceId(*idx, it->interest), begin, end);
+  if (!stored) return {};
+  auto& memo = it->views[day != it->days.first()];
+  for (auto& weak : {memo, stored->recent})
+    if (auto view = weak.lock(); view && view->key == stored->slice->key &&
+                                 view->beginMs == begin && view->endMs == end) {
+      memo = view;
+      return view;
+    }
+  auto view = std::make_shared<const Window>(stored->slice, begin, end);
+  stored->recent = memo = view;
+  return view;
 }
 quint64 Service::revision() const { return impl_->revision; }
 Statistics Service::statistics() const {

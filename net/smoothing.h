@@ -28,6 +28,6 @@ struct Curve {
 // Precondition: lifecycle, identity and the complete ADS-B chain passed
 // validation.
 std::optional<Curve> fit(TrajectoryAnchor a, TrajectoryAnchor b,
-                         const adsb::Slice& slice, Model model, bool velocity,
+                         adsb::Samples slice, Model model, bool velocity,
                          double noise, Noise tuning = {});
 }  // namespace stars::net::smoothing

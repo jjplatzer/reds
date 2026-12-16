@@ -13,7 +13,7 @@ class Reconstruction {
   static std::optional<Reconstruction> between(const TrajectoryAnchor& a,
                                                const TrajectoryAnchor& b,
                                                qint64 receipt,
-                                               const adsb::Slice& slice,
+                                               adsb::Samples slice,
                                                const char** reason = nullptr);
   bool smoothed() const { return !curve_.knots.empty(); }
   // Sample only inside the validated interval (through receipt for recovery).
@@ -27,11 +27,11 @@ class Reconstruction {
   static std::optional<Reconstruction> original(const TrajectoryAnchor& a,
                                                 const TrajectoryAnchor& b,
                                                 qint64 receipt,
-                                                const adsb::Slice& slice,
+                                                adsb::Samples slice,
                                                 const char** reason);
   // Only called after original() validates the unmodified chain.
   bool fit(const TrajectoryAnchor& a, const TrajectoryAnchor& b, qint64 receipt,
-           const adsb::Slice& slice);
+           adsb::Samples slice);
   Original original_;
   smoothing::Curve curve_;
   QPointF origin_, finish_;

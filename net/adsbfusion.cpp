@@ -14,8 +14,8 @@ QPointF metres(QPointF from, QPointF to, double east) {
   return {std::remainder(to.x() - from.x(), 360.) * east,
           (to.y() - from.y()) * degree};
 }
-using Iterator = std::vector<adsb::Observation>::const_iterator;
-std::optional<std::pair<Iterator, Iterator>> bracket(const adsb::Slice& slice,
+using Iterator = std::span<const adsb::Observation>::iterator;
+std::optional<std::pair<Iterator, Iterator>> bracket(adsb::Samples slice,
                                                      qint64 begin, qint64 end,
                                                      double east,
                                                      const char*& reason,
@@ -61,13 +61,13 @@ QPointF blend(QPointF a, QPointF b, double u) {
 std::optional<RecoveryPath> RecoveryPath::between(const TrajectoryAnchor& a,
                                                   const TrajectoryAnchor& b,
                                                   qint64 receipt,
-                                                  const adsb::Slice& slice) {
+                                                  adsb::Samples slice) {
   return checked(a, b, receipt, slice, TrackRecovery::maxDurationMs);
 }
 std::optional<RecoveryPath> RecoveryPath::checked(const TrajectoryAnchor& a,
                                                   const TrajectoryAnchor& b,
                                                   qint64 receipt,
-                                                  const adsb::Slice& slice,
+                                                  adsb::Samples slice,
                                                   qint64 limit, int capacity) {
   const auto end = std::max(b.timeMs, receipt);
   if (b.timeMs <= a.timeMs || end - a.timeMs > limit ||
@@ -120,8 +120,8 @@ QPointF AssistedSegment::metric(QPointF p) const {
           (p.y() - origin_.y()) * degree};
 }
 std::optional<AssistedSegment> AssistedSegment::between(
-    const TrajectoryAnchor& a, const TrajectoryAnchor& b,
-    const adsb::Slice& slice, const char** rejection) {
+    const TrajectoryAnchor& a, const TrajectoryAnchor& b, adsb::Samples slice,
+    const char** rejection) {
   if (rejection) *rejection = nullptr;
   auto reject = [&](const char* reason) -> std::optional<AssistedSegment> {
     if (rejection) *rejection = reason;

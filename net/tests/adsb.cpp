@@ -1,5 +1,7 @@
-#include "net/adsb.h"
-
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <malloc/malloc.h>
+#endif
 #include <zlib.h>
 #include <zstd.h>
 
@@ -11,9 +13,12 @@
 #include <QTimer>
 #include <QtConcurrentRun>
 #include <QtTest>
+#include <ctime>
 #include <numeric>
 
 #include "adsbfixture.h"
+#include "net/adsb.h"
+#include "net/reconstruction.h"
 using namespace stars::net::adsb;
 namespace {
 using namespace stars::net::adsb::test;
@@ -138,6 +143,342 @@ struct Archive {
 class AdsbTest : public QObject {
   Q_OBJECT
  private slots:
+  void boundaries() {
+    auto doc = trace();
+    doc["t"] = "B738";
+    QJsonArray rows;
+    for (int second : {0, 2, 2, 3, 5, 7, 7, 8, 11, 15}) {
+      QJsonArray row{second,
+                     40,
+                     -73,
+                     5000,
+                     180,
+                     120,
+                     second == 8 ? 2 : 0,
+                     0,
+                     second == 0 ? QJsonValue(QJsonObject{{"flight", "TEST"}})
+                                 : QJsonValue(),
+                     second == 11 ? "mlat" : "adsb_icao"};
+      if (second == 5) row[1] = QJsonValue();
+      rows.append(row);
+    }
+    doc["trace"] = rows;
+    auto bytes = encoded(doc, true);
+    auto t = midnight() + 125;
+    auto owner = std::make_shared<Slice>(
+        decodeTrace(bytes, "abc001", today(), "k", t - 125, t + 20000));
+    for (auto begin : {0, 1, 2000, 2001, 3000, 5001, 7000, 7001, 16000}) {
+      for (auto end : {2000, 3000, 5000, 7000, 7001, 15000, 17000}) {
+        if (end <= begin) continue;
+        auto expected =
+            decodeTrace(bytes, "abc001", today(), "k", t + begin, t + end);
+        Window view(owner, t + begin, t + end);
+        QCOMPARE(view.aircraftType, expected.aircraftType);
+        QVERIFY(std::ranges::equal(view.points, expected.points));
+      }
+    }
+  }
+  void overlapping() {
+    QTemporaryDir tmp;
+    Archive archive;
+    Transport transport;
+    transport.serve = [&](auto req) { return archive.serve(req, 20); };
+    Options opts;
+    opts.disk.root = tmp.path();
+    Service s(opts, &transport);
+    auto left = s.subscribe(), right = s.subscribe(), cancel = s.subscribe();
+    auto t = midnight();
+    QVERIFY(s.request(left, u"abc001", t, t + 120000));
+    QVERIFY(s.request(right, u"abc001", t + 60000, t + 180000));
+    QVERIFY(s.request(cancel, u"abc001", t, t + 240000));
+    s.release(cancel);
+    QTRY_VERIFY(s.available(left, today()) && s.available(right, today()));
+    auto a = s.available(left, today()), b = s.available(right, today());
+    QCOMPARE(a->endMs, t + 120000);
+    QCOMPARE(b->beginMs, t + 60000);
+    QCOMPARE(&a->points.back(), &b->points.front());
+    QCOMPARE(s.statistics().diskHits, 0);
+    QCOMPARE(s.statistics().traceBytes, archive.tar.size());
+    const auto cost = s.statistics().retainedBytes;
+    s.release(left);
+    QVERIFY(s.request(right, u"abc001", t, t + 180000));
+    QVERIFY(s.available(right, today()));
+    QCOMPARE(s.statistics().retainedBytes, cost);
+    QCOMPARE(s.status(cancel, today()), Availability::Cancelled);
+    QVERIFY(!a->points.empty());
+  }
+  void cachePressure() {
+    const auto day = today();
+    const auto t = midnight(day);
+    auto doc = trace();
+    doc["timestamp"] = t / 1000.;
+    QJsonArray rows;
+    for (int i = 0; i < 1600; ++i)
+      rows.append(QJsonArray{i, 40., -73. + i * .001, 5000, 166, 90, 0, 0, 0,
+                             "adsb_icao"});
+    doc["trace"] = rows;
+    const auto gz = encoded(doc, true);
+    auto raw =
+        encoded(indexObject({gz.size()}, {entry("abc001", 0, gz.size())}, day));
+    auto idx = decodeIndex(raw, day);
+    auto key = idx.traceKey(idx.entries.front());
+    QTemporaryDir tmp;
+    Options opts;
+    opts.offline = true;
+    opts.disk.root = tmp.path();
+    QVERIFY(opts.disk.store(indexKey(day), day, raw));
+    QVERIFY(opts.disk.store(key, day, gz));
+
+    // One shared three-minute buffer plus exactly two compact four-minute
+    // windows including predecessor and successor. No speculative slack.
+    auto charge = [&](qint64 count) {
+      return qint64(sizeof(Slice)) + key.size() * 2 + 128 +
+             count * qint64(sizeof(Observation));
+    };
+    const auto shared =
+        charge(decodeTrace(gz, "abc001", day, key, t + 60000, t + 240000)
+                   .points.capacity());
+    const auto compact = charge(242);
+    opts.memoryBytes = shared + 2 * compact;
+    Service s(opts);
+    auto a = s.subscribe(), b = s.subscribe();
+    auto request = [&](Consumer id, int minute, int length = 4) {
+      return s.request(id, u"abc001", t + minute * 60000,
+                       t + (minute + length) * 60000);
+    };
+    auto check = [&](const Window& w) {
+      QVERIFY(s.statistics().retainedBytes <= opts.memoryBytes);
+      auto ref = decodeTrace(gz, "abc001", day, key, w.beginMs, w.endMs);
+      QVERIFY(std::ranges::equal(w.points, ref.points));
+      const auto& p = ref.points[5];
+      const auto& q = ref.points[35];
+      stars::net::TrajectoryAnchor first{p.timeMs, p.position, {}},
+          last{q.timeMs, q.position, {}};
+      auto expected =
+          stars::net::Reconstruction::between(first, last, q.timeMs, ref);
+      auto actual =
+          stars::net::Reconstruction::between(first, last, q.timeMs, w);
+      QVERIFY(expected && actual);
+      QCOMPARE(actual->smoothed(), expected->smoothed());
+      for (auto ms = p.timeMs; ms <= q.timeMs; ms += 500) {
+        auto x = actual->at(ms), y = expected->at(ms);
+        QVERIFY(x.x() == y.x() && x.y() == y.y());
+      }
+    };
+    QVERIFY(request(a, 1, 2));
+    QVERIFY(request(b, 2, 2));
+    QTRY_VERIFY(s.available(a, day) && s.available(b, day));
+    auto pin = s.available(a, day);
+    QCOMPARE(pin->points.data() + 60, s.available(b, day)->points.data());
+    QCOMPARE(s.statistics().retainedBytes, shared);
+    s.release(b);
+    for (int minute : {10, 11}) {
+      QVERIFY(request(a, minute));
+      QTRY_VERIFY(s.available(a, day));
+      check(*s.available(a, day));
+      QCOMPARE(s.statistics().retainedBytes, shared + (minute - 9) * compact);
+      QCOMPARE(s.statistics().evictions, 0);
+    }
+    // Reverse seek hits the previous minute even after compact admission.
+    QVERIFY(request(a, 10));
+    auto ten = s.available(a, day);
+    QVERIFY(ten);
+    QCOMPARE(s.statistics().diskHits, 4);  // index plus three owners
+    QVERIFY(request(a, 12));
+    QTRY_VERIFY(s.available(a, day));
+    auto twelve = s.available(a, day);
+    check(*twelve);
+    check(*pin);
+    QCOMPARE(s.statistics().evictions, 1);
+    QCOMPARE(s.statistics().retainedBytes, opts.memoryBytes);
+
+    // The three-minute decode has the same capacity as the original shared
+    // owner. Evicting minute 12 alone cannot pay for it. Preserve that hit
+    // until the oldest pin drops and the pending seek retries automatically.
+    twelve.reset();
+    QVERIFY(request(a, 20, 3));
+    QTRY_COMPARE(s.status(a, day), Availability::TemporaryFailure);
+    QCOMPARE(s.statistics().retainedBytes, opts.memoryBytes);
+    QCOMPARE(s.statistics().evictions, 1);
+    check(*pin);
+    pin.reset();
+    QTRY_VERIFY_WITH_TIMEOUT(s.available(a, day), 8000);
+    check(*s.available(a, day));
+    QCOMPARE(s.statistics().retainedBytes, opts.memoryBytes);
+    QCOMPARE(s.statistics().evictions, 2);
+    QCOMPARE(s.statistics().failures, 1);
+    QCOMPARE(s.statistics().diskHits, 7);
+    for (int minute : {12, 10, 12, 20}) {
+      QVERIFY(request(a, minute, minute == 20 ? 3 : 4));
+      auto hit = s.available(a, day);
+      QVERIFY(hit);
+      check(*hit);
+    }
+    QCOMPARE(s.statistics().diskHits, 7);
+  }
+  void compactFallback() {
+    auto doc = trace();
+    QJsonArray rows;
+    for (int i = 0; i < 320; ++i) rows.append(QJsonArray{i, 40, -73});
+    doc["trace"] = rows;
+    const auto gz = encoded(doc, true);
+    const auto day = today();
+    const auto t = midnight(day);
+    auto raw =
+        encoded(indexObject({gz.size()}, {entry("abc001", 0, gz.size())}, day));
+    auto idx = decodeIndex(raw, day);
+    auto key = idx.traceKey(idx.entries.front());
+    QTemporaryDir tmp;
+    Options opts;
+    opts.offline = true;
+    opts.disk.root = tmp.path();
+    QVERIFY(opts.disk.store(indexKey(day), day, raw));
+    QVERIFY(opts.disk.store(key, day, gz));
+    const auto direct = decodeTrace(gz, "abc001", day, key, t, t + 240000);
+    // Enough for the requested interval, too small for the extra minute.
+    opts.memoryBytes = sizeof(Slice) + key.size() * 2 + 192 +
+                       sizeof(Observation) * direct.points.capacity();
+    Service service(opts);
+    auto id = service.subscribe();
+    QVERIFY(service.request(id, u"abc001", t, t + 240000));
+    QTRY_VERIFY(service.available(id, day));
+    auto held = service.available(id, day);
+    QVERIFY(std::ranges::equal(held->points, direct.points));
+    QVERIFY(service.statistics().retainedBytes <= opts.memoryBytes);
+    service.release(id);
+    QCOMPARE(held->points.size(), direct.points.size());
+  }
+  void decodeReplay() {
+    auto root = qEnvironmentVariable("STARS_LOAD_TRACES");
+    if (root.isEmpty()) QSKIP("Optional offline December 13 N90 replay");
+    QDir dir(root);
+    const QDate day(2026, 12, 13);
+    const auto start = midnight(day) + (20 * 60 + 9) * 60000;
+    auto files =
+        dir.entryList({"*.json.gz"}, QDir::Files, QDir::Name).mid(0, 75);
+    QCOMPARE(files.size(), 75);
+    QJsonArray rows;
+    qint64 size = 0;
+    for (const auto& file : files) {
+      auto n = QFileInfo(dir.filePath(file)).size();
+      rows.append(entry(file.left(6), size, n));
+      size += n;
+    }
+    auto packed = encoded(indexObject({size}, rows, day));
+    auto idx = decodeIndex(packed, day);
+    QTemporaryDir tmp;
+    Options opts;
+    opts.offline = true;
+    opts.coalesce = !qEnvironmentVariableIsSet("STARS_SINGLE_DECODE");
+    opts.disk.root = tmp.path();
+    opts.disk.days = 100000;
+    opts.disk.local = std::make_shared<QMutex>();
+    QVERIFY(opts.disk.store(indexKey(day), day, packed));
+    for (int i = 0; i < 75; ++i) {
+      auto path = tmp.filePath(idx.traceKey(idx.entries[i]));
+      QVERIFY(QDir().mkpath(QFileInfo(path).absolutePath()));
+      QVERIFY(QFile::copy(dir.filePath(files[i]), path));
+    }
+    Service service(opts);
+    QObject panes[2];
+    QList<Consumer> ids;
+    for (int i = 0; i < 125; ++i) ids.append(service.subscribe(&panes[i / 75]));
+    // First 50 aircraft have simultaneous offset requests. The last 25
+    // enter the same overlap only on the next minute tick.
+    int accepted = 0, compared = 0;
+    std::array<std::shared_ptr<const Window>, 125> displayed;
+    for (int step : {0, 1, 2, -1, 0}) {
+      displayed.fill(nullptr);
+      QElapsedTimer timer;
+      timer.start();
+      const auto cpu = std::clock();
+      QList<int> pending;
+      QList<qint64> waits;
+      for (int i = 0; i < 125; ++i) {
+        auto t = start + (step + int(i >= 75)) * 60000;
+        QVERIFY(service.request(ids[i], files[i % 75].left(6), t, t + 240000));
+        pending.append(i);
+      }
+      while (!pending.empty() && timer.elapsed() < 30000) {
+        QCoreApplication::processEvents();
+        pending.removeIf([&](int i) {
+          displayed[i] = service.available(ids[i], day);
+          if (!displayed[i]) return false;
+          waits.append(timer.elapsed());
+          return true;
+        });
+        if (!pending.empty()) QThread::msleep(1);
+      }
+      QVERIFY(pending.empty());
+      auto stats = service.statistics();
+      qInfo() << "step cpu-ms mean/p95/p99-ms decodes parse-ms charged bytes "
+                 "point-capacity-bytes"
+              << step << 1000. * (std::clock() - cpu) / CLOCKS_PER_SEC
+              << std::accumulate(waits.begin(), waits.end(), 0.) / 125
+              << waits[118] << waits[123] << stats.diskHits - 1
+              << stats.parseNs / 1000000 << stats.retainedBytes
+              << stats.pointBytes;
+      if (qEnvironmentVariableIsSet("STARS_COMPARE_ROWS")) {
+        for (int i = 0; i < 125; ++i) {
+          auto w = displayed[i];
+          QVERIFY(w);
+          QFile file(dir.filePath(files[i % 75]));
+          QVERIFY(file.open(QIODevice::ReadOnly));
+          auto t = start + (step + int(i >= 75)) * 60000;
+          auto direct = decodeTrace(file.readAll(), files[i % 75].left(6), day,
+                                    w->key, t, t + 240000);
+          QCOMPARE(w->beginMs, t);
+          QCOMPARE(w->endMs, t + 240000);
+          QCOMPARE(w->aircraftType, direct.aircraftType);
+          QVERIFY(std::ranges::equal(w->points, direct.points));
+          for (size_t n = 0; n < w->points.size(); ++n) {
+            QVERIFY(w->points[n].position.x() == direct.points[n].position.x());
+            QVERIFY(w->points[n].position.y() == direct.points[n].position.y());
+          }
+          for (size_t p = 0; p < direct.points.size(); ++p) {
+            auto& first = direct.points[p];
+            for (auto gap : {10000, 30000}) {
+              auto last = std::ranges::lower_bound(
+                  direct.points, first.timeMs + gap, {}, &Observation::timeMs);
+              if (last == direct.points.end()) continue;
+              stars::net::TrajectoryAnchor a{first.timeMs, first.position, {}},
+                  b{last->timeMs, last->position, {}};
+              auto expected =
+                  stars::net::Reconstruction::between(a, b, b.timeMs, direct);
+              auto actual =
+                  stars::net::Reconstruction::between(a, b, b.timeMs, *w);
+              ++compared;
+              QCOMPARE(bool(actual), bool(expected));
+              if (!actual) continue;
+              ++accepted;
+              QCOMPARE(actual->smoothed(), expected->smoothed());
+              for (auto ms = a.timeMs; ms <= b.timeMs; ms += 500) {
+                auto x = actual->at(ms), y = expected->at(ms);
+                QVERIFY(x.x() == y.x() && x.y() == y.y());
+              }
+            }
+          }
+        }
+      }
+    }
+    if (qEnvironmentVariableIsSet("STARS_COMPARE_ROWS")) {
+      qInfo() << "matched paths / trials" << accepted << compared;
+      QVERIFY(accepted > 0);
+    }
+    QCOMPARE(service.statistics().requests, 0);
+#ifdef __APPLE__
+    malloc_statistics_t heap{};
+    malloc_zone_statistics(nullptr, &heap);
+    mach_task_basic_info_data_t info{};
+    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+    QCOMPARE(task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+                       reinterpret_cast<task_info_t>(&info), &count),
+             KERN_SUCCESS);
+    qInfo() << "live heap allocated heap rss peak" << heap.size_in_use
+            << heap.size_allocated << info.resident_size
+            << info.resident_size_max << "live blocks" << heap.blocks_in_use;
+#endif
+  }
   void paneLoad() {
     // Serve real compressed traces over the mock transport. A second pane
     // shares half its demand. No request can leave the test process.
@@ -761,9 +1102,12 @@ class AdsbTest : public QObject {
       QVERIFY(opts.disk.store(indexKey(day), day, raw));
       QVERIFY(opts.disk.store(idx.traceKey(idx.entries.front()), day, gz));
     }
+    opts.coalesce = !qEnvironmentVariableIsSet("STARS_SINGLE_DECODE");
     Service s(opts, &t);
     auto c = s.subscribe();
     s.request(c, u"abc001", boundary - 500, boundary + 500);
+    auto peer = s.subscribe();
+    QVERIFY(s.request(peer, u"abc001", boundary - 90000, boundary + 90000));
     QTRY_VERIFY(s.available(c, left) && s.available(c, right));
     auto a = s.available(c, left), b = s.available(c, right);
     QVERIFY(a->key != b->key);
@@ -771,6 +1115,15 @@ class AdsbTest : public QObject {
     QCOMPARE(b->date, right);
     QCOMPARE(a->endMs, boundary);
     QCOMPARE(b->beginMs, boundary);
+    QTRY_VERIFY(s.available(peer, left) && s.available(peer, right));
+    const auto reads = s.statistics().diskHits - 2;
+    qInfo() << "midnight trace reads" << reads;
+    if (opts.coalesce) {
+      QCOMPARE(reads, 2);
+      QCOMPARE(s.available(peer, left)->points.data(), a->points.data());
+      QCOMPARE(s.available(peer, right)->points.data(), b->points.data());
+    }
+    s.release(peer);
     QCOMPARE(t.calls.size(), 0);
     QVERIFY(!s.request(c, u"000000", boundary, boundary + 1));
     QCOMPARE(s.status(c, right), Availability::Cancelled);

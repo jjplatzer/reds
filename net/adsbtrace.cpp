@@ -56,6 +56,22 @@ Source source(const QJsonValue& value) {
                                                           : Source::Other;
 }
 }  // namespace
+Window::Window(std::shared_ptr<const Slice> source, qint64 begin, qint64 end)
+    : key(source->key),
+      date(source->date),
+      beginMs(begin),
+      endMs(end),
+      aircraftType(source->aircraftType),
+      owner_(std::move(source)) {
+  Q_ASSERT(begin >= owner_->beginMs && end <= owner_->endMs && begin < end);
+  const auto& rows = owner_->points;
+  auto first = std::ranges::lower_bound(rows, begin, {}, &Observation::timeMs);
+  auto last = std::ranges::lower_bound(rows, end, {}, &Observation::timeMs);
+  // Last duplicate before begin, first duplicate at end, just like decodeTrace.
+  if (first != rows.begin()) --first;
+  if (last != rows.end()) ++last;
+  points = {first, last};
+}
 Slice decodeTrace(const QByteArray& gzip, const QString& icao, QDate date,
                   const QString& key, qint64 begin, qint64 end) {
   auto doc = QJsonDocument::fromJson(unpack(gzip));

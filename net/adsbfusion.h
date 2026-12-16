@@ -9,7 +9,7 @@ class RecoveryPath {
   static std::optional<RecoveryPath> between(const TrajectoryAnchor& first,
                                              const TrajectoryAnchor& next,
                                              qint64 receipt,
-                                             const adsb::Slice& slice);
+                                             adsb::Samples slice);
   // Valid from the first measurement through the successor's receipt.
   QPointF at(qint64 when) const;
 
@@ -19,15 +19,15 @@ class RecoveryPath {
   static std::optional<RecoveryPath> checked(const TrajectoryAnchor& first,
                                              const TrajectoryAnchor& next,
                                              qint64 receipt,
-                                             const adsb::Slice& slice,
-                                             qint64 limit, int capacity = 128);
+                                             adsb::Samples slice, qint64 limit,
+                                             int capacity = 128);
   QMap<qint64, QPointF> points_;
 };
 class AssistedSegment {
  public:
   static std::optional<AssistedSegment> between(
       const TrajectoryAnchor& first, const TrajectoryAnchor& last,
-      const adsb::Slice& slice, const char** rejection = nullptr);
+      adsb::Samples slice, const char** rejection = nullptr);
   std::optional<QPointF> at(qint64 time, double weight = .5) const;
 
  private:
