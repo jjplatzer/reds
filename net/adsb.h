@@ -27,6 +27,7 @@ struct Options {
   HttpOptions http;
 };
 struct Statistics {
+  qint64 parseNs{}, evictions{}, retainedBytes{}, traceBytes{};
   qint64 requests{}, ranges{}, downloadBytes{}, diskHits{}, diskMisses{},
       failures{}, writeFailures{}, corruptions{}, indexHits{}, decodeMs{},
       downloadMs{}, indexBytes{};

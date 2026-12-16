@@ -44,14 +44,14 @@ func main() {
 			continue
 		}
 		switch f[0] {
-		case "terminal", "deletion", "tick":
+		case "delay", "audit", "onset", "terminal", "deletion", "tick":
 			fmt.Println(s.Text())
 		case "PASS":
 			pass = pass || strings.Contains(s.Text(), "continuityReplay")
 		case "FAIL!":
 			fmt.Fprintln(os.Stderr, s.Text())
 		case "row":
-			if len(f) != 15 {
+			if len(f) != 15 && len(f) != 16 {
 				panic("bad replay")
 			}
 			tick, num, gen, id := n(f[1]), f[2], f[3], f[4]
@@ -78,6 +78,9 @@ func main() {
 					}
 					a[1]++
 					fmt.Println("hold", strings.Join(f[7:11], " "))
+					if len(f) == 16 && f[15] != "0" {
+						fmt.Println("denied", f[15])
+					}
 				} else if p.holds > 0 {
 					fmt.Printf("resume %.1f %.2f\n", float64(p.holds)/2, 111120*math.Hypot((x-p.x)*math.Cos(y*math.Pi/180), y-p.y))
 				}

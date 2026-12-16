@@ -11,6 +11,7 @@
 #include <QTimer>
 #include <QtConcurrentRun>
 #include <QtTest>
+#include <numeric>
 
 #include "adsbfixture.h"
 using namespace stars::net::adsb;
@@ -137,6 +138,114 @@ struct Archive {
 class AdsbTest : public QObject {
   Q_OBJECT
  private slots:
+  void paneLoad() {
+    // Serve real compressed traces over the mock transport. A second pane
+    // shares half its demand. No request can leave the test process.
+    auto root = qEnvironmentVariable("STARS_LOAD_TRACES");
+    if (root.isEmpty()) QSKIP("Optional paired pane load");
+    auto at = QDateTime::fromString(
+        qEnvironmentVariable("STARS_FUSION_TEST_AT"), Qt::ISODate);
+    QVERIFY(at.isValid());
+    QDir dir(root);
+    QStringList ids;
+    QJsonArray rows;
+    QMap<qint64, QByteArray> data;
+    qint64 size = 0;
+    for (const auto& file :
+         dir.entryList({"*.json.gz"}, QDir::Files, QDir::Name)) {
+      QFile f(dir.filePath(file));
+      QVERIFY(f.open(QIODevice::ReadOnly));
+      ids.append(file.left(6));
+      rows.append(entry(ids.last(), size, f.size()));
+      data[size] = f.readAll();
+      size += f.size();
+      if (ids.size() == 75) break;
+    }
+    QCOMPARE(ids.size(), 75);
+    const auto day = at.date();
+    auto packed = encoded(indexObject({size}, rows, day));
+    auto idx = decodeIndex(packed, day);
+    // Cost of consecutive windows versus processing their union once.
+    // The compressed member has no random-access checkpoint.
+    const auto t = at.toMSecsSinceEpoch();
+    for (bool combined : {false, true}) {
+      qint64 capacity = 0, rowsKept = 0;
+      QElapsedTimer timer;
+      timer.start();
+      for (int i = 0; i < ids.size(); ++i) {
+        const auto& e = idx.entries.at(i);
+        const auto bytes = data.value(e.offset);
+        for (int minute = 0; minute < (combined ? 1 : 2); ++minute) {
+          const auto start = t + 60000 * minute;
+          const auto slice =
+              decodeTrace(bytes, ids[i], day, idx.traceKey(e), start - 60000,
+                          start + (combined ? 240000 : 180000));
+          capacity += slice.points.capacity() * sizeof(Observation);
+          rowsKept += slice.points.size();
+        }
+      }
+      qInfo() << "union, elapsed ms, aggregate rows and allocated point bytes"
+              << combined << timer.elapsed() << rowsKept << capacity;
+    }
+    QTemporaryDir tmp;
+    Options opts;
+    opts.disk.root = tmp.path();
+    opts.disk.days = 100000;
+    if (qEnvironmentVariableIsSet("STARS_LOCAL_LOCK"))
+      opts.disk.local = std::make_shared<QMutex>();
+    Transport transport;
+    bool fail = qEnvironmentVariableIsSet("STARS_LOAD_FAILURE");
+    transport.serve = [&](const QNetworkRequest& req) -> Answer {
+      if (req.url() == indexUrl(day)) return {200, packed};
+      if (std::exchange(fail, false)) return {503};
+      const auto fields = req.rawHeader("Range").mid(6).split('-');
+      Span s{idx.parts.front(), fields.at(0).toLongLong(),
+             fields.at(1).toLongLong()};
+      auto bytes = data.value(s.first);
+      return {206,
+              bytes,
+              {{"Content-Range", s.contentRange()}},
+              {},
+              int(60 + bytes.size() / 500)};
+    };
+    for (int warm = 0; warm < 2; ++warm) {
+      Service service(opts, &transport);
+      QObject panes[2];
+      QList<Consumer> waiting;
+      auto start = at.toMSecsSinceEpoch();
+      QElapsedTimer clock;
+      clock.start();
+      for (int p = 0; p < 2; ++p)
+        for (int i = 0; i < 50; ++i) {
+          auto id = service.subscribe(&panes[p]);
+          QVERIFY(service.request(id, ids[25 * p + i], start - 60000,
+                                  start + 180000));
+          waiting.append(id);
+        }
+      QList<qint64> times;
+      while (!waiting.empty() && clock.elapsed() < 45000) {
+        QTest::qWait(5);
+        waiting.removeIf([&](auto id) {
+          if (!service.available(id, day)) return false;
+          times.append(clock.elapsed());
+          return true;
+        });
+      }
+      QCOMPARE(times.size(), 100);
+      auto stats = service.statistics();
+      QVERIFY(stats.peakJobs <= 4);
+      QVERIFY(stats.peakDecodes <= 2);
+      if (warm && opts.disk.local) QCOMPARE(stats.requests, 0);
+      qInfo() << "writes failed, disk hits, trace parse ms"
+              << stats.writeFailures << stats.diskHits
+              << stats.parseNs / 1000000;
+      qInfo() << "warm, mean/p95/p99 ms, requests, bytes, decode ms, retained, "
+                 "failures"
+              << warm << std::accumulate(times.begin(), times.end(), 0.) / 100
+              << times[94] << times[98] << stats.requests << stats.downloadBytes
+              << stats.decodeMs << stats.retainedBytes << stats.failures;
+    }
+  }
   void kinematics() {
     auto doc = trace();
     doc["trace"] = QJsonArray{
@@ -601,6 +710,7 @@ class AdsbTest : public QObject {
     QVERIFY(held->points.front().hasPosition);
     held.reset();
     QTRY_VERIFY_WITH_TIMEOUT(s.available(id, today()), 8000);
+    QCOMPARE(s.statistics().evictions, 1);
     QCOMPARE(t.calls.size(), 3);
   }
   void revisedIndex() {

@@ -1,4 +1,7 @@
 #include "fusion.h"
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#endif
 
 #include <QDateTime>
 #include <QLineF>
@@ -10,12 +13,7 @@
 #include "net/tests/adsbfixture.h"
 #include "net/tests/window.h"
 #include "playbackclock.h"
-
-namespace stars {
-struct PlaybackTrial {
-  static void enableReuse(Fusion& f) { f.reusePending_ = true; }
-};
-}  // namespace stars
+#include "playbacktrial.h"
 using namespace stars;
 namespace {
 constexpr qint64 base = 1800000000000;
@@ -56,6 +54,77 @@ net::RadarTrack track(int second = 0, QString number = "7") {
 class FusionTest : public QObject {
   Q_OBJECT
  private slots:
+  void scheduling() {
+    Scheduling s;
+    s.limit = 1;
+    s.lead = 10000;
+    s.policy = Scheduling::Cache;
+    Surveillance c;
+    c.horizon = base + 180000;
+    auto pick = [&](int seconds, int generation = 1) {
+      s.begin(base + seconds * 1000);
+      s.offer("b", "2", generation, &c);
+      s.offer("a", "1", 1, &c);
+      QSet<QString> selected;
+      s.select(selected);
+      return selected;
+    };
+    QVERIFY(pick(0).contains("a"));
+    s.state["b"].onset = base + 14000;
+    s.state["b"].receipt = base + 46000;
+    QVERIFY(pick(3).contains("a"));
+    c.barrierTime = base + 4000;
+    QVERIFY(pick(4).contains("a"));
+    c.barrierTime = 0;
+    c.horizon = 0;
+    pick(5);
+    QVERIFY(!s.state["b"].urgent);
+    c.horizon = base + 180000;
+    QVERIFY(pick(6).contains("b"));
+    QVERIFY(s.state["b"].urgent);
+    pick(7, 2);
+    QVERIFY(!s.state["b"].onset);
+    QVERIFY(pick(2).contains("a"));
+    s.begin(base + 2000);
+    s.offer("b", "2", 1, &c);
+    QSet<QString> selected;
+    s.select(selected);
+    QCOMPARE(s.state.size(), 1);
+  }
+  void schedulerLoads() {
+    for (int count : {50, 100, 200, 256, 384, 512, 1024}) {
+      Scheduling s;
+      s.policy = Scheduling::Cache;
+      Surveillance c;
+      QList<QString> keys;
+      for (int i = 0; i < count; ++i) keys.append(QString::number(i));
+      QSet<QString> served;
+#ifdef __APPLE__
+      malloc_statistics_t baseline{};
+      malloc_zone_statistics(nullptr, &baseline);
+#endif
+      QElapsedTimer timer;
+      timer.start();
+      for (int k = 0; k < 120; ++k) {
+        s.begin(base + k * 500);
+        for (const auto& key : keys) s.offer(key, key, 1, &c);
+        QSet<QString> wanted;
+        s.select(wanted);
+        QCOMPARE(wanted.size(), std::min(count, 256));
+        served.unite(wanted);
+      }
+      QCOMPARE(served.size(), count);
+#ifdef __APPLE__
+      malloc_statistics_t usage{};
+      malloc_zone_statistics(nullptr, &usage);
+      qInfo() << "heap delta including served set" << count
+              << (qint64(usage.size_in_use) - qint64(baseline.size_in_use)) /
+                     count;
+#endif
+      qInfo() << "selection ns per event" << count << timer.nsecsElapsed() / 120
+              << sizeof(Scheduling::State) << sizeof(Scheduling::Bid);
+    }
+  }
   void surveillance() {
     ObservationCursor cursor;
     std::vector<int> times(1024);
@@ -379,6 +448,15 @@ class FusionTest : public QObject {
     f.setAssistance(true, &service, &owner);
     update();
     QCOMPARE(f.counts().subscriptions, 256);
+    auto& scheduler = PlaybackTrial::configure(f, 384, "cache", 10);
+    update();
+    QCOMPARE(f.counts().subscriptions, 300);
+    tracks["1"].report.frozen = true;
+    tracks["2"].report.status = "coast";
+    tracks["3"].report.address = tracks["4"].report.address;
+    update();
+    QCOMPARE(f.counts().subscriptions, 296);
+    QCOMPARE(scheduler.state.size(), 296);
     f.setMode(ReconstructionMode::Original);
     update();
     QCOMPARE(f.counts().subscriptions, 0);
@@ -764,28 +842,11 @@ class FusionTest : public QObject {
     QTemporaryDir tmp;
     Options opts;
     opts.offline = true;
-    opts.disk.root = tmp.path();
-    opts.disk.days = 100000;
-    QDir traces(qEnvironmentVariable("STARS_CONTINUITY_TRACES"));
-    QJsonArray rows;
-    qint64 size = 0;
-    for (const auto& file : traces.entryList({"*.json.gz"}, QDir::Files)) {
-      auto n = QFileInfo(traces.filePath(file)).size();
-      rows.append(entry(file.left(6), size, n));
-      size += n;
-    }
-    QVERIFY(size);
-    auto packed = encoded(indexObject({size}, rows, at.date()));
-    auto index = decodeIndex(packed, at.date());
-    QVERIFY(opts.disk.store(indexKey(at.date()), at.date(), packed));
-    for (auto& e : index.entries) {
-      QFile f(
-          traces.filePath(QString("%1.json.gz").arg(e.icao, 6, 16, QChar(48))));
-      // Populate an isolated read-only fixture before starting the service.
-      const auto target = tmp.filePath(index.traceKey(e));
-      QVERIFY(QDir().mkpath(QFileInfo(target).absolutePath()));
-      QVERIFY(f.copy(target));
-    }
+    int limit = qEnvironmentVariableIntValue("STARS_CAP");
+    if (!limit) limit = 256;
+    QVERIFY(limit > 0 && limit <= 1024);
+    opts.maxConsumers = std::max(512, limit);
+    PlaybackTrial::populate(opts, tmp, at.date());
     Service service(opts);
     auto policy = qEnvironmentVariable("STARS_POLICY");
     bool preload =
@@ -798,6 +859,12 @@ class FusionTest : public QObject {
     Fusion fusion;
     fusion.setMode(ReconstructionMode::Hz2);
     fusion.setAssistance(true, &service, this);
+    auto& scheduler = PlaybackTrial::configure(
+        fusion, limit, qEnvironmentVariable("STARS_RANK"),
+        qEnvironmentVariableIntValue("STARS_LEAD"));
+    QHash<QString, qint64> waits;
+    int peakPending = 0;
+    int recovered = 0;
     if (policy == "reuse" || policy == "prepared")
       PlaybackTrial::enableReuse(fusion);
     struct Last {
@@ -831,6 +898,26 @@ class FusionTest : public QObject {
                   << double(std::clock() - cpu) / CLOCKS_PER_SEC << " "
                   << traffic.tracks().size() << "\n";
         if (k < 60 || k >= 540) continue;
+        int pending = 0;
+        waits.removeIf(
+            [&](auto it) { return !scheduler.state.contains(it.key()); });
+        for (const auto& b : scheduler.bids) {
+          auto& s = scheduler.state[b.key];
+          auto c = fusion.context(s.number);
+          if (!c) continue;
+          if (c->trace == Surveillance::Trace::Pending) {
+            ++pending;
+            if (!waits.contains(b.key)) waits.insert(b.key, t);
+          } else if (waits.contains(b.key)) {
+            auto from = waits.take(b.key);
+            if (c->trace == Surveillance::Trace::Available)
+              std::cout << "delay " << t - from << "\n";
+          }
+          if (s.onset >= t && s.onset < t + 500 && s.receipt - s.onset <= 60000)
+            std::cout << "onset "
+                      << (c->trace == Surveillance::Trace::Available) << "\n";
+        }
+        peakPending = std::max(peakPending, pending);
       }
       for (auto& target : traffic.tracks()) {
         auto& r = target.report;
@@ -849,13 +936,21 @@ class FusionTest : public QObject {
                       << (r.speed > 60 && !r.pseudo && !r.frozen &&
                           !r.status.startsWith("coast") && r.altitude &&
                           *r.altitude >= 1000)
-                      << " " << c->dropReceipt << " " << c->next << "\n";
+                      << " " << c->dropReceipt << " " << c->next << " "
+                      << (c->trace == Surveillance::Trace::Unrequested
+                              ? PlaybackTrial::reason(fusion, r.address)
+                              : 0)
+                      << "\n";
         }
         if (!r.location || r.frozen || r.pseudo ||
             r.status.startsWith("coast") || r.speed <= 60 || !r.altitude ||
             *r.altitude < 1000)
           continue;
         ++samples;
+        auto recovery = fusion.recoveries().constFind(r.number);
+        if (recovery != fusion.recoveries().cend() && recovery->matches(r) &&
+            t >= recovery->firstMrt && t < recovery->nextMrt)
+          ++recovered;
         auto d = fusion.display(r.number);
         auto p = d ? d->position : *r.location;
         auto& old = previous[r.number];
@@ -883,6 +978,12 @@ class FusionTest : public QObject {
     qInfo() << "clamp reasons" << reasons;
     qInfo() << "CPU" << double(std::clock() - begin) / CLOCKS_PER_SEC;
     auto stats = service.statistics();
+    std::cout << "audit " << scheduler.peak << " " << scheduler.changes << " "
+              << peakPending << " " << stats.diskHits << " " << stats.evictions
+              << " " << stats.retainedBytes << " " << stats.traceBytes << " "
+              << stats.decodeMs << " " << stats.peakJobs << " "
+              << stats.peakDecodes << " " << recovered * 0.5 << " "
+              << stats.parseNs << "\n";
     qInfo() << "samples holds clamps raw hits misses indexBytes" << samples
             << holds << clamps << missing << stats.diskHits << stats.diskMisses
             << stats.indexBytes;
