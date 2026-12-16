@@ -179,7 +179,7 @@ struct Service::Impl {
     ++revision;
     schedule();
   }
-  bool retain(std::shared_ptr<const Slice> slice) {
+  bool retain(std::shared_ptr<const Slice> slice, bool allowEviction) {
     const auto cost = [](const Slice& s) {
       return qint64(sizeof(Slice) + s.key.size() * 2 +
                     s.points.capacity() * sizeof(Observation) + 128);
@@ -187,6 +187,8 @@ struct Service::Impl {
     const auto needed = cost(*slice);
     if (needed > opts.memoryBytes) return false;
     if (retainedBytes + needed > opts.memoryBytes || memory.size() >= 1024) {
+      // Try the compact request before sacrificing any cached windows.
+      if (!allowEviction) return false;
       // Protect both current subscribers and immutable snapshots retained by a
       // caller across seeks. Accounting follows allocation capacity.
       std::multimap<QString, std::pair<qint64, qint64>> interests;
@@ -208,15 +210,21 @@ struct Service::Impl {
           victims.push_back(it);
       }
       std::ranges::sort(victims, {}, [](auto it) { return it->second.access; });
-      for (auto it : victims) {
-        if (retainedBytes + needed <= opts.memoryBytes && memory.size() < 1024)
-          break;
+      // Pinned owners may make admission impossible even after eviction.
+      // Commit the LRU prefix only once we know it frees enough space.
+      auto remaining = retainedBytes;
+      size_t count = 0;
+      while (remaining + needed > opts.memoryBytes ||
+             memory.size() - count >= 1024) {
+        if (count == victims.size()) return false;
+        remaining -= cost(*victims[count++]->second.slice);
+      }
+      for (size_t i = 0; i < count; ++i) {
+        auto it = victims[i];
         retainedBytes -= cost(*it->second.slice);
         memory.erase(it);
         ++stats.evictions;
       }
-      if (retainedBytes + needed > opts.memoryBytes || memory.size() >= 1024)
-        return false;
     }
     // Retire redundant owners. Pinned old views remain charged until a
     // later admission or normal LRU eviction can release them safely.
@@ -307,11 +315,10 @@ struct Service::Impl {
             stats.pointBytes +=
                 result.slice->points.capacity() * sizeof(Observation);
             stats.parseNs += result.parseNs;
-            if (!retain(result.slice)) {
-              // Speculative coverage must never displace a request that fits.
-              if (result.slice->beginMs == j->begin &&
-                  result.slice->endMs == j->end)
-                return fail(j, Availability::TemporaryFailure, 5);
+            const bool exact = result.slice->beginMs == j->begin &&
+                               result.slice->endMs == j->end;
+            if (!retain(result.slice, exact)) {
+              if (exact) return fail(j, Availability::TemporaryFailure, 5);
               Window w(result.slice, j->begin, j->end);
               auto small = std::make_shared<Slice>(
                   Slice{w.key,
@@ -320,7 +327,7 @@ struct Service::Impl {
                         w.endMs,
                         {w.points.begin(), w.points.end()},
                         w.aircraftType});
-              if (!retain(std::move(small)))
+              if (!retain(std::move(small), true))
                 return fail(j, Availability::TemporaryFailure, 5);
             }
           } else if (diskRead && !opts.offline) {

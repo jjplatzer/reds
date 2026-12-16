@@ -207,6 +207,115 @@ class AdsbTest : public QObject {
     QCOMPARE(s.status(cancel, today()), Availability::Cancelled);
     QVERIFY(!a->points.empty());
   }
+  void cachePressure() {
+    const auto day = today();
+    const auto t = midnight(day);
+    auto doc = trace();
+    doc["timestamp"] = t / 1000.;
+    QJsonArray rows;
+    for (int i = 0; i < 1600; ++i)
+      rows.append(QJsonArray{i, 40., -73. + i * .001, 5000, 166, 90, 0, 0, 0,
+                             "adsb_icao"});
+    doc["trace"] = rows;
+    const auto gz = encoded(doc, true);
+    auto raw =
+        encoded(indexObject({gz.size()}, {entry("abc001", 0, gz.size())}, day));
+    auto idx = decodeIndex(raw, day);
+    auto key = idx.traceKey(idx.entries.front());
+    QTemporaryDir tmp;
+    Options opts;
+    opts.offline = true;
+    opts.disk.root = tmp.path();
+    QVERIFY(opts.disk.store(indexKey(day), day, raw));
+    QVERIFY(opts.disk.store(key, day, gz));
+
+    // One shared three-minute buffer plus exactly two compact four-minute
+    // windows including predecessor and successor. No speculative slack.
+    auto charge = [&](qint64 count) {
+      return qint64(sizeof(Slice)) + key.size() * 2 + 128 +
+             count * qint64(sizeof(Observation));
+    };
+    const auto shared =
+        charge(decodeTrace(gz, "abc001", day, key, t + 60000, t + 240000)
+                   .points.capacity());
+    const auto compact = charge(242);
+    opts.memoryBytes = shared + 2 * compact;
+    Service s(opts);
+    auto a = s.subscribe(), b = s.subscribe();
+    auto request = [&](Consumer id, int minute, int length = 4) {
+      return s.request(id, u"abc001", t + minute * 60000,
+                       t + (minute + length) * 60000);
+    };
+    auto check = [&](const Window& w) {
+      QVERIFY(s.statistics().retainedBytes <= opts.memoryBytes);
+      auto ref = decodeTrace(gz, "abc001", day, key, w.beginMs, w.endMs);
+      QVERIFY(std::ranges::equal(w.points, ref.points));
+      const auto& p = ref.points[5];
+      const auto& q = ref.points[35];
+      stars::net::TrajectoryAnchor first{p.timeMs, p.position, {}},
+          last{q.timeMs, q.position, {}};
+      auto expected =
+          stars::net::Reconstruction::between(first, last, q.timeMs, ref);
+      auto actual =
+          stars::net::Reconstruction::between(first, last, q.timeMs, w);
+      QVERIFY(expected && actual);
+      QCOMPARE(actual->smoothed(), expected->smoothed());
+      for (auto ms = p.timeMs; ms <= q.timeMs; ms += 500) {
+        auto x = actual->at(ms), y = expected->at(ms);
+        QVERIFY(x.x() == y.x() && x.y() == y.y());
+      }
+    };
+    QVERIFY(request(a, 1, 2));
+    QVERIFY(request(b, 2, 2));
+    QTRY_VERIFY(s.available(a, day) && s.available(b, day));
+    auto pin = s.available(a, day);
+    QCOMPARE(pin->points.data() + 60, s.available(b, day)->points.data());
+    QCOMPARE(s.statistics().retainedBytes, shared);
+    s.release(b);
+    for (int minute : {10, 11}) {
+      QVERIFY(request(a, minute));
+      QTRY_VERIFY(s.available(a, day));
+      check(*s.available(a, day));
+      QCOMPARE(s.statistics().retainedBytes, shared + (minute - 9) * compact);
+      QCOMPARE(s.statistics().evictions, 0);
+    }
+    // Reverse seek hits the previous minute even after compact admission.
+    QVERIFY(request(a, 10));
+    auto ten = s.available(a, day);
+    QVERIFY(ten);
+    QCOMPARE(s.statistics().diskHits, 4);  // index plus three owners
+    QVERIFY(request(a, 12));
+    QTRY_VERIFY(s.available(a, day));
+    auto twelve = s.available(a, day);
+    check(*twelve);
+    check(*pin);
+    QCOMPARE(s.statistics().evictions, 1);
+    QCOMPARE(s.statistics().retainedBytes, opts.memoryBytes);
+
+    // The three-minute decode has the same capacity as the original shared
+    // owner. Evicting minute 12 alone cannot pay for it. Preserve that hit
+    // until the oldest pin drops and the pending seek retries automatically.
+    twelve.reset();
+    QVERIFY(request(a, 20, 3));
+    QTRY_COMPARE(s.status(a, day), Availability::TemporaryFailure);
+    QCOMPARE(s.statistics().retainedBytes, opts.memoryBytes);
+    QCOMPARE(s.statistics().evictions, 1);
+    check(*pin);
+    pin.reset();
+    QTRY_VERIFY_WITH_TIMEOUT(s.available(a, day), 8000);
+    check(*s.available(a, day));
+    QCOMPARE(s.statistics().retainedBytes, opts.memoryBytes);
+    QCOMPARE(s.statistics().evictions, 2);
+    QCOMPARE(s.statistics().failures, 1);
+    QCOMPARE(s.statistics().diskHits, 7);
+    for (int minute : {12, 10, 12, 20}) {
+      QVERIFY(request(a, minute, minute == 20 ? 3 : 4));
+      auto hit = s.available(a, day);
+      QVERIFY(hit);
+      check(*hit);
+    }
+    QCOMPARE(s.statistics().diskHits, 7);
+  }
   void compactFallback() {
     auto doc = trace();
     QJsonArray rows;

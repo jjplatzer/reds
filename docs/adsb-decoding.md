@@ -24,6 +24,14 @@ Overlapping panes share rows within an owner. Pinned old or partially
 overlapping owners can coexist under the byte and entry limits. Capacity is
 charged once per owner, with weak view reuse. If a wider buffer cannot fit,
 the service tries a compact copy of the requested interval.
+Only the requested interval may trigger LRU eviction. The service checks
+that enough unpinned space can be reclaimed before deleting anything.
+
+The offline `cachePressure` regression budgets one shared owner and two
+compact windows. It checks that a blocked seek preserves a reusable window,
+then recovers on the normal retry after the oldest pin drops. Four subsequent
+seeks require no additional decodes. The fixture checks observation equality
+and samples reconstructed positions against direct decoding every 500 ms.
 
 ## Offline replay
 
@@ -87,5 +95,5 @@ for run in 1 2 3; do
   "$bin" decodeReplay
 done
 STARS_SINGLE_DECODE=1 "$bin" dateSlicesAndOffline
-"$bin" dateSlicesAndOffline compactFallback
+"$bin" dateSlicesAndOffline compactFallback cachePressure
 ```
