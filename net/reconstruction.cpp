@@ -7,7 +7,7 @@
 namespace stars::net {
 std::optional<Reconstruction> Reconstruction::original(
     const TrajectoryAnchor& a, const TrajectoryAnchor& b, qint64 receipt,
-    const adsb::Slice& slice, const char** reason) {
+    adsb::Samples slice, const char** reason) {
   if (receipt - b.timeMs > Traffic::coastSeconds * 1000) return {};
   if (b.timeMs - a.timeMs > TrajectorySegment::maxGapMs ||
       receipt - a.timeMs > Traffic::coastSeconds * 1000) {
@@ -23,7 +23,7 @@ std::optional<Reconstruction> Reconstruction::original(
 }
 
 bool Reconstruction::fit(const TrajectoryAnchor& a, const TrajectoryAnchor& b,
-                         qint64 receipt, const adsb::Slice& slice) {
+                         qint64 receipt, adsb::Samples slice) {
   using adsb::Observation;
   constexpr qint64 correction = 156;
   const auto until =
@@ -67,7 +67,7 @@ bool Reconstruction::fit(const TrajectoryAnchor& a, const TrajectoryAnchor& b,
 std::optional<Reconstruction> Reconstruction::between(const TrajectoryAnchor& a,
                                                       const TrajectoryAnchor& b,
                                                       qint64 receipt,
-                                                      const adsb::Slice& slice,
+                                                      adsb::Samples slice,
                                                       const char** reason) {
   auto result = original(a, b, receipt, slice, reason);
   const auto dt = b.timeMs - a.timeMs;

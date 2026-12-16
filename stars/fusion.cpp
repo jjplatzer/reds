@@ -94,7 +94,7 @@ void Fusion::reconcile(const QMap<QString, net::RadarTrack>& tracks,
       continue;
     }
     interest.minute = minute;
-    QMap<QDate, std::shared_ptr<const net::adsb::Slice>> slices;
+    QMap<QDate, std::shared_ptr<const net::adsb::Window>> slices;
     for (auto t : {begin, end - 1}) {
       auto day = QDateTime::fromMSecsSinceEpoch(t, QTimeZone::utc()).date();
       if (auto slice = service_->available(interest.id, day))
@@ -169,7 +169,7 @@ void Fusion::setMode(ReconstructionMode mode) {
                                                              : "2 Hz");
   dirty_ = true;
 }
-std::shared_ptr<const net::adsb::Slice> Fusion::metadataSlice(
+std::shared_ptr<const net::adsb::Window> Fusion::metadataSlice(
     const net::RadarTrack& track, qint64 timeMs) const {
   auto key = net::adsb::normalizeIcao(track.report.address);
   if (!assisted_ || !key || mode_ == ReconstructionMode::Original) return {};

@@ -25,9 +25,11 @@ struct Options {
   qint64 memoryBytes = 64 * kMiB;
   int maxConsumers = 512;
   HttpOptions http;
+  // Disabled only for paired offline measurements.
+  bool coalesce = true;
 };
 struct Statistics {
-  qint64 parseNs{}, evictions{}, retainedBytes{}, traceBytes{};
+  qint64 pointBytes{}, parseNs{}, evictions{}, retainedBytes{}, traceBytes{};
   qint64 requests{}, ranges{}, downloadBytes{}, diskHits{}, diskMisses{},
       failures{}, writeFailures{}, corruptions{}, indexHits{}, decodeMs{},
       downloadMs{}, indexBytes{};
@@ -48,7 +50,7 @@ class Service final : public QObject {
   bool requestIndex(Consumer consumer, QDate day);
   void refreshIndex(QDate day);
   Availability status(Consumer consumer, QDate day) const;
-  std::shared_ptr<const Slice> available(Consumer consumer, QDate day) const;
+  std::shared_ptr<const Window> available(Consumer consumer, QDate day) const;
   std::shared_ptr<const Index> index(QDate day) const;
   quint64 revision() const;
   Statistics statistics() const;

@@ -53,7 +53,7 @@ class Fusion {
   const FusionTrack* display(const QString& number) const;
 
  private:
-  std::shared_ptr<const net::adsb::Slice> metadataSlice(
+  std::shared_ptr<const net::adsb::Window> metadataSlice(
       const net::RadarTrack& track, qint64 timeMs) const;
   struct Measurement {
     QString number, address;
@@ -101,7 +101,7 @@ class Fusion {
     }
     net::adsb::Consumer id{};
     qint64 minute{-1};
-    QMap<QDate, std::shared_ptr<const net::adsb::Slice>> slices;
+    QMap<QDate, std::shared_ptr<const net::adsb::Window>> slices;
     Surveillance::Trace trace = Surveillance::Trace::Unrequested;
   };
   QPointer<net::adsb::Service> service_;
