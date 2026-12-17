@@ -18,7 +18,7 @@ func main() {
 }
 func run() error {
 	root := flag.String("root", "..", "keyboard directory")
-	width := flag.Int("stroke", 420, "native stroke in font units (420–500)")
+	width := flag.Int("stroke", 480, "native stroke in font units (420–800)")
 	heavy := flag.String("heavy", "", "existing Heavy OTF (recommended first build)")
 	medium := flag.String("medium", "", "existing Medium OTF; optional with native mode")
 	sfd := flag.String("sfd", "", "original, unmodified native stroke SFD")
@@ -30,8 +30,20 @@ func run() error {
 	pad := flag.Int("padding", 4, "zero-coverage padding per side")
 	allOTF := flag.Bool("all-otf", false, "use symbols from validated final OTFs instead of JSON")
 	flag.Parse()
-	if *width < 420 || *width > 500 || (*heavy != "" && *width != 420) {
-		return fmt.Errorf("stroke must be 420–500 and requires the native SFD for ExtraHeavy")
+	if *heavy != "" {
+		// A supplied Heavy OTF already has a fixed stroke.
+		explicit := false
+		flag.Visit(func(f *flag.Flag) {
+			if f.Name == "stroke" {
+				explicit = true
+			}
+		})
+		if !explicit {
+			*width = 420
+		}
+	}
+	if !validStroke(*width, *heavy != "") {
+		return fmt.Errorf("stroke must be 420–800 and requires the native SFD for ExtraHeavy")
 	}
 	if *capPx < 8 || *capPx > 256 || *size < 64 || *size > 2048 || *pad < 1 || *pad > 32 {
 		return fmt.Errorf("invalid cap/size/padding")
@@ -100,4 +112,8 @@ func run() error {
 		return nil
 	}
 	return fmt.Errorf("glyphs do not fit within 2048x2048")
+}
+
+func validStroke(width int, prebuilt bool) bool {
+	return width >= 420 && width <= 800 && (!prebuilt || width == 420)
 }

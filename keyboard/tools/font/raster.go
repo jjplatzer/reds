@@ -197,7 +197,30 @@ func rasterAll(h, m string, g asset.Geometry, all bool, capPx, width int) ([]ass
 // units. Adjacent offset lines meet at the angle bisector. Cap the miter
 // at sharp corners. Compound strokes of the hooked one retain their union.
 func offset(o asset.Outline, radius float64) asset.Outline {
-	for _, c := range o.Contours {
+	for ci, c := range o.Contours {
+		// At large offsets, unit-rounding noise between adjacent outline
+		// samples produces long miter spikes. Merge subpixel runs before
+		// estimating normals, preserving the existing 420–500 output.
+		if radius > 40 {
+			path := make([]asset.Point, 0, len(c))
+			for _, p := range c {
+				if len(path) > 0 {
+					q := path[len(path)-1]
+					if math.Hypot(p[0]-q[0], p[1]-q[1]) < radius/5 {
+						continue
+					}
+				}
+				path = append(path, p)
+			}
+			if len(path) > 3 {
+				p, q := path[0], path[len(path)-1]
+				if math.Hypot(p[0]-q[0], p[1]-q[1]) < radius/5 {
+					path = path[:len(path)-1]
+				}
+				c = path
+				o.Contours[ci] = c
+			}
+		}
 		area := 0.
 		normals := make([]asset.Point, len(c))
 		for i, p := range c {

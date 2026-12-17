@@ -2,7 +2,9 @@ package main
 
 import (
 	"github.com/juliusplatzer/reds/keyboard/tools/internal/asset"
+	"github.com/juliusplatzer/reds/keyboard/tools/internal/photo"
 	"image"
+	"image/color"
 	"math"
 	"testing"
 )
@@ -73,5 +75,43 @@ func TestPhotographicMarks(t *testing.T) {
 	}
 	if b.Dx() < 23 || b.Dx() > 29 || hook < 35 || stem < 9 || stem > 13 {
 		t.Fatalf("1 bounds %v, hook %d, stem %d", b, hook, stem)
+	}
+}
+
+func TestStrokeRange(t *testing.T) {
+	for _, width := range []int{419, 420, 480, 500, 501, 650, 800, 801} {
+		if validStroke(width, false) != (width >= 420 && width <= 800) || validStroke(width, true) != (width == 420) {
+			t.Errorf("unexpected stroke validation at %d", width)
+		}
+	}
+}
+
+func TestMaximumCustomStroke(t *testing.T) {
+	var g asset.Geometry
+	if err := asset.ReadJSON("../../assets/fonts/symbol-outlines.json", &g); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range "1↖↑↗←→↙↓↘" {
+		id := asset.ID(r)
+		o := offset(g.Weights["Heavy"][id], 190)
+		seg, err := custom(o)
+		if err != nil {
+			t.Fatal(id, err)
+		}
+		m, _, err := raster(seg, 64./3320)
+		if err != nil {
+			t.Fatal(id, err)
+		}
+		// The hook and arrowheads must remain joined to their shafts.
+		for j := m.Rect.Min.Y; j < m.Rect.Max.Y; j++ {
+			for i := m.Rect.Min.X; i < m.Rect.Max.X; i++ {
+				if m.GrayAt(i, j).Y < 128 {
+					m.SetGray(i, j, color.Gray{})
+				}
+			}
+		}
+		if len(photo.Components(m, 1)) != 1 {
+			t.Errorf("%s fragmented at 800 units", id)
+		}
 	}
 }

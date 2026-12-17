@@ -71,9 +71,6 @@ func checkCounters(t *testing.T, r rune, texture *image.Gray, rect image.Rectang
 	if r == 'B' || r == '8' {
 		n = 2
 	}
-	if n == 0 {
-		return
-	}
 	white := image.NewGray(rect)
 	for y := rect.Min.Y; y < rect.Max.Y; y++ {
 		for x := rect.Min.X; x < rect.Max.X; x++ {

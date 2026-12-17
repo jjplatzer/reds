@@ -36,11 +36,15 @@ Messages are newline-delimited UTF-8. The helper sends `REDS/1`, expects `READY/
 ## Assets and validation
 ### ExtraHeavy trial
 
-Run `make -C keyboard preview test STROKE=480` from the repository root. Compare 420 (original Heavy), 460, 480 (default) and 500. For iPad builds, set the user-defined Xcode build setting `STROKE` or pass `STROKE=460` to xcodebuild. Rebuild the app for each comparison. The supported range is 420–500 font units.
+Run `make -C keyboard preview test STROKE=480` from the repository root. Compare 420 (original Heavy), 460, 480 (default) and 500. For iPad builds, set the user-defined Xcode build setting `STROKE` or pass `STROKE=460` to xcodebuild. Rebuild the app for each comparison. The supported range is 420–800 font units (inclusive).
 
 FontForge expands the SFD centerlines at the selected width. The custom one and arrows use an outward vector offset of half the stroke difference from Heavy before rasterization. The asterisk, dot and triangle retain their Medium outlines and raster scale. The build reflows the checked-in centered layout into `generated/fonts/stars.json` using the selected atlas widths. Text height, tracking, leading and keypad center offsets stay fixed. Photo registration uses the 420 reference.
 
-The mask tests check for lost counters, clipping and ink collisions. The keypad 7 already touches its arrow at 420. To preserve its composition, the test allows up to the original 52 overlapping samples on a 600 samples per pitch grid. At 480 this measured 31 samples. No other overlaps were detected.
+The mask tests check for lost counters, clipping and ink collisions. The keypad 7 already touches its arrow at 420. To preserve its composition, the test allows up to the original 52 overlapping samples on a 600 samples per pitch grid. At 480 this measured 31 samples. No other overlaps were detected at 480.
+
+Higher weights are experimental. Use `make -C keyboard preview STROKE=800` to inspect one, then `make -C keyboard test STROKE=800` to check it. Generation permits the full range even when the visual checks fail. Above 500 units the vector offset merges short contour segments before computing normals to suppress spikes caused by coordinate rounding.
+
+With the 64 px atlas, 520, 575, 600, 625 and 650 passed. At 550 the keypad 7 touched its arrow over 56 samples, exceeding the 52-sample limit. At 675 through 800 in 25-unit steps, A's counter fell below the 25-pixel minimum. S formed one unintended enclosed region at 700, 725 and 750 and two at 775 and 800. No clipping was detected. These are sampled results. Pixel rounding can change the outcome at intermediate widths.
 
 ### Crown-centered typography trial
 
