@@ -53,7 +53,7 @@ const Inventory = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/•*△↖↑↗←→�
 
 func ID(r rune) string { return fmt.Sprintf("U+%04X", r) }
 func Weight(r rune) string {
-	if r == '*' || r == '△' || r == '•' {
+	if r == '*' || r == '+' || r == '△' || r == '•' {
 		return "Medium"
 	}
 	return "ExtraHeavy"

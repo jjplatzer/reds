@@ -37,7 +37,7 @@ Messages are newline-delimited UTF-8. The helper sends `REDS/1`, expects `READY/
 
 Xcode and the macOS preview both run `make assets` from this directory. The Go tools compile the supplied SFD with FontForge and write the atlas and layout to `generated/fonts/`. Only `gorton.r8`, `gorton.json` and `stars.json` go into the app. No fonts are rasterized on the iPad. Generated resources and previews stay out of version control.
 
-The atlas contains 46 ExtraHeavy glyphs at 700 font units and three Medium glyphs at 315 units (U+002A, U+2022 and U+25B3). The hooked one and arrows use the reconstructed outlines with a vector offset from their reference stroke. The compiler lowers the A crossbar and shortens the S terminals in a temporary copy of the source to keep the counters and apertures open at 700 units.
+The atlas contains 45 ExtraHeavy glyphs at 700 font units and four Medium glyphs at 315 units (U+002A, U+002B, U+2022 and U+25B3). The hooked one and arrows use the reconstructed outlines with a vector offset from their reference stroke. The compiler lowers the A crossbar and shortens the S terminals in a temporary copy of the source to keep the counters and apertures open at 700 units.
 
 [stars.json](assets/layout/stars.json) defines the board, key IDs, legend rows and relative glyph compositions. The generator centers each line horizontally and the entire block vertically on the crown. The 15 standalone letters have a nominal ink height of 0.20 key pitches. Other text uses 0.18, with 0.018 tracking and 0.04 between lines. Keypad arrow and digit positions move together. The measured keypad 7 touches its arrow. Tests limit this overlap and reject other collisions.
 

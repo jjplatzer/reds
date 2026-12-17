@@ -106,3 +106,30 @@ func TestCustomStroke(t *testing.T) {
 		}
 	}
 }
+
+// The rectified IFR key has a 24 by 30.5 pixel plus with two 6.5 pixel
+// strokes. Check the source proportions independently of atlas rounding.
+func TestIFRPlus(t *testing.T) {
+	var g asset.Geometry
+	if err := asset.ReadJSON("../../assets/fonts/symbol-outlines.json", &g); err != nil {
+		t.Fatal(err)
+	}
+	bars := g.Weights["Medium"]["U+002B"].Contours
+	if len(bars) != 2 {
+		t.Fatal("expected two rounded bars")
+	}
+	for i, c := range bars {
+		s, err := custom(asset.Outline{Contours: [][]asset.Point{c}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		bounds := s.Bounds()
+		length, thickness := float64(bounds.Max.X-bounds.Min.X)/64, float64(bounds.Max.Y-bounds.Min.Y)/64
+		if i == 1 {
+			length, thickness = thickness, length
+		}
+		if math.Abs(thickness-315) > 1 || math.Abs(length-[]float64{24, 30.5}[i]*315/6.5) > 1 {
+			t.Errorf("bar %d dimensions %g x %g", i, length, thickness)
+		}
+	}
+}

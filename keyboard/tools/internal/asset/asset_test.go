@@ -22,7 +22,7 @@ func TestInventory(t *testing.T) {
 			medium++
 		}
 	}
-	if heavy != 46 || medium != 3 {
+	if heavy != 45 || medium != 4 {
 		t.Fatalf("%d %d", heavy, medium)
 	}
 	if ID('↖') != "U+2196" {

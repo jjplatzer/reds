@@ -33,7 +33,7 @@ func TestGeneratedAtlas(t *testing.T) {
 			weight = a.DefaultWeight
 		}
 		expected := "ExtraHeavy"
-		if id == "U+002A" || id == "U+2022" || id == "U+25B3" {
+		if id == "U+002A" || id == "U+002B" || id == "U+2022" || id == "U+25B3" {
 			expected = "Medium"
 		}
 
