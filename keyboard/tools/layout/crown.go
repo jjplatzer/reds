@@ -3,89 +3,70 @@ package main
 import (
 	"fmt"
 	"math"
-	"path/filepath"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/juliusplatzer/reds/keyboard/tools/internal/asset"
 )
 
-// capHeight in Keyboard.metal has symmetric shoulders on both axes.
-// The crown center therefore coincides with the local key midpoint.
-func centerCrown(k *Key, atlas asset.Atlas) {
-	if len(k.Legends) == 0 {
-		return
-	}
-	const capHeight, tracking, leading = .18, .018, .04 // key pitches
-	text := label(*k)
-	if strings.HasPrefix(k.ID, "NUM_") || text == "△" || text == "*" || text == "•" {
-		// Preserve the measured keypad composition by applying a single
-		// translation to both members. Standalone symbols retain their size.
-		if text == "•" {
-			scale := .23 / float64(atlas.Glyphs["U+0031"].Rect[3])
-			r := atlas.Glyphs["U+2022"].Rect
-			k.Legends[0].InkSize = [2]float64{float64(r[2]) * scale, float64(r[3]) * scale}
+// The symmetric Metal shoulders put the crown center at the key midpoint.
+func centerCrown(k *Key, a asset.Atlas) error {
+	const tracking, leading = .018, .04
+	k.Legends = []Legend{}
+	add := func(id string, h float64, center [2]float64) error {
+		r := a.Glyphs[id].Rect
+		if h <= 0 || r[2] <= 0 || r[3] <= 0 {
+			return fmt.Errorf("invalid glyph %s", id)
 		}
-		for d := 0; d < 2; d++ {
-			lo, hi := math.Inf(1), math.Inf(-1)
-			for _, g := range k.Legends {
-				lo = math.Min(lo, g.InkCenter[d]-g.InkSize[d]/2)
-				hi = math.Max(hi, g.InkCenter[d]+g.InkSize[d]/2)
-			}
-			shift := (k.Size[d] - lo - hi) / 2
-			for i := range k.Legends {
-				k.Legends[i].InkCenter[d] += shift
+		w := h * float64(r[2]) / float64(r[3])
+		k.Legends = append(k.Legends, Legend{id, center, [2]float64{w, h}, k.Ink})
+		return nil
+	}
+	if len(k.Composition) > 0 {
+		if len(k.Lines) > 0 {
+			return fmt.Errorf("mixed text and composition")
+		}
+		for _, m := range k.Composition {
+			if err := add(m.ID, m.Height, m.Offset); err != nil {
+				return err
 			}
 		}
-		return
+		// Translate all members together to retain arrow-to-digit offsets.
+		center(k.Legends, 0, k.Size[0])
+		center(k.Legends, 1, k.Size[1])
+		return nil
 	}
-	rows := strings.Split(text, "\n")
-	y := (k.Size[1] - float64(len(rows)-1)*(capHeight+leading)) / 2
-	remaining := k.Legends
-	for _, row := range rows {
-		n := utf8.RuneCountInString(row)
-		line := remaining[:n]
-		remaining = remaining[n:]
-		span := float64(n-1) * tracking
-		for i, g := range line {
-			r := atlas.Glyphs[g.ID].Rect
-			w := capHeight * float64(r[2]) / float64(r[3])
-			line[i].InkSize = [2]float64{w, capHeight}
-			span += w
+	h := .18
+	if len(k.Lines) == 1 && len(k.Lines[0]) == 1 {
+		h = .20
+	}
+	y := (k.Size[1] - float64(len(k.Lines)-1)*(h+leading)) / 2
+	for _, row := range k.Lines {
+		if len(row) == 0 {
+			return fmt.Errorf("empty line")
 		}
-		x := (k.Size[0] - span) / 2
-		for i, g := range line {
-			line[i].InkCenter = [2]float64{x + g.InkSize[0]/2, y}
+		start := len(k.Legends)
+		x := 0.
+		for _, id := range row {
+			if err := add(id, h, [2]float64{x, y}); err != nil {
+				return err
+			}
+			g := &k.Legends[len(k.Legends)-1]
+			g.InkCenter[0] += g.InkSize[0] / 2
 			x += g.InkSize[0] + tracking
 		}
-		y += capHeight + leading
+		center(k.Legends[start:], 0, k.Size[0])
+		y += h + leading
 	}
+	return nil
 }
 
-// A build never needs the photograph. Retain the calibrated compositions
-// and heights and re-center each line with the new native ink widths.
-func reflowBoard(root, path, out string) error {
-	var l Layout
-	var a asset.Atlas
-	if err := asset.ReadJSON(filepath.Join(root, "assets/layout/stars.json"), &l); err != nil {
-		return err
+func center(gs []Legend, d int, size float64) {
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, g := range gs {
+		lo = math.Min(lo, g.InkCenter[d]-g.InkSize[d]/2)
+		hi = math.Max(hi, g.InkCenter[d]+g.InkSize[d]/2)
 	}
-	if err := asset.ReadJSON(path, &a); err != nil {
-		return err
+	shift := (size - lo - hi) / 2
+	for i := range gs {
+		gs[i].InkCenter[d] += shift
 	}
-	for i := range l.Keys {
-		k := &l.Keys[i]
-		for j, g := range k.Legends {
-			r := a.Glyphs[g.ID].Rect
-			if r[2] <= 0 || r[3] <= 0 {
-				return fmt.Errorf("invalid atlas glyph %s", g.ID)
-			}
-			k.Legends[j].InkSize[0] = g.InkSize[1] * float64(r[2]) / float64(r[3])
-		}
-		centerCrown(k, a)
-	}
-	if err := validate(l); err != nil {
-		return err
-	}
-	return asset.WriteJSON(filepath.Join(out, "stars.json"), l)
 }

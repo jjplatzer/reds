@@ -16,7 +16,7 @@ func TestInventory(t *testing.T) {
 			t.Fatal(id)
 		}
 		seen[id] = true
-		if Weight(r) == "Heavy" {
+		if Weight(r) == "ExtraHeavy" {
 			heavy++
 		} else {
 			medium++

@@ -4,10 +4,8 @@ package asset
 import (
 	"encoding/json"
 	"fmt"
-	_ "golang.org/x/image/webp"
 	"image"
 	"image/color"
-	_ "image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -58,7 +56,7 @@ func Weight(r rune) string {
 	if r == '*' || r == '△' || r == '•' {
 		return "Medium"
 	}
-	return "Heavy"
+	return "ExtraHeavy"
 }
 func ReadJSON(path string, out any) error {
 	b, e := os.ReadFile(path)
@@ -111,18 +109,6 @@ func PNG(path string, im image.Image) error {
 		return ce
 	}
 	return os.Rename(f.Name(), path)
-}
-func Load(path string) (image.Image, error) {
-	f, e := os.Open(path)
-	if e != nil {
-		return nil, e
-	}
-	defer f.Close()
-	im, _, e := image.Decode(f)
-	if e != nil {
-		return nil, fmt.Errorf("decode %s: %w (use PNG or JPEG; a .png filename alone does not establish its format)", path, e)
-	}
-	return im, nil
 }
 func Ink(im *image.Gray) image.Rectangle {
 	r := im.Bounds()

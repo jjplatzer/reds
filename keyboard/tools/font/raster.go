@@ -114,27 +114,17 @@ func raster(s sfnt.Segments, scale float64) (*image.Gray, [4]float64, error) {
 	}
 	return gray.SubImage(r).(*image.Gray), [4]float64{x0 + float64(r.Min.X), y0 + float64(r.Min.Y), x0 + float64(r.Max.X), y0 + float64(r.Max.Y)}, nil
 }
-func rasterAll(h, m string, g asset.Geometry, all bool, capPx, width int) ([]asset.Bitmap, asset.Atlas, error) {
-	a := asset.Atlas{Font: "GortonDigital", DefaultWeight: "Heavy", Texture: "gorton.r8", Format: "R8Unorm", CapHeight: capPx}
-	a.Stroke = width
-	if width > 420 {
-		a.DefaultWeight = "ExtraHeavy"
-	}
+
+const stroke = 700
+
+func rasterAll(h string, g asset.Geometry) ([]asset.Bitmap, asset.Atlas, error) {
+	const capPx = 64
+	a := asset.Atlas{Font: "GortonDigital", DefaultWeight: "ExtraHeavy", Stroke: stroke, Texture: "gorton.r8", Format: "R8Unorm", CapHeight: capPx}
 	heavy, e := load(h)
 	if e != nil {
 		return nil, a, e
 	}
 	a.UnitsPerEm = int(heavy.f.UnitsPerEm())
-	var medium *face
-	if m != "" {
-		medium, e = load(m)
-		if e != nil {
-			return nil, a, e
-		}
-		if medium.f.UnitsPerEm() != heavy.f.UnitsPerEm() {
-			return nil, a, fmt.Errorf("font em mismatch")
-		}
-	}
 	s, _, e := heavy.glyph('I')
 	if e != nil {
 		return nil, a, e
@@ -156,22 +146,16 @@ func rasterAll(h, m string, g asset.Geometry, all bool, capPx, width int) ([]ass
 		id, w := asset.ID(r), asset.Weight(r)
 		var seg sfnt.Segments
 		var advance float64
-		o, ok := g.Weights[w][id]
-		if !all && ok { // The stored contour inventory explicitly identifies custom glyphs.
-			if w == "Heavy" && width > 420 {
-				o = offset(o, float64(width-420)/2)
-			}
+		if w == "Medium" {
+			o := g.Weights["Medium"][id]
+			seg, e = custom(o)
+			advance = o.Advance
+		} else if o, ok := g.Weights["Heavy"][id]; ok {
+			o = offset(o, float64(stroke-g.ReferenceWeight)/2)
 			seg, e = custom(o)
 			advance = o.Advance
 		} else {
-			f := heavy
-			if w == "Medium" {
-				f = medium
-				if f == nil {
-					return nil, a, fmt.Errorf("%s needs -medium or custom contours", id)
-				}
-			}
-			seg, advance, e = f.glyph(r)
+			seg, advance, e = heavy.glyph(r)
 		}
 		if e != nil {
 			return nil, a, fmt.Errorf("%s: %w", id, e)
@@ -185,7 +169,7 @@ func rasterAll(h, m string, g asset.Geometry, all bool, capPx, width int) ([]ass
 			return nil, a, fmt.Errorf("%s: %w", id, e)
 		}
 		meta := asset.Glyph{InkBounds: bounds, Advance: advance * glyphScale}
-		if w != "Heavy" {
+		if w == "Medium" {
 			meta.Weight = w
 		}
 		out = append(out, asset.Bitmap{ID: id, Mask: im, Glyph: meta})
@@ -200,26 +184,24 @@ func offset(o asset.Outline, radius float64) asset.Outline {
 	for ci, c := range o.Contours {
 		// At large offsets, unit-rounding noise between adjacent outline
 		// samples produces long miter spikes. Merge subpixel runs before
-		// estimating normals, preserving the existing 420–500 output.
-		if radius > 40 {
-			path := make([]asset.Point, 0, len(c))
-			for _, p := range c {
-				if len(path) > 0 {
-					q := path[len(path)-1]
-					if math.Hypot(p[0]-q[0], p[1]-q[1]) < radius/5 {
-						continue
-					}
-				}
-				path = append(path, p)
-			}
-			if len(path) > 3 {
-				p, q := path[0], path[len(path)-1]
+		// estimating normals.
+		path := make([]asset.Point, 0, len(c))
+		for _, p := range c {
+			if len(path) > 0 {
+				q := path[len(path)-1]
 				if math.Hypot(p[0]-q[0], p[1]-q[1]) < radius/5 {
-					path = path[:len(path)-1]
+					continue
 				}
-				c = path
-				o.Contours[ci] = c
 			}
+			path = append(path, p)
+		}
+		if len(path) > 3 {
+			p, q := path[0], path[len(path)-1]
+			if math.Hypot(p[0]-q[0], p[1]-q[1]) < radius/5 {
+				path = path[:len(path)-1]
+			}
+			c = path
+			o.Contours[ci] = c
 		}
 		area := 0.
 		normals := make([]asset.Point, len(c))

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"github.com/juliusplatzer/reds/keyboard/tools/internal/photo"
 	"image"
 	"image/color"
 	"os"
@@ -22,7 +21,7 @@ func TestGeneratedAtlas(t *testing.T) {
 	}
 	pixels, err := os.ReadFile(dir + a.Texture)
 	w, h := a.Size[0], a.Size[1]
-	if err != nil || len(pixels) != w*h || a.Format != "R8Unorm" || len(a.Glyphs) != 49 {
+	if a.Stroke != 700 || a.DefaultWeight != "ExtraHeavy" || err != nil || len(pixels) != w*h || a.Format != "R8Unorm" || len(a.Glyphs) != 49 {
 		t.Fatalf("invalid atlas %v %v", a.Size, err)
 	}
 	var used []image.Rectangle
@@ -33,10 +32,11 @@ func TestGeneratedAtlas(t *testing.T) {
 		if weight == "" {
 			weight = a.DefaultWeight
 		}
-		expected := asset.Weight(r)
-		if expected == "Heavy" && a.Stroke > 420 {
-			expected = "ExtraHeavy"
+		expected := "ExtraHeavy"
+		if id == "U+002A" || id == "U+2022" || id == "U+25B3" {
+			expected = "Medium"
 		}
+
 		if weight != expected {
 			t.Errorf("%s weight %s", id, weight)
 		}
@@ -80,7 +80,7 @@ func checkCounters(t *testing.T, r rune, texture *image.Gray, rect image.Rectang
 		}
 	}
 	got := 0
-	for _, c := range photo.Components(white, 25) {
+	for _, c := range Components(white, 25) {
 		if c.Box.In(rect.Inset(1)) {
 			got++
 		}

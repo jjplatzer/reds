@@ -1,23 +1,14 @@
-STROKE ?= 480
-PHOTO ?= $(HOME)/Downloads/stars_keyboard.png
-.PHONY: font test layout fit
-font:
-	go -C tools run ./font -sfd ../assets/fonts/GortonDigital.sfd -ff ../assets/fonts/generateStrokes-native.ff -padding 2 -stroke $(STROKE)
-	go -C tools run ./layout -reflow -atlas ../generated/fonts/gorton.json -out ../generated/fonts
-test: font
+.PHONY: assets test preview link-test
+assets:
+	go -C tools run ./font
+	go -C tools run ./layout
+test: assets
 	go -C tools test -count=1 ./...
-layout: STROKE = 420
-layout: font
-	go -C tools run ./layout -image "$(PHOTO)" -atlas ../generated/fonts/gorton.json
-fit:
-	go -C tools run ./fit -image "$(PHOTO)"
 
-.PHONY: preview
-preview: font
+preview: assets
 	xcrun swiftc ios/Keyboard/Layout.swift ios/Keyboard/Renderer.swift ios/Tests/main.swift -o generated/preview
 	./generated/preview
 
-.PHONY: link-test
 link-test:
 	mkdir -p generated
 	xcrun swiftc ios/Keyboard/Link.swift ios/Tests/Link/main.swift -o generated/link-test
