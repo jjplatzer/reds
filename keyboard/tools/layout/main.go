@@ -62,12 +62,33 @@ func run() error {
 	if err := asset.ReadJSON(dir+"gorton.json", &a); err != nil {
 		return err
 	}
+	p, err := readProfile("../ios/Keyboard/Keyboard.metal")
+	if err != nil {
+		return err
+	}
+	pixels, err := os.ReadFile(dir + a.Texture)
+	if err != nil {
+		return err
+	}
+	if len(pixels) != a.Size[0]*a.Size[1] {
+		return fmt.Errorf("invalid atlas size")
+	}
 	if err := build(&l, a); err != nil {
 		return err
 	}
 	for i := range l.Keys {
 		k := &l.Keys[i]
+		rows, err := inkRows(*k, a, pixels)
+		if err != nil {
+			return err
+		}
+		if s := p.fit(k, rows); s < 1 {
+			fmt.Printf("%s %.8f\n", k.ID, s)
+		}
 		k.Ink, k.Lines, k.Composition = "", nil, nil
+	}
+	if err := validate(l); err != nil {
+		return err
 	}
 	return asset.WriteJSON(dir+"stars.json", l)
 }
@@ -78,5 +99,5 @@ func build(l *Layout, a asset.Atlas) error {
 			return fmt.Errorf("%s: %w", k.ID, err)
 		}
 	}
-	return validate(*l)
+	return nil
 }

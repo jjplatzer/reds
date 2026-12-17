@@ -41,6 +41,8 @@ The atlas contains 45 ExtraHeavy glyphs at 700 font units and four Medium glyphs
 
 [stars.json](assets/layout/stars.json) defines the board, key IDs, legend rows and relative glyph compositions. The generator centers each line horizontally and the entire block vertically on the crown. The 15 standalone letters have a nominal ink height of 0.20 key pitches. Other text uses 0.18, with 0.018 tracking and 0.04 between lines. Keypad arrow and digit positions move together. The measured keypad 7 touches its arrow. Tests limit this overlap and reject other collisions.
 
+After centering, the layout generator reads the crown radius and shoulder depth from `Keyboard.metal`. It reserves 0.01 key pitches inside the shoulder and checks all nonzero atlas ink, including the extent of linear filtering. If needed, it scales the whole legend about the crown center, including tracking and line spacing. The build prints the affected switch IDs and scale factors. No fitting runs on the iPad.
+
 For a reproducibility check, run the following twice with the same Go, FontForge and Xcode versions and compare the hashes.
 
 ```sh

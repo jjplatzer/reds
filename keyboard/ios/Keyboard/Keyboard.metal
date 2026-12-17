@@ -18,13 +18,17 @@ float rounded(float2 p, float2 size, float radius) {
   return length(max(d, 0.f)) + min(max(d.x, d.y), 0.f) - radius;
 }
 
+// Shared with the offline legend fitter in tools/layout/fit.go.
+constant float capRadius = .215;
+constant float shoulderEnd = .20;
+
 // Rounded shoulder, then a shallow dished face. Differentiate the profile
 // at mesh vertices so highlights do not follow individual triangle edges.
 float capHeight(float2 p, float2 size, float press) {
   float2 q = p / size - .5;
   float2 shift = q * .065;
-  float edge = -rounded(p, size, .215);
-  float shoulder = smoothstep(-.032f, .20f, edge);
+  float edge = -rounded(p, size, capRadius);
+  float shoulder = smoothstep(-.032f, shoulderEnd, edge);
   float dish = dot(shift, q * float2(1.9, .8));
   return shoulder * (.152 - .065 * press + dish);
 }
