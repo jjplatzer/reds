@@ -27,8 +27,8 @@ func TestPhotographicMarks(t *testing.T) {
 	if err := asset.ReadJSON("../../assets/fonts/symbol-outlines.json", &g); err != nil {
 		t.Fatal(err)
 	}
-	mask := func(id string) *image.Gray {
-		seg, err := custom(g.Weights["Heavy"][id])
+	mask := func(id, weight string) *image.Gray {
+		seg, err := custom(g.Weights[weight][id])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -38,7 +38,7 @@ func TestPhotographicMarks(t *testing.T) {
 		}
 		return m
 	}
-	bullet := mask("U+2022")
+	bullet := mask("U+2022", "Medium")
 	b := bullet.Bounds()
 	if abs := math.Abs(float64(b.Dx() - b.Dy())); abs > 1 {
 		t.Fatal(b)
@@ -52,7 +52,7 @@ func TestPhotographicMarks(t *testing.T) {
 			}
 		}
 	}
-	one := mask("U+0031")
+	one := mask("U+0031", "Heavy")
 	b = one.Bounds()
 	var hook, stem int
 	for x := 0; x < b.Dx(); x++ {

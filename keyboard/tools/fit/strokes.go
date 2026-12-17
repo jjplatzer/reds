@@ -77,6 +77,8 @@ func fitMarks(im image.Image, dir string) error {
 		scale := 2940 / (b[3] - b[1])
 		if mark.id == "U+2022" {
 			scale *= float64(rect.Dx()+rect.Dy()) / 2 / capPixels
+			// Preserve the centerline diameter when switching from Heavy to Medium.
+			scale -= (420 - 315) / (b[3] - b[1])
 		}
 		for _, c := range shape.Contours {
 			for i, p := range c {

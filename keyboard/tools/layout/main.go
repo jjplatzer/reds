@@ -248,13 +248,7 @@ func run() error {
 	if len(l.Keys) != 84 || len(report) != 265 {
 		return fmt.Errorf("expected 84 keys and 265 placements")
 	}
-	if e = asset.WriteJSON(filepath.Join(*out, "stars.json"), l); e != nil {
-		return e
-	}
 	if e = asset.WriteJSON(filepath.Join(*out, "layout-fit.json"), report); e != nil {
-		return e
-	}
-	if e = writePreview(*out, l, atlas, texture); e != nil {
 		return e
 	}
 	if e = asset.PNG(filepath.Join(*out, "ink-comparison.png"), comparison); e != nil {
@@ -274,6 +268,19 @@ func run() error {
 		}
 	}
 	if e = asset.PNG(filepath.Join(*out, "layout-overlay.png"), im); e != nil {
+		return e
+	}
+	// Keep the photo-fit diagnostics separate from the centered trial.
+	for i := range l.Keys {
+		centerCrown(&l.Keys[i], atlas)
+	}
+	if e := validate(l); e != nil {
+		return e
+	}
+	if e = asset.WriteJSON(filepath.Join(*out, "stars.json"), l); e != nil {
+		return e
+	}
+	if e = writePreview(*out, l, atlas, texture); e != nil {
 		return e
 	}
 	fmt.Printf("%d keys, %d legends (review layout-fit.json)\n", len(l.Keys), len(report))
