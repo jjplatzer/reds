@@ -32,7 +32,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
 final class KeyboardController: UIViewController, MTKViewDelegate {
   let link = Link()
   private let clicks = Clicks()
-  private let label = UILabel()
+  private let indicator = UIView()
   private var layout: Layout!
   private var renderer: Renderer!
   private var screen: MTKView!
@@ -58,26 +58,22 @@ final class KeyboardController: UIViewController, MTKViewDelegate {
     screen.isPaused = true
     screen.clearColor = MTLClearColorMake(0.065, 0.065, 0.065, 1)
     screen.translatesAutoresizingMaskIntoConstraints = false
-    label.textColor = .lightGray
-    label.font = .systemFont(ofSize: 10, weight: .medium)
-    label.backgroundColor = UIColor.black.withAlphaComponent(0.42)
-    label.layer.cornerRadius = 9
-    label.clipsToBounds = true
-    label.isUserInteractionEnabled = false
-    label.textAlignment = .center
-    label.translatesAutoresizingMaskIntoConstraints = false
+    indicator.backgroundColor = .red
+    indicator.layer.cornerRadius = 4
+    indicator.isUserInteractionEnabled = false
+    indicator.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(screen)
-    view.addSubview(label)
+    view.addSubview(indicator)
     let guide = view.safeAreaLayoutGuide
     NSLayoutConstraint.activate([
       screen.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       screen.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       screen.topAnchor.constraint(equalTo: view.topAnchor),
       screen.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-      label.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -8),
-      label.topAnchor.constraint(equalTo: guide.topAnchor, constant: 6),
-      label.heightAnchor.constraint(equalToConstant: 18),
-      label.widthAnchor.constraint(lessThanOrEqualToConstant: 140),
+      indicator.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -8),
+      indicator.topAnchor.constraint(equalTo: guide.topAnchor, constant: 6),
+      indicator.heightAnchor.constraint(equalToConstant: 8),
+      indicator.widthAnchor.constraint(equalToConstant: 8),
     ])
     do {
       layout = try JSONDecoder().decode(Layout.self, from: resource("stars.json"))
@@ -86,14 +82,13 @@ final class KeyboardController: UIViewController, MTKViewDelegate {
         device: device, layout: layout, metadata: atlas, mask: resource(atlas.texture),
         library: library)
     } catch {
-      label.text = error.localizedDescription
+      print(error.localizedDescription)
       return
     }
     travel = Array(repeating: 0, count: layout.keys.count)
     held = Array(repeating: 0, count: layout.keys.count)
-    link.status = { [weak self] value in
-      self?.label.text = "   ●  \(value)   "
-      self?.label.textColor = self?.link.ready == true ? .systemMint : .lightGray
+    link.status = { [weak self] connected in
+      self?.indicator.backgroundColor = connected ? .green : .red
     }
     screen.delegate = self
     screen.isPaused = false

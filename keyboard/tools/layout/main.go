@@ -19,6 +19,8 @@ type Mark struct {
 	Offset [2]float64 `json:"offset"`
 }
 type Key struct {
+	Profile     string     `json:"profile,omitempty"`
+	Crown       profile    `json:"crown"`
 	Ink         string     `json:"ink,omitempty"`
 	Lines       [][]string `json:"lines,omitempty"`
 	Composition []Mark     `json:"composition,omitempty"`
@@ -29,9 +31,10 @@ type Key struct {
 	Legends     []Legend   `json:"legends"`
 }
 type Layout struct {
-	Version   int    `json:"version"`
-	Name      string `json:"name"`
-	Units     string `json:"units"`
+	Crowns    map[string]profile `json:"crowns,omitempty"`
+	Version   int                `json:"version"`
+	Name      string             `json:"name"`
+	Units     string             `json:"units"`
 	Enclosure struct {
 		Size [2]float64 `json:"size"`
 	} `json:"enclosure"`
@@ -62,10 +65,6 @@ func run() error {
 	if err := asset.ReadJSON(dir+"gorton.json", &a); err != nil {
 		return err
 	}
-	p, err := readProfile("../ios/Keyboard/Keyboard.metal")
-	if err != nil {
-		return err
-	}
 	pixels, err := os.ReadFile(dir + a.Texture)
 	if err != nil {
 		return err
@@ -82,11 +81,12 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		if s := p.fit(k, rows); s < 1 {
+		if s := k.Crown.fit(k, rows); s < 1 {
 			fmt.Printf("%s %.8f\n", k.ID, s)
 		}
 		k.Ink, k.Lines, k.Composition = "", nil, nil
 	}
+	l.Crowns = nil
 	if err := validate(l); err != nil {
 		return err
 	}
@@ -95,6 +95,16 @@ func run() error {
 func build(l *Layout, a asset.Atlas) error {
 	for i := range l.Keys {
 		k := &l.Keys[i]
+		if k.Profile == "" {
+			k.Profile = "standard"
+		}
+		k.Crown = l.Crowns[k.Profile]
+		for d, length := range k.Crown.Size {
+			if k.Crown.Radius <= 0 || length < 2*k.Crown.Radius || length >= k.Size[d] {
+				return fmt.Errorf("%s: invalid crown %q", k.ID, k.Profile)
+			}
+		}
+		k.Profile = ""
 		if err := centerCrown(k, a); err != nil {
 			return fmt.Errorf("%s: %w", k.ID, err)
 		}

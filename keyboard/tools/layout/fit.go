@@ -3,48 +3,22 @@ package main
 import (
 	"fmt"
 	"math"
-	"os"
-	"strings"
 
 	"github.com/juliusplatzer/reds/keyboard/tools/internal/asset"
 )
 
-// Read the dimensions used by capHeight rather than maintaining a second
-// set of measurements. A missing definition must fail the asset build.
-type profile struct{ radius, shoulder float64 }
-
-func readProfile(path string) (profile, error) {
-	src, err := os.ReadFile(path)
-	if err != nil {
-		return profile{}, err
-	}
-	var p profile
-	for _, line := range strings.Split(string(src), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "constant float capRadius = ") {
-			if _, err := fmt.Sscanf(line, "constant float capRadius = %f;", &p.radius); err != nil {
-				return p, err
-			}
-		}
-		if strings.HasPrefix(line, "constant float shoulderEnd = ") {
-			if _, err := fmt.Sscanf(line, "constant float shoulderEnd = %f;", &p.shoulder); err != nil {
-				return p, err
-			}
-		}
-	}
-	if !(p.radius > 0 && p.shoulder > 0) {
-		return profile{}, fmt.Errorf("missing Metal crown geometry")
-	}
-	return p, nil
+type profile struct {
+	Size   [2]float64 `json:"size"`
+	Radius float64    `json:"radius"`
 }
 
 const margin = .01 // pitch units beyond the end of the bevel
 
 // Same rounded-box distance as Metal, in absolute distances from center.
-func (p profile) contains(size [2]float64, x, y float64) bool {
-	dx := x - size[0]/2 + p.radius
-	dy := y - size[1]/2 + p.radius
-	return math.Hypot(max(dx, 0), max(dy, 0))+min(max(dx, dy), 0) <= p.radius-p.shoulder-margin
+func (p profile) contains(x, y float64) bool {
+	dx := x - p.Size[0]/2 + p.Radius
+	dy := y - p.Size[1]/2 + p.Radius
+	return math.Hypot(max(dx, 0), max(dy, 0))+min(max(dx, dy), 0) <= p.Radius-margin
 }
 
 // A convex, symmetric crown only needs the furthest x and y of each
@@ -89,7 +63,7 @@ func inkRows(k Key, a asset.Atlas, pixels []byte) ([][2]float64, error) {
 func (p profile) fit(k *Key, rows [][2]float64) float64 {
 	fits := func(s float64) bool {
 		for _, r := range rows {
-			if !p.contains(k.Size, s*r[0], s*r[1]) {
+			if !p.contains(s*r[0], s*r[1]) {
 				return false
 			}
 		}

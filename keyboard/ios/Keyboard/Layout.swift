@@ -8,7 +8,12 @@ struct Layout: Decodable {
     let id, color: String
     let inkCenter, inkSize: Point
   }
+  struct Crown: Decodable {
+    let size: Point
+    let radius: Float
+  }
   struct Key: Decodable {
+    let crown: Crown
     let id, material: String
     let position, size: Point
     let legends: [Legend]

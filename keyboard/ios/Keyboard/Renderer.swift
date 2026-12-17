@@ -4,12 +4,12 @@ import MetalKit
 // Only the per-switch travel array and wheel angle vary between frames.
 private struct Instance {
   var rect, color, region: Quad
-  init(_ p: Point, _ size: Point, _ rgb: Int, _ kind: Int, index: Int = 0, uv: Quad = .zero) {
+  init(_ p: Point, _ size: Point, _ rgb: Int, _ kind: Int, index: Int = 0, region: Quad = .zero) {
     rect = Quad(p.x, p.y, size.x, size.y)
     color =
       Quad(Float(rgb >> 16), Float((rgb >> 8) & 255), Float(rgb & 255), Float(kind + index * 8))
       / Quad(255, 255, 255, 1)
-    region = uv
+    self.region = region
   }
 }
 
@@ -63,7 +63,9 @@ final class Renderer {
     let start = objects.count
     for (i, key) in layout.keys.enumerated() {
       objects.append(
-        Instance(key.position, key.size, colors[key.material] ?? 0x888888, 3, index: i))
+        Instance(
+          key.position, key.size, colors[key.material] ?? 0x888888, 3, index: i,
+          region: Quad(key.crown.size.x, key.crown.size.y, key.crown.radius, 0)))
     }
     caps = start..<objects.count
     for (i, key) in layout.keys.enumerated() {
@@ -72,7 +74,7 @@ final class Renderer {
         let p = key.position + ink.inkCenter - ink.inkSize / 2
         objects.append(
           Instance(
-            p, ink.inkSize, ink.color == "white" ? 0xfffef5 : 0x292831, 4, index: i, uv: glyph.uv))
+            p, ink.inkSize, ink.color == "white" ? 0xfffef5 : 0x292831, 4, index: i, region: glyph.uv))
       }
     }
     total = objects.count

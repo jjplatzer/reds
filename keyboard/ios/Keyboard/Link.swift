@@ -4,11 +4,11 @@ import Network
 // usbmuxd terminates on the device loopback interface. Never advertise over
 // Bonjour or accept keyboard sessions from the surrounding LAN.
 final class Link {
-  var status: (String) -> Void = { _ in }
+  var status: (Bool) -> Void = { _ in }
   private var listener: NWListener?
   private var peer: NWConnection?
   private var input = Data()
-  private(set) var ready = false
+  private var ready = false
   private var heartbeat: Timer?
   private var lastReply = 0.0
   private var outstanding = 0
@@ -33,12 +33,11 @@ final class Link {
         guard let self, self.listener === server else { return }
         if case .failed = state {
           self.stop()
-          self.status("USB listener unavailable")
         }
       }
       server.start(queue: .main)
-      status("Waiting for REDS · USB")
-    } catch { status("USB listener unavailable") }
+      status(false)
+    } catch { status(false) }
   }
 
   func stop() {
@@ -55,7 +54,7 @@ final class Link {
     input.removeAll()
     outstanding = 0
     ready = false
-    status("Waiting for REDS · USB")
+    status(false)
   }
 
   private func accept(_ connection: NWConnection) {
@@ -106,7 +105,8 @@ final class Link {
           self.ready = true
           self.send("READY/1")
         } else if self.ready && line.hasPrefix("pane ") {
-          self.status(String(line.dropFirst(5)))
+          // The pane assignment confirms REDS accepted READY/1.
+          self.status(true)
         } else if line != "pong" || !self.ready {
           self.disconnect()
           return

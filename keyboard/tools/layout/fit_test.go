@@ -9,13 +9,10 @@ import (
 )
 
 func TestRoundedCrown(t *testing.T) {
-	p, err := readProfile("../../ios/Keyboard/Keyboard.metal")
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := profile{Size: [2]float64{.6, .6}, Radius: .1}
 	k := Key{Size: [2]float64{1, 1}}
-	half := .5 - p.shoulder - margin
-	if p.contains(k.Size, half, half) {
+	half := p.Size[0]/2 - margin
+	if p.contains(half, half) {
 		t.Fatal("square corner accepted")
 	}
 	// Transparent corners of the quad must not force a smaller scale.
@@ -32,7 +29,7 @@ func TestRoundedCrown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := (.5 - p.radius + (p.radius-p.shoulder-margin)/math.Sqrt2) / .3
+	want := (p.Size[0]/2 - p.Radius + (p.Radius-margin)/math.Sqrt2) / .3
 	if got := p.fit(&k, rows); math.Abs(got-want) > 1e-10 {
 		t.Fatalf("corner scale %g want %g", got, want)
 	}
@@ -54,10 +51,6 @@ func TestEveryLegendFitsCrown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := readProfile("../../ios/Keyboard/Keyboard.metal")
-	if err != nil {
-		t.Fatal(err)
-	}
 	var nominal Layout
 	if err := asset.ReadJSON("../../assets/layout/stars.json", &nominal); err != nil {
 		t.Fatal(err)
@@ -70,6 +63,10 @@ func TestEveryLegendFitsCrown(t *testing.T) {
 	}
 	for i, k := range l.Keys {
 		src := nominal.Keys[i]
+		p := k.Crown
+		if p != src.Crown {
+			t.Fatal(k.ID, "wrong crown")
+		}
 		if k.ID != src.ID || len(k.Legends) != len(src.Legends) {
 			t.Fatal(k.ID, "composition mismatch")
 		}
@@ -104,7 +101,7 @@ func TestEveryLegendFitsCrown(t *testing.T) {
 						for _, v := range []float64{max(0, float64(y)-.5), min(float64(r[3]), float64(y)+1.5)} {
 							dx := math.Abs(g.InkCenter[0] - k.Size[0]/2 + g.InkSize[0]*(u/float64(r[2])-.5))
 							dy := math.Abs(g.InkCenter[1] - k.Size[1]/2 + g.InkSize[1]*(v/float64(r[3])-.5))
-							closest = min(closest, p.radius-p.shoulder-margin-math.Hypot(max(0, dx-k.Size[0]/2+p.radius), max(0, dy-k.Size[1]/2+p.radius)))
+							closest = min(closest, p.Radius-margin-math.Hypot(max(0, dx-p.Size[0]/2+p.Radius), max(0, dy-p.Size[1]/2+p.Radius)))
 						}
 					}
 				}

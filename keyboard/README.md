@@ -7,7 +7,7 @@ The iPad runs a foreground Swift app. A macOS STARS window owns the USB connecti
 1. Install Xcode 16 or newer with iPadOS and Metal development tools. Install Go and FontForge with `brew install go fontforge`. Only the iPad asset build needs FontForge. Use `xcodebuild -downloadComponent MetalToolchain` if Xcode reports a missing Metal compiler.
 2. Build REDS with `./build.sh --build-only` from the repository root. CMake builds the Go helper and puts `reds-keyboard` next to the executable inside `stars.app`. Keep them together.
 3. Create the ignored `keyboard/ios/Local.xcconfig` with `DEVELOPMENT_TEAM = YOUR_TEAM_ID` and optionally `PRODUCT_BUNDLE_IDENTIFIER = your.unique.identifier` on a separate line. Open `keyboard/ios/Keyboard.xcodeproj`. Connect a trusted iPad running iPadOS 17 or later by USB data cable, enable Developer Mode and run the Keyboard scheme on the device.
-4. In the desired STARS window choose **Assign USB Keyboard** from the hamburger menu. Check that the iPad shows that window's name. Choosing the entry again disconnects it. Assigning from another window transfers control. Assignment is local to the session and survives focus changes. It is independent of adaptation and PREF sets.
+4. In the desired STARS window choose **Assign USB Keyboard** from the hamburger menu. The 8-point dot in the top-right safe area stays red until REDS acknowledges the handshake with a pane assignment. It turns green on assignment and red on disconnect. Choosing the entry again disconnects it. Assigning from another window transfers control. Assignment is local to the session and survives focus changes. It is independent of adaptation and PREF sets.
 5. For a hardware check, disable Wi-Fi, type a command, slew with the mouse, try two simultaneous touches and adjust a DCB control with the wheel. Test reassignment with two windows, cable removal and reconnection. Keep the app in the foreground.
 
 For an unsigned build check from the repository root run
@@ -41,7 +41,24 @@ The atlas contains 45 ExtraHeavy glyphs at 700 font units and four Medium glyphs
 
 [stars.json](assets/layout/stars.json) defines the board, key IDs, legend rows and relative glyph compositions. The generator centers each line horizontally and the entire block vertically on the crown. The 15 standalone letters have a nominal ink height of 0.20 key pitches. Other text uses 0.18, with 0.018 tracking and 0.04 between lines. Keypad arrow and digit positions move together. The measured keypad 7 touches its arrow. Tests limit this overlap and reject other collisions.
 
-After centering, the layout generator reads the crown radius and shoulder depth from `Keyboard.metal`. It reserves 0.01 key pitches inside the shoulder and checks all nonzero atlas ink, including the extent of linear filtering. If needed, it scales the whole legend about the crown center, including tracking and line spacing. The build prints the affected switch IDs and scale factors. No fitting runs on the iPad.
+The Go generator resolves each key’s crown profile from the same board file and exports its dimensions and radius to Metal. It reserves 0.01 key pitches inside the shoulder and checks all nonzero atlas ink, including the extent of linear filtering. If needed, it scales the whole legend about the crown center, including tracking and line spacing. The build prints the affected switch IDs and scale factors. No fitting runs on the iPad.
+
+### Crown calibration
+
+The reference is the 2000 × 2000 STARS photograph. I rectified the lower 10 × 6 switch bank to 150 pixels per pitch using its four corners (87,261), (529,260), (530,526), (86,526) in a 624-square reference frame. The sample covers columns 3–8 of the first four lower rows, close to the optical axis with all four rims visible, plus the four command keys. The raised faces have a different apparent pitch from the switch bases. Median pairwise slopes between aligned crown centers gave 152.27 px horizontally and 153.70 vertically. These scales remove residual magnification at face height.
+
+I located each straight rim by maximizing clipped luminance contrast and highlight response along the side, excluding corners, then fitted a common quarter-circle radius across its four corners. I repeated the fit at 2, 3 and 4 pixel sampling distances and pooled the medians by cap size. The diagnostic overlay projects the pooled boundaries at the detected centers back through the homography.
+
+All measurements below use standard key pitches. Bevel is the projected run per side from the switch cell edge to the crown, including the thin skirt clearance. The photo cannot resolve the true 3D slope. Spread is median absolute deviation in width, height and radius. Repeated measurements of a single key quantify sensitivity only.
+
+| Profile | Keys | Width × height | Radius | Bevel X / Y | Spread W / H / R | Residual center X / Y |
+|---|---:|---|---:|---|---|---|
+| Standard | 24 | .650 × .625 | .111 | .175 / .188 | .013 / .020 / .013 | −.015 / −.015 |
+| CLEAR and ENTER | 2 | 1.169 × .641 | .105 | .166 / .180 | .007 / .016 / .007 | −.016 / +.013 |
+| BACK SPACE | 1 | .624 × .651 | .072 | .188 / .175 | .007 / .013 / .007 | −.047 / +.018 |
+| SPACE | 1 | 5.602 × .657 | .065 | .199 / .172 | <.007 / .013 / <.007 | −.001 / +.034 |
+
+Residuals are relative to the nominal grid after removing radial displacement about the image center, with positive Y down. Grid registration varies by several pixels across the bank. The largest residuals occur on single command keys with diffuse yellow rims. A single view cannot separate these offsets reliably from local pitch and perspective error, so the app centers the face on the switch and the ink on the face. The upper banks use the standard profile. The table reports fit precision only, with additional systematic uncertainty from perspective and lighting.
 
 For a reproducibility check, run the following twice with the same Go, FontForge and Xcode versions and compare the hashes.
 
