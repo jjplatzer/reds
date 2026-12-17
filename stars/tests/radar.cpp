@@ -81,6 +81,48 @@ void close(QPointF a, QPointF b, double epsilon = 1e-8) {
 class RadarTest : public QObject {
   Q_OBJECT
  private slots:
+  void physicalKeyboard() {
+    STARSPane a(configuration(), "position", "2A"),
+        b(configuration(), "position", "2A");
+    const auto type = [&](QString sequence) {
+      for (const auto& id : sequence.split(' '))
+        QVERIFY2(a.keyboardKey(id), qPrintable(id));
+    };
+    type("ASTERISK T A NUM_1 DOT SPACE B BACK_SPACE DELTA");
+    QVERIFY(a.preview().contains("*TA1.\n" + QString(QChar(0x80))));
+    QVERIFY(!a.keyboardKey("BLANK_1_3"));
+    QVERIFY(!a.keyboardKey("Ctrl+F9"));
+    type("CLEAR MULTI_FUNC L");
+    QVERIFY(a.preview().contains("FL"));
+    type("CLEAR RANGE NUM_6 NUM_5 ENTER");
+    QCOMPARE(a.range(), 65.);
+    type("RANGE NUM_5 ENTER");
+    QCOMPARE(a.range(), 65.);
+    QCOMPARE(a.preview().trimmed(), "FORMAT");
+    type("WX NUM_2 I ENTER");
+    QVERIFY(!a.preferences().displayWeatherLevel[1]);
+    type("WX A ENTER");
+    QVERIFY(a.preferences().displayWeatherLevel[1]);
+    type("WX A ENTER");
+    QVERIFY(!a.preferences().displayWeatherLevel[1]);
+    type("LDR SPACE ENTER NUM_4 ENTER");
+    QCOMPARE(a.preferences().leaderLength, 4);
+    for (int i = 0; i < 8; ++i) {
+      type(QString("LDR NUM_%1 ENTER").arg(QStringLiteral("23698741")[i]));
+      QCOMPARE(a.preferences().leaderDirection, i);
+    }
+    type("RNG_RING NUM_1 NUM_0 ENTER");
+    QCOMPARE(a.preferences().ringSpacing, 10);
+    type("LDR");
+    auto direction = a.preferences().leaderDirection;
+    a.wheel({800, 500}, 1, false, {1600, 1000});
+    QVERIFY(direction != a.preferences().leaderDirection);
+    type("CLEAR CA");
+    QCOMPARE(a.preview().trimmed(), "CA");
+    QVERIFY(b.preview().isEmpty());
+    QCOMPARE(b.preferences().leaderLength, 1);
+    QVERIFY(b.preferences().displayWeatherLevel[1]);
+  }
   void playbackFrames() {
     auto root = qEnvironmentVariable("STARS_CONTINUITY_DIR");
     if (root.isEmpty()) QSKIP("Optional offline N90 frame benchmark");

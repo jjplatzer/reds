@@ -1,0 +1,1864 @@
+{
+  "version": 1,
+  "name": "STARS",
+  "units": "keyPitch",
+  "enclosure": {
+    "size": [
+      13.1,
+      12.53
+    ]
+  },
+  "rotary": {
+    "position": [
+      5.64,
+      0.54
+    ],
+    "size": [
+      1.77,
+      0.4
+    ]
+  },
+  "crowns": {
+    "standard": { "size": [0.650, 0.625], "radius": 0.111 },
+    "wide": { "size": [1.169, 0.641], "radius": 0.105 },
+    "backspace": { "size": [0.624, 0.651], "radius": 0.072 },
+    "space": { "size": [5.602, 0.657], "radius": 0.065 }
+  },
+  "keys": [
+    {
+      "id": "BLANK_0_0",
+      "position": [
+        1.55,
+        1.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green"
+    },
+    {
+      "id": "CNTR",
+      "position": [
+        2.55,
+        1.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0043",
+          "U+004E",
+          "U+0054",
+          "U+0052"
+        ]
+      ]
+    },
+    {
+      "id": "MAPS",
+      "position": [
+        3.55,
+        1.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+004D",
+          "U+0041",
+          "U+0050",
+          "U+0053"
+        ]
+      ]
+    },
+    {
+      "id": "WX",
+      "position": [
+        4.55,
+        1.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0057",
+          "U+0058"
+        ]
+      ]
+    },
+    {
+      "id": "CORE",
+      "position": [
+        5.55,
+        1.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0043",
+          "U+004F",
+          "U+0052",
+          "U+0045"
+        ]
+      ]
+    },
+    {
+      "id": "SIGN_ON",
+      "position": [
+        6.55,
+        1.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0053",
+          "U+0049",
+          "U+0047",
+          "U+004E"
+        ],
+        [
+          "U+004F",
+          "U+004E"
+        ]
+      ]
+    },
+    {
+      "id": "BRITE",
+      "position": [
+        7.55,
+        1.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0042",
+          "U+0052",
+          "U+0049",
+          "U+0054",
+          "U+0045"
+        ]
+      ]
+    },
+    {
+      "id": "LDR",
+      "position": [
+        8.55,
+        1.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+004C",
+          "U+0044",
+          "U+0052"
+        ]
+      ]
+    },
+    {
+      "id": "CHAR_SIZE",
+      "position": [
+        9.55,
+        1.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0043",
+          "U+0048",
+          "U+0041",
+          "U+0052"
+        ],
+        [
+          "U+0053",
+          "U+0049",
+          "U+005A",
+          "U+0045"
+        ]
+      ]
+    },
+    {
+      "id": "SHIFT",
+      "position": [
+        10.55,
+        1.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0053",
+          "U+0048",
+          "U+0049",
+          "U+0046",
+          "U+0054"
+        ]
+      ]
+    },
+    {
+      "id": "DCB",
+      "position": [
+        1.55,
+        2.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0044",
+          "U+0043",
+          "U+0042"
+        ]
+      ]
+    },
+    {
+      "id": "RNG_RING",
+      "position": [
+        2.55,
+        2.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0052",
+          "U+004E",
+          "U+0047"
+        ],
+        [
+          "U+0052",
+          "U+0049",
+          "U+004E",
+          "U+0047"
+        ]
+      ]
+    },
+    {
+      "id": "RANGE",
+      "position": [
+        3.55,
+        2.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0052",
+          "U+0041",
+          "U+004E",
+          "U+0047",
+          "U+0045"
+        ]
+      ]
+    },
+    {
+      "id": "BLANK_1_3",
+      "position": [
+        4.55,
+        2.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green"
+    },
+    {
+      "id": "PREF_SET",
+      "position": [
+        5.55,
+        2.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0050",
+          "U+0052",
+          "U+0045",
+          "U+0046"
+        ],
+        [
+          "U+0053",
+          "U+0045",
+          "U+0054"
+        ]
+      ]
+    },
+    {
+      "id": "BLANK_1_5",
+      "position": [
+        6.55,
+        2.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory"
+    },
+    {
+      "id": "BLANK_1_6",
+      "position": [
+        7.55,
+        2.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green"
+    },
+    {
+      "id": "BLANK_1_7",
+      "position": [
+        8.55,
+        2.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green"
+    },
+    {
+      "id": "SITE",
+      "position": [
+        9.55,
+        2.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0053",
+          "U+0049",
+          "U+0054",
+          "U+0045"
+        ]
+      ]
+    },
+    {
+      "id": "MODE",
+      "position": [
+        10.55,
+        2.67
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+004D",
+          "U+004F",
+          "U+0044",
+          "U+0045"
+        ]
+      ]
+    },
+    {
+      "id": "CLEAR",
+      "profile": "wide",
+      "position": [
+        1.55,
+        3.9399999999999995
+      ],
+      "size": [
+        1.5,
+        1
+      ],
+      "material": "yellow",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0043",
+          "U+004C",
+          "U+0045",
+          "U+0041",
+          "U+0052"
+        ]
+      ]
+    },
+    {
+      "id": "BACK_SPACE",
+      "profile": "backspace",
+      "position": [
+        3.05,
+        3.9399999999999995
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "yellow",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0042",
+          "U+0041",
+          "U+0043",
+          "U+004B"
+        ],
+        [
+          "U+0053",
+          "U+0050",
+          "U+0041",
+          "U+0043",
+          "U+0045"
+        ]
+      ]
+    },
+    {
+      "id": "SPACE",
+      "profile": "space",
+      "position": [
+        4.05,
+        3.9399999999999995
+      ],
+      "size": [
+        6,
+        1
+      ],
+      "material": "yellow",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0053",
+          "U+0050",
+          "U+0041",
+          "U+0043",
+          "U+0045"
+        ]
+      ]
+    },
+    {
+      "id": "ENTER",
+      "profile": "wide",
+      "position": [
+        10.05,
+        3.9399999999999995
+      ],
+      "size": [
+        1.5,
+        1
+      ],
+      "material": "red",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0045",
+          "U+004E",
+          "U+0054",
+          "U+0045",
+          "U+0052"
+        ]
+      ]
+    },
+    {
+      "id": "INIT_CNTL",
+      "position": [
+        1.55,
+        4.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0049",
+          "U+004E",
+          "U+0049",
+          "U+0054"
+        ],
+        [
+          "U+0043",
+          "U+004E",
+          "U+0054",
+          "U+004C"
+        ]
+      ]
+    },
+    {
+      "id": "TRK_RPOS",
+      "position": [
+        2.55,
+        4.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0054",
+          "U+0052",
+          "U+004B"
+        ],
+        [
+          "U+0052",
+          "U+0050",
+          "U+004F",
+          "U+0053"
+        ]
+      ]
+    },
+    {
+      "id": "TRK_SUSP",
+      "position": [
+        3.55,
+        4.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0054",
+          "U+0052",
+          "U+004B"
+        ],
+        [
+          "U+0053",
+          "U+0055",
+          "U+0053",
+          "U+0050"
+        ]
+      ]
+    },
+    {
+      "id": "TERM_CNTL",
+      "position": [
+        4.55,
+        4.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0054",
+          "U+0045",
+          "U+0052",
+          "U+004D"
+        ],
+        [
+          "U+0043",
+          "U+004E",
+          "U+0054",
+          "U+004C"
+        ]
+      ]
+    },
+    {
+      "id": "HND_OFF",
+      "position": [
+        5.55,
+        4.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0048",
+          "U+004E",
+          "U+0044"
+        ],
+        [
+          "U+004F",
+          "U+0046",
+          "U+0046"
+        ]
+      ]
+    },
+    {
+      "id": "FLT_DATA",
+      "position": [
+        6.55,
+        4.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0046",
+          "U+004C",
+          "U+0054"
+        ],
+        [
+          "U+0044",
+          "U+0041",
+          "U+0054",
+          "U+0041"
+        ]
+      ]
+    },
+    {
+      "id": "MULTI_FUNC",
+      "position": [
+        7.55,
+        4.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+004D",
+          "U+0055",
+          "U+004C",
+          "U+0054",
+          "U+0049"
+        ],
+        [
+          "U+0046",
+          "U+0055",
+          "U+004E",
+          "U+0043"
+        ]
+      ]
+    },
+    {
+      "id": "F8",
+      "position": [
+        8.55,
+        4.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0046",
+          "U+0038"
+        ]
+      ]
+    },
+    {
+      "id": "DELTA",
+      "position": [
+        9.55,
+        4.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+25B3",
+          "height": 0.24666666666666667,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DOT",
+      "position": [
+        10.55,
+        4.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+2022",
+          "height": 0.08138461538461539,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F9",
+      "position": [
+        1.55,
+        5.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0046",
+          "U+0039"
+        ]
+      ]
+    },
+    {
+      "id": "F10",
+      "position": [
+        2.55,
+        5.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0046",
+          "U+0031",
+          "U+0030"
+        ]
+      ]
+    },
+    {
+      "id": "CA",
+      "position": [
+        3.55,
+        5.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0043",
+          "U+0041"
+        ]
+      ]
+    },
+    {
+      "id": "F12",
+      "position": [
+        4.55,
+        5.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0046",
+          "U+0031",
+          "U+0032"
+        ]
+      ]
+    },
+    {
+      "id": "F13",
+      "position": [
+        5.55,
+        5.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0046",
+          "U+0031",
+          "U+0033"
+        ]
+      ]
+    },
+    {
+      "id": "F14",
+      "position": [
+        6.55,
+        5.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0046",
+          "U+0031",
+          "U+0034"
+        ]
+      ]
+    },
+    {
+      "id": "TGT_GEN",
+      "position": [
+        7.55,
+        5.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0054",
+          "U+0047",
+          "U+0054"
+        ],
+        [
+          "U+0047",
+          "U+0045",
+          "U+004E"
+        ]
+      ]
+    },
+    {
+      "id": "F16",
+      "position": [
+        8.55,
+        5.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "green",
+      "ink": "white",
+      "lines": [
+        [
+          "U+0046",
+          "U+0031",
+          "U+0036"
+        ]
+      ]
+    },
+    {
+      "id": "IFR_+",
+      "position": [
+        9.55,
+        5.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0049",
+          "U+0046",
+          "U+0052"
+        ],
+        [
+          "U+002B"
+        ]
+      ]
+    },
+    {
+      "id": "VFR_/",
+      "position": [
+        10.55,
+        5.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0056",
+          "U+0046",
+          "U+0052"
+        ],
+        [
+          "U+002F"
+        ]
+      ]
+    },
+    {
+      "id": "A",
+      "position": [
+        1.55,
+        6.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0041"
+        ]
+      ]
+    },
+    {
+      "id": "B",
+      "position": [
+        2.55,
+        6.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0042",
+          "U+0043",
+          "U+004E"
+        ],
+        [
+          "U+0042"
+        ]
+      ]
+    },
+    {
+      "id": "C",
+      "position": [
+        3.55,
+        6.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0043",
+          "U+0046",
+          "U+0047"
+        ],
+        [
+          "U+0043"
+        ]
+      ]
+    },
+    {
+      "id": "D",
+      "position": [
+        4.55,
+        6.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0044",
+          "U+0049",
+          "U+0053"
+        ],
+        [
+          "U+0044"
+        ]
+      ]
+    },
+    {
+      "id": "E",
+      "position": [
+        5.55,
+        6.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0045",
+          "U+004D",
+          "U+0047"
+        ],
+        [
+          "U+0045"
+        ]
+      ]
+    },
+    {
+      "id": "F",
+      "position": [
+        6.55,
+        6.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0046",
+          "U+0049",
+          "U+004C"
+        ],
+        [
+          "U+0046"
+        ]
+      ]
+    },
+    {
+      "id": "G",
+      "position": [
+        7.55,
+        6.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0047"
+        ]
+      ]
+    },
+    {
+      "id": "NUM_1",
+      "position": [
+        8.55,
+        6.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "blue",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+2196",
+          "height": 0.21333333333333335,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "U+0031",
+          "height": 0.23333333333333334,
+          "offset": [
+            0.10333333333333333,
+            0.21333333333333332
+          ]
+        }
+      ]
+    },
+    {
+      "id": "NUM_2",
+      "position": [
+        9.55,
+        6.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "blue",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+2191",
+          "height": 0.2866666666666667,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "U+0032",
+          "height": 0.22666666666666666,
+          "offset": [
+            0.1233333333333333,
+            0.1866666666666667
+          ]
+        }
+      ]
+    },
+    {
+      "id": "NUM_3",
+      "position": [
+        10.55,
+        6.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "blue",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+2197",
+          "height": 0.24,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "U+0033",
+          "height": 0.22666666666666666,
+          "offset": [
+            -0.1266666666666666,
+            0.24
+          ]
+        }
+      ]
+    },
+    {
+      "id": "H",
+      "position": [
+        1.55,
+        7.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0048"
+        ]
+      ]
+    },
+    {
+      "id": "I",
+      "position": [
+        2.55,
+        7.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0049"
+        ]
+      ]
+    },
+    {
+      "id": "J",
+      "position": [
+        3.55,
+        7.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+004A"
+        ]
+      ]
+    },
+    {
+      "id": "K",
+      "position": [
+        4.55,
+        7.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+004B"
+        ]
+      ]
+    },
+    {
+      "id": "L",
+      "position": [
+        5.55,
+        7.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+004C",
+          "U+0044",
+          "U+0052"
+        ],
+        [
+          "U+004C"
+        ]
+      ]
+    },
+    {
+      "id": "M",
+      "position": [
+        6.55,
+        7.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+004D",
+          "U+004F",
+          "U+0044"
+        ],
+        [
+          "U+004D"
+        ]
+      ]
+    },
+    {
+      "id": "N",
+      "position": [
+        7.55,
+        7.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+004E"
+        ]
+      ]
+    },
+    {
+      "id": "NUM_4",
+      "position": [
+        8.55,
+        7.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "blue",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+2190",
+          "height": 0.12,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "U+0034",
+          "height": 0.25333333333333335,
+          "offset": [
+            0.15333333333333327,
+            -0.14999999999999997
+          ]
+        }
+      ]
+    },
+    {
+      "id": "NUM_5",
+      "position": [
+        9.55,
+        7.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "blue",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+0035",
+          "height": 0.24,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "NUM_6",
+      "position": [
+        10.55,
+        7.97
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "blue",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+2192",
+          "height": 0.12,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "U+0036",
+          "height": 0.23333333333333334,
+          "offset": [
+            -0.1366666666666666,
+            -0.15666666666666662
+          ]
+        }
+      ]
+    },
+    {
+      "id": "O",
+      "position": [
+        1.55,
+        8.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+004F",
+          "U+0046",
+          "U+0046"
+        ],
+        [
+          "U+004F"
+        ]
+      ]
+    },
+    {
+      "id": "P",
+      "position": [
+        2.55,
+        8.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0050",
+          "U+0052",
+          "U+0045"
+        ],
+        [
+          "U+0050"
+        ]
+      ]
+    },
+    {
+      "id": "Q",
+      "position": [
+        3.55,
+        8.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0051"
+        ]
+      ]
+    },
+    {
+      "id": "R",
+      "position": [
+        4.55,
+        8.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0052"
+        ]
+      ]
+    },
+    {
+      "id": "S",
+      "position": [
+        5.55,
+        8.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0053",
+          "U+0059",
+          "U+0053"
+        ],
+        [
+          "U+0053"
+        ]
+      ]
+    },
+    {
+      "id": "T",
+      "position": [
+        6.55,
+        8.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0054",
+          "U+0041",
+          "U+0042"
+        ],
+        [
+          "U+0054"
+        ]
+      ]
+    },
+    {
+      "id": "U",
+      "position": [
+        7.55,
+        8.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0055"
+        ]
+      ]
+    },
+    {
+      "id": "NUM_7",
+      "position": [
+        8.55,
+        8.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "blue",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+2199",
+          "height": 0.22,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "U+0037",
+          "height": 0.25333333333333335,
+          "offset": [
+            0.10999999999999993,
+            -0.22333333333333327
+          ]
+        }
+      ]
+    },
+    {
+      "id": "NUM_8",
+      "position": [
+        9.55,
+        8.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "blue",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+2193",
+          "height": 0.28,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "U+0038",
+          "height": 0.23333333333333334,
+          "offset": [
+            0.10333333333333333,
+            -0.2366666666666667
+          ]
+        }
+      ]
+    },
+    {
+      "id": "NUM_9",
+      "position": [
+        10.55,
+        8.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "blue",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+2198",
+          "height": 0.22666666666666666,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "U+0039",
+          "height": 0.23333333333333334,
+          "offset": [
+            -0.08666666666666661,
+            -0.2333333333333334
+          ]
+        }
+      ]
+    },
+    {
+      "id": "V",
+      "position": [
+        1.55,
+        9.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0056"
+        ]
+      ]
+    },
+    {
+      "id": "W",
+      "position": [
+        2.55,
+        9.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0057"
+        ]
+      ]
+    },
+    {
+      "id": "X",
+      "position": [
+        3.55,
+        9.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0058"
+        ]
+      ]
+    },
+    {
+      "id": "Y",
+      "position": [
+        4.55,
+        9.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+0059"
+        ]
+      ]
+    },
+    {
+      "id": "Z",
+      "position": [
+        5.55,
+        9.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+005A"
+        ]
+      ]
+    },
+    {
+      "id": "ASTERISK",
+      "position": [
+        6.55,
+        9.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+002A",
+          "height": 0.2733333333333333,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "MIN",
+      "position": [
+        7.55,
+        9.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory",
+      "ink": "charcoal",
+      "lines": [
+        [
+          "U+004D",
+          "U+0049",
+          "U+004E"
+        ]
+      ]
+    },
+    {
+      "id": "BLANK_7_7",
+      "position": [
+        8.55,
+        9.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory"
+    },
+    {
+      "id": "NUM_0",
+      "position": [
+        9.55,
+        9.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "blue",
+      "ink": "charcoal",
+      "composition": [
+        {
+          "id": "U+0030",
+          "height": 0.22666666666666666,
+          "offset": [
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "BLANK_7_9",
+      "position": [
+        10.55,
+        9.969999999999999
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "material": "ivory"
+    }
+  ]
+}

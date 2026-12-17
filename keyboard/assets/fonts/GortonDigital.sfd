@@ -1,0 +1,2866 @@
+SplineFontDB: 3.2
+FontName: GortonDigital
+FullName: Gorton Digital Normal
+FamilyName: Gorton Digital
+Weight: Regular
+Copyright: This digital file is copyright 2017 R. S. Bartgis.
+UComments: "2017-9-26: Created with FontForge (http://fontforge.org)"
+Version: 2017 10 19
+StrokeWidth: 210
+ItalicAngle: -15
+UnderlinePosition: -420
+UnderlineWidth: 210
+Ascent: 2520
+Descent: 1004
+InvalidEm: 0
+LayerCount: 2
+Layer: 0 0 "Back" 1
+Layer: 1 0 "Fore" 0
+XUID: [1021 183 -1240125943 8496]
+StyleMap: 0x0040
+FSType: 0
+OS2Version: 0
+OS2_WeightWidthSlopeOnly: 0
+OS2_UseTypoMetrics: 1
+CreationTime: 1506406980
+ModificationTime: 1797515371
+PfmFamily: 33
+TTFWeight: 400
+TTFWidth: 5
+LineGap: 420
+VLineGap: 0
+OS2TypoAscent: 420
+OS2TypoAOffset: 1
+OS2TypoDescent: 420
+OS2TypoDOffset: 1
+OS2TypoLinegap: 420
+OS2WinAscent: 420
+OS2WinAOffset: 1
+OS2WinDescent: 420
+OS2WinDOffset: 1
+HheadAscent: 0
+HheadAOffset: 1
+HheadDescent: 0
+HheadDOffset: 1
+OS2CapHeight: 2520
+OS2XHeight: 1680
+OS2Vendor: 'PfEd'
+Lookup: 258 0 0 "'kern' Horizontal Kerning in Latin lookup 0" { } ['kern' ('DFLT' <'dflt' > 'latn' <'dflt' > ) ]
+MarkAttachClasses: 1
+DEI: 91125
+LangName: 1033
+Encoding: UnicodeFull
+UnicodeInterp: none
+NameList: AGL For New Fonts
+DisplaySize: -48
+AntiAlias: 1
+FitToEm: 0
+WinInfo: 48 16 13
+BeginPrivate: 0
+EndPrivate
+TeXData: 1 0 681878 599186 299593 199728 0 -412297 199728 783286 444596 497025 792723 393216 433062 380633 303038 157286 324010 404750 52429 2506097 1059062 262144
+AnchorClass2: "asdf""" 
+BeginChars: 1114112 126
+
+StartChar: A
+Encoding: 65 65 0
+Width: 1791
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+141 0 m 4
+ 964 2520 l 4
+ 1069 2520 l 4
+ 1888 0 l 4
+ 1614 840 l 4
+ 415 840 l 4
+ 141 0 l 4
+EndSplineSet
+Fore
+SplineSet
+0 0 m 4
+ 843 2520 l 4
+ 948 2520 l 4
+ 1791 0 l 4
+ 1509 840 l 4
+ 282 840 l 4
+ 0 0 l 4
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: B
+Encoding: 66 66 1
+Width: 1617
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 0
+ 0 2520 l 0
+ 0 2520 578 2520 948 2520 c 27
+ 1274 2520 1539 2255 1539 1929 c 3
+ 1539 1603 1274 1338 948 1338 c 27
+ 578 1338 0 1338 0 1338 c 0
+ 0 1338 578 1338 948 1338 c 27
+ 1317 1338 1617 1038 1617 669 c 27
+ 1617 300 1317 0 948 0 c 27
+ 578 0 0 0 0 0 c 0
+EndSplineSet
+Validated: 5
+EndChar
+
+StartChar: O
+Encoding: 79 79 2
+Width: 1813
+VWidth: 0
+Flags: HW
+HStem: 0 21G<658.5 1157.5> 0 21G<658.5 1157.5> 2500 20G<655.5 1154.5>
+VStem: 0 1813<798.352 1721.65>
+LayerCount: 2
+Fore
+SplineSet
+905 2520 m 0xb0
+ 1404 2520 1813 1955 1813 1260 c 0
+ 1813 565 1407 0 908 0 c 0
+ 409 0 0 565 0 1260 c 0
+ 0 1955 406 2520 905 2520 c 0xb0
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: D
+Encoding: 68 68 3
+Width: 1603
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 9
+ 0 983 0 1538 0 2521 c 17
+ 0 2521 199 2520 698 2520 c 3
+ 1197 2520 1603 1955 1603 1260 c 3
+ 1603 565 1197 0 698 0 c 3
+ 396 0 0 0 0 0 c 9
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: zero
+Encoding: 48 48 4
+Width: 1810
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+905 2520 m 0
+ 1404 2520 1810 1955 1810 1260 c 0
+ 1810 565 1404 0 905 0 c 0
+ 406 0 0 565 0 1260 c 0
+ 0 1955 406 2520 905 2520 c 0
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: I
+Encoding: 73 73 5
+Width: 0
+VWidth: 0
+Flags: HW
+HStem: 0 21G<0 1> 0 21G<0 1> 2500 20G<0 1>
+VStem: 0 1<0 2520>
+LayerCount: 2
+Fore
+SplineSet
+1 2520 m 5xb0
+ 1 0 l 1
+ 0 0 l 1
+ 0 2520 l 1
+ 1 2520 l 5xb0
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: one
+Encoding: 49 49 6
+Width: 0
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1 2520 m 1
+ 1 0 l 1
+ 0 0 l 1
+ 0 2520 l 1
+ 1 2520 l 1
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: E
+Encoding: 69 69 7
+Width: 1630
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 25
+ 0 2520 l 25
+ 1562 2520 l 1
+ 1562 2519 l 1
+ 1 2519 l 1
+ 1 1339 l 25
+ 1109 1339 l 5
+ 1109 1338 l 5
+ 1 1338 l 1
+ 1 1 l 1
+ 1630 1 l 1
+ 1630 0 l 1
+ 0 0 l 25
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: F
+Encoding: 70 70 8
+Width: 1562
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 29
+ 0 2520 l 25
+ 1562 2520 l 1
+ 1562 2519 l 1
+ 1 2519 l 1
+ 1 1339 l 25
+ 1109 1339 l 1
+ 1109 1338 l 1
+ 1 1338 l 1
+ 1 0 l 1
+ 0 0 l 29
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: H
+Encoding: 72 72 9
+Width: 1630
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 25
+ 0 2520 l 25
+ 1 2520 l 25
+ 1 1339 l 25
+ 1629 1339 l 25
+ 1629 2520 l 25
+ 1630 2520 l 25
+ 1630 0 l 25
+ 1629 0 l 25
+ 1629 1338 l 25
+ 1 1338 l 25
+ 1 0 l 25
+ 0 0 l 25
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: L
+Encoding: 76 76 10
+Width: 1630
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 29
+ 0 2520 l 25
+ 1 2520 l 25
+ 1 1 l 25
+ 1630 1 l 25
+ 1630 0 l 25
+ 0 0 l 29
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: T
+Encoding: 84 84 11
+Width: 1890
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 2520 m 25
+ 1890 2520 l 25
+ 1890 2519 l 25
+ 946 2519 l 25
+ 946 0 l 25
+ 946 0 l 25
+ 945 2519 l 25
+ 0 2519 l 25
+ 0 2520 l 25
+EndSplineSet
+Validated: 5
+EndChar
+
+StartChar: C
+Encoding: 67 67 12
+Width: 1703
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1703 760 m 4
+ 1666.48174379 342.5944215 1345 5.3102136071e-14 905 0 c 4
+ 406 -6.02226497715e-14 0 565 0 1260 c 4
+ 0 1955 406 2520 905 2520 c 4
+ 1327 2520 1601.06167347 2190.96867795 1670 1800 c 1028
+EndSplineSet
+EndChar
+
+StartChar: G
+Encoding: 71 71 13
+Width: 1591
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+1591 1890 m 25
+ 1332 2856 l 1049
+4262 1063 m 0
+ 4949 1063 l 1
+ 4948 439 l 0
+ 4781.90039062 170.33984375 4535.99023438 0 4262 0 c 0
+ 3763 0 3357 565 3357 1260 c 0
+ 3357 1955 3763 2520 4262 2520 c 0
+ 4641 2520 4948 2238 4948 1890 c 1024
+905 2520 m 0
+ 1084.62 2520 1252.58 2446.79 1394 2320.66 c 1
+ 1434.11923714 2284.87795715 1472.10245043 2244.83691749 1507.61 2201 c 1
+ 1694.64953389 1970.08717965 1813 1633.85157875 1813 1260 c 0
+ 1813 565 1407 0 908 0 c 0
+ 409 0 0 565 0 1260 c 0
+ 0 1955 406 2520 905 2520 c 0
+EndSplineSet
+Fore
+SplineSet
+990 1063 m 0
+ 1592 1063 l 1
+ 1591 439 l 0
+ 1424.9 170.34 1178.99 0 905 0 c 0
+ 406 0 0 565 0 1260 c 0
+ 0 1955 406 2520 905 2520 c 0
+ 1084.62 2520 1252.51206446 2446.72115221 1394 2320.66 c 0
+ 1468.66381823 2254.13696453 1534.43078551 2117.60273745 1591 1905 c 1024
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: J
+Encoding: 74 74 14
+Width: 1214
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1213.515625 2520 m 1
+ 1213.515625 529 l 17
+ 1186.44140625 232.830078125 907.814453125 0 627.680664062 0 c 1
+ 310.889648438 0 50.318359375 232.830078125 23.2451171875 529 c 1
+ 0 780 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: K
+Encoding: 75 75 15
+Width: 1562
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 25
+ 0 2520 l 1
+ 1 2520 l 1
+ 1 958 l 9
+ 1562 2520 l 1
+ 565 1522 l 25
+ 1630 0 l 1049
+EndSplineSet
+EndChar
+
+StartChar: M
+Encoding: 77 77 16
+Width: 1961
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 25
+ 0 2520 l 25
+ 105 2520 l 25
+ 954.5 53 l 17
+ 1007.46 53 l 1
+ 1856.91 2520 l 9
+ 1960.91015625 2520 l 29
+ 1961.91 0 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: N
+Encoding: 78 78 17
+Width: 1630
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 25
+ 0 2520 l 25
+ 105 2520 l 25
+ 1525 0 l 25
+ 1630 0 l 25
+ 1630 2520 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: V
+Encoding: 86 86 18
+Width: 1791
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+0 2520 m 0
+ 964 0 l 0
+ 1069 0 l 0
+ 2033 2520 l 1024
+EndSplineSet
+Fore
+SplineSet
+0 2520 m 0
+ 843 0 l 0
+ 948 0 l 0
+ 1791 2520 l 1024
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: W
+Encoding: 87 87 19
+Width: 2436
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 2520 m 25
+ 536 0 l 29
+ 641 0 l 25
+ 1166 2467 l 25
+ 1271 2467 l 25
+ 1795 0 l 25
+ 1900 0 l 25
+ 2436 2517 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: X
+Encoding: 88 88 20
+Width: 1780
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 25
+ 1699 2520 l 25
+ 1698 2520 l 25
+ 890 1320 l 25
+ 82 2520 l 25
+ 81 2520 l 25
+ 1780 0 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: Y
+Encoding: 89 89 21
+Width: 1654
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 2520 m 25
+ 827 1339 l 29
+ 827 0 l 25
+ 828 0 l 25
+ 828 1339 l 25
+ 1654 2520 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: Z
+Encoding: 90 90 22
+Width: 1739
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1739 0 m 25
+ 0 0 l 25
+ 0 105 l 25
+ 1617 2415 l 25
+ 1617 2520 l 25
+ 122 2520 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: U
+Encoding: 85 85 23
+Width: 1630
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 2520 m 25
+ 0 675 l 1
+ 0 302 365 0 815 0 c 1
+ 1265 0 1630 302 1630 675 c 9
+ 1630 2520 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: P
+Encoding: 80 80 24
+Width: 1555
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 25
+ 0 2520 l 25
+ 950 2520 l 17
+ 1283 2520 1555 2220 1555 1851 c 1
+ 1555 1482 1283 1182 950 1182 c 1
+ 1 1182 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: R
+Encoding: 82 82 25
+Width: 1677
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 25
+ 0 2520 l 25
+ 1008 2520 l 17
+ 1377 2520 1677 2255 1677 1929 c 1
+ 1677 1603 1377 1338 1008 1338 c 9
+ 1 1338 l 25
+ 1 1337 l 25
+ 1008 1337 l 25
+ 1677 0 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: Q
+Encoding: 81 81 26
+Width: 1813
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+905 2520 m 0
+ 1404 2520 1813 1955 1813 1260 c 0
+ 1813 565 1407 0 908 0 c 0
+ 409 0 0 565 0 1260 c 0
+ 0 1955 406 2520 905 2520 c 0
+855 504 m 25
+ 977 504 l 1
+ 1076 468 l 17
+ 1076 468 1156.44231437 223.980759883 1250 93 c 0
+ 1350 -47 1447.06533964 -141.234429869 1622 -167 c 0
+ 1751 -186 1881.06461175 -71.9999527769 1882 -72 c 1033
+EndSplineSet
+Fore
+SplineSet
+830 504 m 1
+ 1039 504 l 1
+ 1171 456 l 1
+ 1171 456 1241.9658356 253.981928467 1318 136 c 0
+ 1404.67331365 1.50934344069 1538.71642673 -151.62671543 1697 -175 c 0
+ 1825.9912195 -194.047766094 1956.06445312 -80 1957 -80 c 9
+ 1957 -79 l 9
+ 1957 -79 1826 -193 1697 -174 c 1033
+905 2520 m 0
+ 1404 2520 1813 1955 1813 1260 c 0
+ 1813 565 1407 0 908 0 c 0
+ 409 0 0 565 0 1260 c 0
+ 0 1955 406 2520 905 2520 c 0
+EndSplineSet
+Validated: 35
+EndChar
+
+StartChar: S
+Encoding: 83 83 27
+Width: 1721
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+1552.03 1933.42 m 25
+ 1293.21 2899.35 l 1049
+2000 1933.43 m 17
+ 2001 1933.43 808.11 1933.43 808.11 1933.43 c 25
+ 808.11 3000 l 1049
+0 750.209960938 m 0
+ 49.0908203125 557.622070312 l 0
+ 117.90625 241.275390625 463.506835938 0 878.6015625 0 c 0
+ 1343.07714844 0 1720.69921875 302.09765625 1720.69921875 673.426757812 c 0
+ 1720.69921875 1044.75488281 1343.07714844 1346.85351562 878.6015625 1346.85351562 c 8
+ 756.50390625 1346.85351562 930.572304688 1346.85351562 808.112304688 1346.85351562 c 16
+ 397.762695312 1346.85351562 64.1962890625 1609.9296875 64.1962890625 1933.42675781 c 0
+ 64.1962890625 2256.92285156 397.762304688 2520 808.112304688 2520 c 0
+ 1218.46230469 2520 1552.02832031 2256.92285156 1552.02832031 1933.42675781 c 1024
+591 0 m 0
+ 591 257 326 466 0 466 c 4
+ -326 466 -591 257 -591 0 c 0
+ -591 -257 -326 -466 0 -466 c 1032
+-698 61 m 0
+ -659 -92 l 0
+ -604.33 -343.32 -329.77 -535 0 -535 c 0
+ 369 -535 669 -295 669 0 c 0
+ 669 295 369 535 0 535 c 1024
+EndSplineSet
+Fore
+SplineSet
+0 750.209960938 m 0
+ 49.0908203125 557.622070312 l 0
+ 117.90625 241.275390625 463.506835938 0 878.6015625 0 c 0
+ 1343.07714844 0 1720.69921875 302.09765625 1720.69921875 673.426757812 c 0
+ 1720.69921875 1044.75488281 1343.07714844 1346.85351562 878.6015625 1346.85351562 c 8
+ 756.50390625 1346.85351562 930.572304688 1346.85351562 808.112304688 1346.85351562 c 16
+ 397.762695312 1346.85351562 64.1962890625 1609.9296875 64.1962890625 1933.42675781 c 0
+ 64.1962890625 2256.92285156 397.762304688 2520 808.112304688 2520 c 0
+ 1110.99015565 2520 1372.03714607 2376.67918123 1487.99999463 2171.5273752 c 1
+ 1487.99999463 2171.5273752 1531 2076 1552.02832031 1933.42675781 c 1024
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: space
+Encoding: 32 32 28
+Width: 1680
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+Validated: 1
+EndChar
+
+StartChar: four
+Encoding: 52 52 29
+Width: 1890
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1365 0 m 25
+ 1365 2520 l 25
+ 1060 2520 l 25
+ 0 1145 l 25
+ 0 888 l 25
+ 1890 888 l 1053
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: eight
+Encoding: 56 56 30
+Width: 1680
+VWidth: 0
+Flags: HW
+HStem: 0 1400<511.225 1219.82> 1400 1120<474.418 1178.48>
+LayerCount: 2
+Fore
+SplineSet
+920 1400 m 0x80
+ 720 1400 l 0
+ 257.765660085 1359.55973537 10.5850173499 1018.11523783 0 715 c 0
+ -13.4712057272 329.235140771 376.282656263 16.19336647 840 0 c 0
+ 1303.71734374 -16.19336647 1666.52879427 299.235140771 1680 685 c 0
+ 1690.59444021 988.385073358 1422.234375 1359.55957031 960 1400 c 0
+ 760 1400 l 0x80
+ 353.552563179 1435.55954304 89.2160555189 1661.18823445 100 1970 c 0
+ 110.783944481 2278.81176555 432.248542576 2534.23899465 840 2520 c 0x40
+ 1247.75145742 2505.76100535 1590.78394448 2258.81176555 1580 1950 c 0
+ 1569.21605552 1641.18823445 1326.44743682 1435.55954304 920 1400 c 0x80
+EndSplineSet
+Validated: 37
+EndChar
+
+StartChar: two
+Encoding: 50 50 31
+Width: 1630
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+820 1400 m 0x80
+ 620 1400 l 0
+ 157.765625 1359.55957031 -89.4150390625 1018.11523438 -100 715 c 0
+ -113.471679688 329.235351562 276.282226562 16.193359375 740 0 c 0
+ 1203.71777344 -16.193359375 1566.52832031 299.235351562 1580 685 c 0
+ 1590.59472656 988.384765625 1322.234375 1359.55957031 860 1400 c 0
+ 660 1400 l 0x80
+ 253.552734375 1435.55957031 -10.7841796875 1661.18847656 0 1970 c 0
+ 10.7841796875 2278.81152344 332.249023438 2534.23925781 740 2520 c 0x40
+ 1147.75097656 2505.76074219 1490.78417969 2258.81152344 1480 1950 c 0
+ 1469.21582031 1641.18847656 1226.44726562 1435.55957031 820 1400 c 0x80
+0 0 m 25
+ 0 2520 l 25
+ 1562 2520 l 1
+ 1562 2519 l 1
+ 1 2519 l 1
+ 1 1339 l 25
+ 1109 1339 l 1
+ 1109 1338 l 1
+ 1 1338 l 1
+ 1 1 l 1
+ 816 1134 l 1
+ 1630 0 l 1
+ 0 0 l 25
+EndSplineSet
+Fore
+SplineSet
+1630 0 m 1
+ 0 0 l 1
+ 27.919921875 799.512695312 499.77734375 1045 1009 1339 c 0
+ 1355.41015625 1539 1478.21582031 1641.18847656 1489 1950 c 0
+ 1499.78417969 2258.81152344 1174.75097656 2505.76074219 767 2520 c 0
+ 359.249023438 2534.23925781 40.6604931144 2314.0106215 18 2055 c 1
+ 10.3302946382 1967.33486657 0 1845 0 1845 c 9
+ 0 1844 l 1049
+EndSplineSet
+Validated: 35
+EndChar
+
+StartChar: seven
+Encoding: 55 55 32
+Width: 1630
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 2520 m 25
+ 1630 2520 l 25
+ 1630 2310 l 17
+ 1239.67705679 1919.67705679 630 1275 630 0 c 1033
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: five
+Encoding: 53 53 33
+Width: 1625
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+2745 2612 m 25
+ 1625 2612 l 25
+ 1233.41992188 -362.330078125 l 1049
+1400 2520 m 29
+ 265 2520 l 29
+ -152.52 -450.8 l 1053
+785 1680 m 1
+ 1249 1680 1625 1304 1625 840 c 1
+ 1625 376 1249 0 785 0 c 1
+ 321 0 -55 376 -55 840 c 1
+ -55 1304 321 1680 785 1680 c 1
+EndSplineSet
+Fore
+SplineSet
+1385 2520 m 25
+ 265 2520 l 1
+ 96.92 1322 l 1
+ 248.84 1538.51 507.178710938 1680 785 1680 c 1
+ 1249 1680 1625 1304 1625 840 c 1
+ 1625 376 1249 0 785 0 c 1
+ 474.012695312 0 223.709960938 182.396484375 57.3388671875 420 c 1
+ 0 502 l 9
+ 0 503 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: hyphen
+Encoding: 45 45 34
+Width: 1200
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1339 m 29
+ 1200 1339 l 1053
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: colon
+Encoding: 58 58 35
+Width: 210
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+105 1443 m 0
+ 163 1443 210 1396 210 1338 c 0
+ 210 1280 163 1233 105 1233 c 0
+ 47 1233 0 1280 0 1338 c 0
+ 0 1396 47 1443 105 1443 c 0
+105 315 m 0
+ 163 315 210 268 210 210 c 0
+ 210 152 163 105 105 105 c 0
+ 47 105 0 152 0 210 c 0
+ 0 268 47 315 105 315 c 0
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: period
+Encoding: 46 46 36
+Width: 210
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+105 315 m 0
+ 163 315 210 268 210 210 c 0
+ 210 152 163 105 105 105 c 4
+ 47 105 0 152 0 210 c 0
+ 0 268 47 315 105 315 c 0
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: comma
+Encoding: 44 44 37
+Width: 210
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+105 0 m 0
+ 163 0 210 -47 210 -105 c 0
+ 210 -163 163 -210 105 -210 c 0
+ 47 -210 0 -163 0 -105 c 0
+ 0 -47 47 0 105 0 c 0
+EndSplineSet
+Fore
+SplineSet
+105 315 m 1
+ 163 315 210 268 210 210 c 1
+ 210 -18 -26 -210 -26 -210 c 1
+ -26 -210 210 -19 210 210 c 1
+ 210 152 163 105 105 105 c 1
+ 47 105 0 152 0 210 c 1
+ 0 268 47 315 105 315 c 1
+EndSplineSet
+Validated: 5
+EndChar
+
+StartChar: semicolon
+Encoding: 59 59 38
+Width: 210
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+105 315 m 1
+ 163 315 210 268 210 210 c 1
+ 210 -18 -26 -210 -26 -210 c 1
+ -26 -210 210 -19 210 210 c 1
+ 210 152 163 105 105 105 c 1
+ 47.416015625 105 -4.1123046875 152 0 210 c 1
+ 0 268 47 315 105 315 c 1
+105 1443 m 4
+ 163 1443 210 1396 210 1338 c 0
+ 210 1280 163 1233 105 1233 c 0
+ 47 1233 0 1280 0 1338 c 0
+ 0 1396 47 1443 105 1443 c 4
+EndSplineSet
+Validated: 37
+EndChar
+
+StartChar: quotesinglbase
+Encoding: 8218 8218 39
+Width: 210
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+Refer: 37 44 N 1 0 0 1 0 0 2
+Validated: 5
+EndChar
+
+StartChar: quotedblbase
+Encoding: 8222 8222 40
+Width: 1050
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+945 210 m 5
+ 1003 210 1050 163 1050 105 c 5
+ 1050 -123 814 -315 814 -315 c 5
+ 814 -315 1050 -124 1050 105 c 5
+ 1050 47 1003 0 945 0 c 5
+ 887 0 840 47 840 105 c 5
+ 840 163 887 210 945 210 c 5
+105 210 m 5
+ 163 210 210 163 210 105 c 5
+ 210 -123 -26 -315 -26 -315 c 5
+ -26 -315 210 -124 210 105 c 5
+ 210 47 163 -1.03295182478e-14 105 0 c 5
+ 47 0 0 47 0 105 c 5
+ 0 163 47 210 105 210 c 5
+EndSplineSet
+Validated: 5
+EndChar
+
+StartChar: quotedblright
+Encoding: 8221 8221 41
+Width: 1050
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+944 2520 m 5
+ 1002 2520 1049 2473 1049 2415 c 5
+ 1049 2187 813 1995 813 1995 c 5
+ 813 1995 1049 2186 1049 2415 c 5
+ 1049 2357 1002 2310 944 2310 c 5
+ 886 2310 839 2357 839 2415 c 5
+ 839 2473 886 2520 944 2520 c 5
+104 2520 m 5
+ 162 2520 209 2473 209 2415 c 5
+ 209 2187 -27 1995 -27 1995 c 5
+ -27 1995 209 2186 209 2415 c 5
+ 209 2357 162 2310 104 2310 c 5
+ 46 2310 -1 2357 -1 2415 c 5
+ -1 2473 46 2520 104 2520 c 5
+EndSplineSet
+Validated: 5
+EndChar
+
+StartChar: quotedblleft
+Encoding: 8220 8220 42
+Width: 1050
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+105 1995 m 5
+ 47 1995 0 2042 0 2100 c 5
+ 0 2328 236 2520 236 2520 c 5
+ 236 2520 0 2329 0 2100 c 5
+ 0 2158 47 2205 105 2205 c 5
+ 163 2205 210 2158 210 2100 c 5
+ 210 2042 163 1995 105 1995 c 5
+945 1995 m 1
+ 887 1995 840 2042 840 2100 c 1
+ 840 2328 1076 2520 1076 2520 c 1
+ 1076 2520 840 2329 840 2100 c 1
+ 840 2158 887 2205 945 2205 c 1
+ 1003 2205 1050 2158 1050 2100 c 1
+ 1050 2042 1003 1995 945 1995 c 1
+EndSplineSet
+Validated: 5
+EndChar
+
+StartChar: quoteleft
+Encoding: 8216 8216 43
+Width: 210
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+105 1995 m 5
+ 47 1995 0 2042 0 2100 c 5
+ 0 2328 236 2520 236 2520 c 5
+ 236 2520 0 2329 0 2100 c 5
+ 0 2158 47 2205 105 2205 c 5
+ 163 2205 210 2158 210 2100 c 5
+ 210 2042 163 1995 105 1995 c 5
+EndSplineSet
+Validated: 5
+EndChar
+
+StartChar: quoteright
+Encoding: 8217 8217 44
+Width: 210
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+105 2520 m 5
+ 163 2520 210 2473 210 2415 c 5
+ 210 2187 -26 1995 -26 1995 c 5
+ -26 1995 210 2186 210 2415 c 5
+ 210 2357 163 2310 105 2310 c 5
+ 47 2310 0 2357 0 2415 c 5
+ 0 2473 47 2520 105 2520 c 5
+EndSplineSet
+Validated: 5
+EndChar
+
+StartChar: ellipsis
+Encoding: 8230 8230 45
+Width: 1890
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1785 210 m 0
+ 1843 210 1890 163 1890 105 c 0
+ 1890 47 1843 0 1785 0 c 0
+ 1727 0 1680 47 1680 105 c 0
+ 1680 163 1727 210 1785 210 c 0
+945 210 m 0
+ 1003 210 1050 163 1050 105 c 0
+ 1050 47 1003 0 945 0 c 0
+ 887 0 840 47 840 105 c 0
+ 840 163 887 210 945 210 c 0
+105 210 m 0
+ 163 210 210 163 210 105 c 0
+ 210 47 163 0 105 0 c 0
+ 47 0 0 47 0 105 c 0
+ 0 163 47 210 105 210 c 0
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: exclam
+Encoding: 33 33 46
+Width: 140
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+140 2450 m 1
+ 140 1680 l 1
+ 70 840 l 1
+ 0 1680 l 1
+ 0 2450 l 1
+ 0 2489 31 2520 70 2520 c 1
+ 109 2520 140 2489 140 2450 c 1
+70 315 m 0
+ 128 315 175 268 175 210 c 0
+ 175 152 128 105 70 105 c 0
+ 12 105 -35 152 -35 210 c 0
+ -35 268 12 315 70 315 c 0
+EndSplineSet
+EndChar
+
+StartChar: quotedbl
+Encoding: 34 34 47
+Width: 910
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+840 2100 m 1
+ 770 2380 l 1
+ 770 2450 l 1
+ 770 2489 801 2520 840 2520 c 1
+ 879 2520 910 2489 910 2450 c 1
+ 910 2380 l 1
+ 840 2100 l 1
+70 2100 m 1
+ 0 2380 l 1
+ 0 2450 l 1
+ 0 2489 31 2520 70 2520 c 1
+ 109 2520 140 2489 140 2450 c 1
+ 140 2380 l 1
+ 70 2100 l 1
+EndSplineSet
+EndChar
+
+StartChar: quotesingle
+Encoding: 39 39 48
+Width: 140
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+70 2100 m 5
+ 0 2380 l 5
+ 0 2450 l 5
+ 0 2489 31 2520 70 2520 c 5
+ 109 2520 140 2489 140 2450 c 5
+ 140 2380 l 5
+ 70 2100 l 5
+EndSplineSet
+EndChar
+
+StartChar: plus
+Encoding: 43 43 49
+Width: 1200
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1338 m 21
+ 599 1338 l 1
+ 600 1930 l 1
+ 600 738 l 1
+ 601 1338 l 1
+ 1200 1338 l 1033
+EndSplineSet
+EndChar
+
+StartChar: multiply
+Encoding: 215 215 50
+Width: 1200
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1938 m 25
+ 1200 738 l 25
+ 601 1338 l 25
+ 1200 1938 l 25
+ 0 738 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: divide
+Encoding: 247 247 51
+Width: 1200
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+600 948 m 0
+ 658 948 705 901 705 843 c 0
+ 705 785 658 738 600 738 c 0
+ 542 738 495 785 495 843 c 0
+ 495 901 542 948 600 948 c 0
+600 1938 m 0
+ 658 1938 705 1891 705 1833 c 0
+ 705 1775 658 1728 600 1728 c 0
+ 542 1728 495 1775 495 1833 c 0
+ 495 1891 542 1938 600 1938 c 0
+0 1339 m 25
+ 1200 1339 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: periodcentered
+Encoding: 183 183 52
+Width: 210
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+105 1443 m 0
+ 163 1443 210 1396 210 1338 c 0
+ 210 1280 163 1233 105 1233 c 0
+ 47 1233 0 1280 0 1338 c 0
+ 0 1396 47 1443 105 1443 c 0
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: plusminus
+Encoding: 177 177 53
+Width: 1200
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 528 m 25
+ 1200 528 l 1049
+0 1338 m 17
+ 599 1338 l 1
+ 600 1930 l 1
+ 600 738 l 1
+ 601 1338 l 1
+ 1200 1338 l 1033
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: bullet
+Encoding: 8226 8226 54
+Width: 316
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+316 1338 m 0
+ 316 1251 236 1180 158 1180 c 4
+ 80 1180 0 1251 0 1338 c 0
+ 0 1425 87 1496 158 1496 c 0
+ 245 1496 316 1425 316 1338 c 0
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: degree
+Encoding: 176 176 55
+Width: 944
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+472 2520 m 0
+ 733 2520 944 2309 944 2048 c 0
+ 944 1787 733 1576 472 1576 c 0
+ 211 1576 0 1787 0 2048 c 0
+ 0 2309 211 2520 472 2520 c 0
+EndSplineSet
+Validated: 1
+EndChar
+
+StartChar: ordmasculine
+Encoding: 186 186 56
+Width: 962
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 504 m 1
+ 962 504 l 1025
+481 2520 m 0
+ 746 2520 962 2220 962 1851 c 0
+ 962 1482 746 1182 481 1182 c 4
+ 216 1182 -2.2593987228e-14 1482 0 1851 c 0
+ 2.2593987228e-14 2220 216 2520 481 2520 c 0
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: percent
+Encoding: 37 37 57
+Width: 2520
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 25
+ 2520 2520 l 1025
+2039 1338 m 0
+ 2304 1338 2520 1038 2520 669 c 0
+ 2520 300 2304 0 2039 0 c 0
+ 1774 0 1558 300 1558 669 c 0
+ 1558 1038 1774 1338 2039 1338 c 0
+481 2520 m 0
+ 746 2520 962 2220 962 1851 c 0
+ 962 1482 746 1182 481 1182 c 0
+ 216 1182 -2.2593987228e-14 1482 0 1851 c 0
+ 2.2593987228e-14 2220 216 2520 481 2520 c 0
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: slash
+Encoding: 47 47 58
+Width: 1630
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 -140 m 29
+ 1630 2660 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: backslash
+Encoding: 92 92 59
+Width: 1630
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 2660 m 25
+ 1630 -140 l 1053
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: asterisk
+Encoding: 42 42 60
+Width: 2068
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1744.91063586 2204.4788983 m 0
+ 323.237965972 315.521101696 l 1024
+1001.42014212 2605.89840168 m 0
+ 1066.72845972 -85.8984016821 l 1024
+271.193380193 2170.45344614 m 0
+ 1796.95522164 349.546553863 l 1024
+0 1263.63185169 m 0
+ 2068.14860183 1256.36814831 l 1024
+EndSplineSet
+EndChar
+
+StartChar: dollar
+Encoding: 36 36 61
+Width: 1721
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+878.6 2800 m 25
+ 808.11 -280 l 1049
+0 750.209960938 m 0
+ 49.0908203125 557.622070312 l 0
+ 117.90625 241.275390625 463.506835938 0 878.6015625 0 c 0
+ 1343.07714844 0 1720.69921875 302.09765625 1720.69921875 673.426757812 c 0
+ 1720.69921875 1044.75488281 1343.07714844 1346.85351562 878.6015625 1346.85351562 c 8
+ 756.50390625 1346.85351562 930.572304688 1346.85351562 808.112304688 1346.85351562 c 16
+ 397.762695312 1346.85351562 64.1962890625 1609.9296875 64.1962890625 1933.42675781 c 0
+ 64.1962890625 2256.92285156 397.762304688 2520 808.112304688 2520 c 0
+ 1110.99015565 2520 1372.03714607 2376.67918123 1487.99999463 2171.5273752 c 1
+ 1487.99999463 2171.5273752 1531 2076 1552.02832031 1933.42675781 c 1024
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: underscore
+Encoding: 95 95 62
+Width: 1680
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 -210 m 29
+ 1680 -210 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: bracketleft
+Encoding: 91 91 63
+Width: 800
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+800 2730 m 25
+ 0 2730 l 25
+ 0 -280 l 25
+ 800 -280 l 1053
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: bracketright
+Encoding: 93 93 64
+Width: 800
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 2730 m 25
+ 800 2730 l 25
+ 800 -280 l 25
+ 0 -280 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: emdash
+Encoding: 8212 8212 65
+Width: 1961
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1338 m 25
+ 1961 1338 l 1053
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: endash
+Encoding: 8211 8211 66
+Width: 1630
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1338 m 25
+ 1630 1338 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: bar
+Encoding: 124 124 67
+Width: 0
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 -420 m 25
+ 0 2800 l 1053
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: equal
+Encoding: 61 61 68
+Width: 1200
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1758 m 25
+ 1200 1758 l 1049
+0 918 m 25
+ 1200 918 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: less
+Encoding: 60 60 69
+Width: 1200
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1200 1835 m 29
+ 0 1338 l 29
+ 1200 841 l 1053
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: greater
+Encoding: 62 62 70
+Width: 1200
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1835 m 25
+ 1200 1338 l 25
+ 0 841 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: braceleft
+Encoding: 123 123 71
+Width: 840
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+840 2730 m 17
+ 608 2730 420 2542 420 2310 c 1
+ 420 1505 l 1
+ 420 1384.97265625 295 1225 140 1225 c 1
+ 0 1225 l 1
+ 140 1224 l 1
+ 295 1224 420 1067.0859375 420 945 c 1
+ 420 140 l 1
+ 420 -92 608 -280 840 -280 c 1025
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: braceright
+Encoding: 125 125 72
+Width: 840
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 2730 m 17
+ 232 2730 420 2542 420 2310 c 1
+ 420 1505 l 1
+ 420 1384.97265625 545 1225 700 1225 c 1
+ 840 1225 l 1
+ 700 1224 l 1
+ 545 1224 420 1067.0859375 420 945 c 1
+ 420 140 l 1
+ 420 -92 232 -280 0 -280 c 1025
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: asciicircum
+Encoding: 94 94 73
+Width: 892
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1748 m 25
+ 446 2520 l 25
+ 892 1748 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: numbersign
+Encoding: 35 35 74
+Width: 1712
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+92.447265625 1764 m 25
+ 1712.44726562 1764 l 25
+ 1323.5 1765 l 25
+ 1362.06738281 2520 l 25
+ 1230 0 l 25
+ 1270.56835938 755 l 25
+ 1659.62011719 756 l 25
+ 39.6201171875 756 l 25
+ 428.568359375 755 l 25
+ 390 0 l 25
+ 522.067382812 2520 l 25
+ 481.5 1765 l 25
+ 92.447265625 1764 l 25
+EndSplineSet
+Validated: 5
+EndChar
+
+StartChar: uni00AD
+Encoding: 173 173 75
+Width: 600
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1339 m 25
+ 600 1339 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: brokenbar
+Encoding: 166 166 76
+Width: 0
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1505 m 25
+ 0 2800 l 1049
+0 -420 m 25
+ 0 875 l 1049
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: parenleft
+Encoding: 40 40 77
+Width: 840
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+0 1768 m 4
+ 703 1768 1273 976 1273 0 c 4
+ 1273 -976 703 -1768 0 -1768 c 4
+ -703 -1768 -1273 -976 -1273 0 c 4
+ -1273 976 -703 1768 0 1768 c 4
+1768 2993 m 0
+ 2744 2993 3536 2201 3536 1225 c 0
+ 3536 249 2744 -543 1768 -543 c 0
+ 792 -543 0 249 0 1225 c 0
+ 0 2201 792 2993 1768 2993 c 0
+1365 2625 m 0
+ 2118 2625 2730 2013 2730 1260 c 0
+ 2730 507 2118 -105 1365 -105 c 0
+ 612 -105 0 507 0 1260 c 0
+ 0 2013 612 2625 1365 2625 c 0
+EndSplineSet
+Fore
+SplineSet
+839.933023928 -403.000010682 m 0
+ 350.095327645 -156.789893324 1.13686837722e-13 495.098439052 0 1260 c 0
+ 0 2024.90153882 350.095307392 2676.78985561 839.932981423 2922.99998932 c 1024
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: parenright
+Encoding: 41 41 78
+Width: 840
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+-0 -403 m 0
+ 489.836914062 -156.790039062 839.932617188 495.098632812 839.932617188 1260 c 0
+ 839.932617188 2024.90136719 489.836914062 2676.79003906 -0 2923 c 1024
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: three
+Encoding: 51 51 79
+Width: 1755
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+63 2520 m 25
+ 1463 2520 l 1
+ 1363 2136 1177 1888 655 1500 c 1
+ 786.678519166 1558.80454825 923.565429688 1564 1077 1564 c 3
+ 1421 1564 1755 1282.08 1755 836 c 3
+ 1755 368 1395 0 875 0 c 3
+ 455.728754494 0 207 210 93 459 c 1
+ 0 675 l 1025
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: six
+Encoding: 54 54 80
+Width: 1667
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1633 2075 m 5
+ 1539 2241 l 5
+ 1449 2367 1241 2521 959 2521 c 7
+ 689.125976562 2521 535 2458 354 2279 c 4
+ 57.95703125 1986.22753906 0 1586.51014091 0 1303 c 7
+ 0 547.770578894 293 0 906 0 c 7
+ 1345 0 1667 285 1667 687 c 7
+ 1667 1170 1293.01086942 1416 879 1416 c 7
+ 634.945950332 1416 288 1374 75 741 c 1028
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: nine
+Encoding: 57 57 81
+Width: 1667
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+34 446 m 1
+ 128 280 l 1
+ 218 154 426 0 708 0 c 3
+ 977.874023438 0 1132 63 1313 242 c 0
+ 1609.04296875 534.772460938 1667 934.490234375 1667 1218 c 3
+ 1667 1973.22949219 1374 2521 761 2521 c 3
+ 322 2521 0 2236 0 1834 c 3
+ 0 1351 373.989257812 1105 788 1105 c 3
+ 1032.05371094 1105 1379 1147 1592 1780 c 1024
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: question
+Encoding: 63 63 82
+Width: 1242
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+807 315 m 0
+ 865 315 912 268 912 210 c 0
+ 912 152 865 105 807 105 c 0
+ 749 105 702 152 702 210 c 0
+ 702 268 749 315 807 315 c 0
+800 840 m 3
+ 800 1140 1025.7254655 1290.41440307 1360 1444 c 0
+ 1508 1512 1656.50292969 1609.9296875 1656.50292969 1933.42675781 c 0
+ 1656.50292969 2256.92285156 1322.93652344 2520 912.586914062 2520 c 0
+ 609.708984375 2520 348.662109375 2376.67871094 232.69921875 2171.52734375 c 1
+ 232.69921875 2171.52734375 153 1922 257 1734 c 1024
+0 466 m 0
+ 257 466 466 257 466 0 c 0
+ 466 -257 257 -466 0 -466 c 0
+ -257 -466 -466 -257 -466 0 c 0
+ -466 257 -257 466 0 466 c 0
+EndSplineSet
+Fore
+SplineSet
+621.33203125 315 m 0
+ 679.33203125 315 726.33203125 268 726.33203125 210 c 0
+ 726.33203125 152 679.33203125 105 621.33203125 105 c 0
+ 563.33203125 105 516.33203125 152 516.33203125 210 c 0
+ 516.33203125 268 563.33203125 315 621.33203125 315 c 0
+70.33203125 1746 m 1
+ -5.66796875 1891 0 1960.02832031 0 2054 c 0
+ 0 2311 278.666015625 2520 621.33203125 2520 c 0
+ 963.998046875 2520 1242.6640625 2311 1242.6640625 2054 c 3
+ 1242.6640625 1831.04828129 1101.65283723 1663.0441409 953.994595978 1492 c 5
+ 791.702067141 1304.00381412 621.379670506 1112.33518301 621.33203125 840 c 1027
+EndSplineSet
+EndChar
+
+StartChar: ampersand
+Encoding: 38 38 83
+Width: 1968
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+Image2: image/png 1513 -623 3096 119.692 121.143
+M,6r;%14!\!!!!.8Ou6I!!!!;!!!!@#Qau+!-[Hr.KBGPYXq5K<(IHMe4E2t>ndK^rVs"D['WN5
+1/ZL5WLtGK>,2IUe3XiX>QdKbTOi]5VJ%.(aqbGnC`nD078SkK"%5t!Ph77\%9AchRT9pUpNsU2
+?+etehK,:[SEHDh&m)2=Q'R^oB?m$^J,aurqXrUPDad)`USFS_;cAmDPI"lG)BU&nR$dC/S!&qt
+Pa(h/oQ'Wfc_";jQB71>O2i-m`sW4]!<)ceMtN#H1I)H]&+ae.Q'M%$_[#?9!P,U%If-]piBmOf
+L5(F<1GaTgq>L27KZG`bHGR$+0KV@c"7(MhJQK$],pt(,Pa'g)rVc]SrV5pCoB4Freu`.82Dum?
+3#H<UY$\qM..LTt3.:Ph*Qh0L4K5E`gpV(SNZC3I/m\>Gl-h_<mTdDLO[$<DM\`"C/:E0^;XfZ!
+?G+p5^p4P"?r?Fgn`)]TmUYC?)(sM3kKdedS;H(-A]l,YI$g+]K*:oK'!['0#kFKKHSunZJ,auk
+m+Lt#nr]&seC7I\=9P%&>$P=FG4"!BDr*$JZ@i7&McS5l.;V(#/W.t#4["5<RPePFmE1\Ep%A!+
+I=9TR`nRt@-Uhoj/m0&'$8kmc9K@]82GPh)GOOCj)O^l*p@e3D-VsI.oI.T7i#q#Gi^JF-Dr:Dc
+_Wu\2eEi\L'qdF>'0[9O)%It3>,,a=XWpMPB4oRZK(J-L@iVlI)aOb.;Z)Xf=[V^P-7CBFX<8T*
+oep(GF-E83d"J7W*$LtHmUS]edes%=;b#W#m&I(co()>SX0/U+7'_,!>4;"Aa7%p#GCkBRp:aB9
+@PMgV5FCKJdfr)W`P$Tj.QSblg9aG'XAR@-QS2^s*!.d#^:^MIbMFE8+\$E+%hF:'C-%Q%Z6L5J
+`.hsC<9r&bf",Ea#E>k-KZ!j0_5s"T<)E(pF6A.PL_ea[J,d62qoGHMk^`-<K*Mo/5"oN@`4)tT
+:h?4]HR9RcL_.'D+j&G&NYokS:d[U&4-=q;o&\%208tMgK4Y*]AHp4*/qfle>Vtr%KSHS/X#kLk
+(^IfbJ?oe?/M3f`4B-q[HhQf'%5nt+,Q_VtSa'FN;Gc?d-Vc'"#:E5?:&4V\Jm$er*\Arqr2I,5
+_ZlmP;pdOg"b\c#U:p`u7qDU&2nUa5?+P.Brr)_l:7\+B.JE2cHgB67*G9?6L.`@^&<&Ii=0>dG
+GK1d__dh<$>nh:&k0+]2oUT(&#=i4@du5"V($NQHGOOCB$PsZ(T0IhAJd$6qm[1X0&prZYNM_d^
+^CMAJ^n8W>gY1AA*^-M(E:e:5Ln6hZqR"Z_JW48b&f$'h&AoaQ+8*p$aYdhkV$F22^OGV+3UB.#
+T/[i3*PK/"N!\cB:am#3)P:J"`N,l5L4]pZ[r:/)d*O)=J*kst0XX"[$tL`W;(>_gdT8p77a-Q$
+n=SsaTA.r!>E.u>Nufa]@>R/e\I_:D#`Z,5W'-uOR=XW<=i[4*3D[t!]ZSC>34REBc96F@9LCWp
+2BFhs!&$u[Lq$GW0=nd-Rk/6p1;X!V/R.k0#=o"RWL@7PNh.ATXBSn5*=<8^qOp93?G:gO(Bi)$
+04$'9#IA^Iju@(sV_53LI/!&7nd.r$M$o-R-P>QUJFhsM2`E\m&q9N=eVo@FWHa-jEA^`$EQBS?
+TJpfG`/^a2=Ca0@:sd*MNZ:n06k&f/2f9b@)+aDrp$6"X-s?T.FH@W=jAPmIl')+r_!:5^SHu6g
+U4t$=QmtH0F4;1e8n$5",CrObbVV#=SN?VI,9R^th_<Y!OB&'3b)7ADLR/s>!(IqNC(!'X&eHLU
+Q4>=Q[=P9'#_E>rp/LY,;90kt</M5,.%)V"$#P<RO[G^80N+<8/p`?Z#R$TpKs"t[+3M'Y#;^Vt
+e,TIK!(fUS7'8jaJcGcN
+EndImage2
+Fore
+SplineSet
+1968 0 m 0
+ 879 831 638.422618262 1477.09369221 638 1478 c 0
+ 637.577381738 1478.90630779 470 1812 470 2072 c 1
+ 470 2320 605 2520 800 2520 c 3
+ 1031 2520 1214 2351 1214 2132 c 3
+ 1214 1882 944.295898438 1630.29101562 677.422851562 1472 c 0
+ 365.78125 1287.15527344 0 1055.12304688 0 668 c 3
+ 0 284.55078125 380.768554688 0 764 0 c 3
+ 1380 0 1268 468 1632 1020 c 1028
+EndSplineSet
+EndChar
+
+StartChar: at
+Encoding: 64 64 84
+Width: 2729
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+0 1188 m 0
+ 51.9455073451 1422.31104171 210 1546 480 1546 c 3
+ 760 1546 930 1330 930 1100 c 3
+ 930 769.18 930 300 930 300 c 3
+ 930 40 670 0 490 0 c 3
+ 270 0 0 60 0 300 c 3
+ 0 600 232.222252113 738.354286469 522 816 c 0
+ 705.525906995 865.175618569 930 880 930 880 c 1
+ 930 200 l 1
+ 930 40 1040 -10 1100 -10 c 3
+ 1167 -10 1250 5 1250 5 c 1025
+-1000 1680 m 25
+ 3000 1680 l 9
+ 3000 1470 l 25
+ -1000 1470 l 1049
+EndSplineSet
+Fore
+SplineSet
+905 1572 m 0
+ 956.9453125 1806.31152344 1115 1930 1385 1930 c 3
+ 1665 1930 1835 1714 1835 1484 c 3
+ 1835 1153.1796875 1835 684 1835 684 c 3
+ 1835 424 1575 384 1395 384 c 3
+ 1175 384 905 444 905 684 c 3
+ 905 984 1137.22265625 1122.35449219 1427 1200 c 0
+ 1610.52636719 1249.17578125 1835 1264 1835 1264 c 1
+ 1835 584 l 1
+ 1835 424 1945 374 2005 374 c 3
+ 2505 374 2730 760 2730 1260 c 7
+ 2730 2071 2118 2730 1365 2730 c 3
+ 612 2730 0 2071 0 1260 c 3
+ 0 449 612 -210 1365 -210 c 3
+ 1596.1640625 -210 1814.0390625 -152.323242188 2005 -50.5966796875 c 1024
+EndSplineSet
+Validated: 3
+EndChar
+
+StartChar: grave
+Encoding: 96 96 85
+Width: 244
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+244.62109375 2146.54003906 m 1
+ 44 2354.02734375 l 1
+ 9 2414.64941406 l 1
+ -10.5 2448.42382812 0.8466796875 2490.77050781 34.62109375 2510.27050781 c 1
+ 68.396484375 2529.77050781 110.743164062 2518.42382812 130.243164062 2484.64941406 c 1
+ 165.243164062 2424.02734375 l 1
+ 244.62109375 2146.54003906 l 1
+EndSplineSet
+Validated: 33
+EndChar
+
+StartChar: a
+Encoding: 97 97 86
+Width: 1155
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+Image2: image/png 4870 -5251 3136 96.2182 94.4
+M,6r;%14!\!!!!.8Ou6I!!!!j!!!!I#Qau+!'RkXF8u:Rbt1;h<+lG8fk5,+<Km`-HY2WLa!Gog
+\AWB56:`MuLBJ6I-itZ?q*5Z;KL?JJ#f.>07=:ae+]olg6:+!E&5.eO7A;2d('p]L89=.Mj5.de
+IrA)HeR"riIJ9?(5Q>fmH.S8.Pp`,#?=#fM0ekjUT$:k1e*1sG8]f2rqVL)cZ*CQ#TeJ/S@&p0%
+L7$Rd-:;?ZC9"YJPiV&lW:c$iV7DjnoH[fjQckYZQ'iUOE.Dqc'bqITrPLu<6cLp:Q%]S^El$nZ
+aG@t!jJ55qqXZjM<E68+[g8$TKB@>U`=W<VYVofCQ17(nXHL"!\%0o8dj$,Q#&n_p0dLMoj!L%V
+Q$f&W9BHdF\j`IV&T^`#_EC>kZp[I(CCI?T.t`J,G0'ukFtHTX8!%U`d]NlVY]43mWt@$JbB&pd
+$M:IS2Bc_N@XikLI8g7+<QkSb`bQjEXqb.\:`l;J:SK:un.GX2`#o0q8:>`-(i'F2;[<,1_(M4a
+%)iiMJ2*b@V"MT,il/,s"Y/hn1-s,b8/<A5Wjdp)]:Qi).+@?#drIla(fiaBA(7#2FpZpr8h<,n
+<-!ot7,;X.Im6jY6*RHs,7*j4h$?9ai/VGDXEufO;J?=[g=V!IP#94iX<7"+CSWYMiA/e3>*fo'
+j?0d%6moFE0P<cs=cAGEO8'B>s%aROK8$nJ3X?!&AsPR8l-lO@NK)ZR(Ir-r9S`l"F:!_VGh1Kr
+P%TFV,6g9%((H0+8W2QhdRu7T-m@G*mY?OO9Ls,40jK%$-E:e/VGZ*_Im;'ETjhSrKd7CeK*6r5
+Op9g,(A8?\0iNBr@q4PR5<"<jLp>9g_5?B=\9&D6PET/^F^(HmKii$A%C%TXJD^+XHS8Z+2nc2i
+M8.lYG=N%03HM'.N_^oW$\LY8k2ML(Y;E"eZJp,EdEp5o=\-gB+*]L`';m7OTV/p/)k\>5T7?j^
+<EGA-Boq;P]"4?`Hp/XB#$ee"iI0\_"k9M>ShWZ-<4&_deW<0@@ZB]$Dbk\uMISS]f^S@Es!%5s
+1X=XaFfXj85Ykh<.!kp.\ZK/LFsY<,HujB#EQ9)4KiV@Qi)bJD!I+Z6IIH%+E#a5kZ0^Bf6$r=l
+ECe5&P-unA&1s']/CuE\J?BK8"TYnQLi<r*Jr1C8cEft-^^u)4>HIMioqpoZc!ud?2r8f>lDq*P
+qWO^3J,arOA`ZJa*4/oq09#>R[r:]i\^8Qg1ZuLLmQ:0uEtS-6]C.Z&Ckd\*(kE+fQBmijg=f8j
+2BgVHYHO"u)Y'4'j5^:B=9JW3DNR!e#n0oIG7YA>-:#d9/X1PRoP2Gj(8fX6Q(E6;.bdSTj,ZE*
+IEq-RkF]M#bEf^1=t,5@5Zop;E2.G3DVTKmFk9oKrUm1QN!.Fu]`:HD=L/'a_%SlG7>0H*`)]jb
+jMBUsa^LK0MGsk.MTXCoXO,+ePE-7`!)OhH=HU'[MmaH5%/Kn:$ui^=iIhjM<E.J3>IedN3@8Dp
+c&fb&:I\u0V_7/JFEM`R%H$d?cd,92F\'^^(2/F!5cHTY#.e(q.Q<=X6>U<`kt0Ib.gl&pPn>->
+r5_UkLd=fl9$Ym^`nHSu.mf+iUEdp1WiN1IoB%XB_]s;Hon.m,HusIPp@e1\b"'iR&sZO4O`qSU
+s8IA%>.Sfi!+hK^=h:\VWjG/9Sh-:uR$oEsUe4OqMHiSq786e,Q;(S<#D]5-9Zr`5>?b;.Hi(d-
+.!T?VD!ii0.p@tSQuFYDFD8=dZAP!jnOZ2p.?#%b1ZeG84Nl:^<+[Y]F4DuM.8sAPdF?Z*4R<WG
+FEdI<29jdg^HIpaN$Mfj:jAe\2-&]t0`#+sJ7<MsG8M7hUP30U`R!]A`;$LMGJSLB'j(>3pYSQc
+.50G\F%8T-K,\+U5*KD,/@/r%;=*4<:->Xtb!en%UjoUU-3MTHpm?"3dF?T4h)[3CM*b!>%kTOO
+qXD:.?Y(k%E7+TcgU>FAW#m$1G]n2;+7_q)kk&7$'ehn3qC%,#%05Tk=fN`Q1/Tgcnl;&.N(o7V
+c/u<Ko@g(fSA,!#om>Ee%#t`+Nt!aJ^2tjd(7&rh[0&Rt]=VitE53-h#=2*E9+ti&+IarIO?YE[
+5"^7!0Z)+Gl"%@fm9,lt"W?RmmEYIfajehjeBOq-RGH<GgQQAiDX?c8DqVF1nR<;RNHiNofkaRP
+5mBMPS`V.HUmf=]a-j;g@k=9flh2p09PHlSN0;[is'XaZA78lEhdUrQ^4hI]N#"lP`eN[#CYQ:-
+l[OE^iIUFBMTYLYg8^AN=uoelPFLAdX000[>$]BPab89fWUWYbW]P^'D,+lLWl")oLAHd4Q8Ou_
+k0E[(Ql+"H=70q__qMKog.Ze']V;L([Fq@^X$a=Y"7>kuR``_T8j->p8ksCl2rl>U,h"Je4<u^X
+5@M,ZB$=(3k-U@Ua<u24TqT7#qMVStF2o;F]`.cn^]!l\B:jVGo?TWGZ+n&?+r;7?m2[2fbEjlc
+XN\7L\$tfhrqPN%Ga8*um9BBlZ=M'O2r+TUq]pSe^A[b0T.=bPol:9MdXV;qpVi%,q^dRSBrp<&
+*AUa!DVr0VkK]XG")SX#N$]Et*X`&=jFb/uN/3%8gi?>#?Z/S`=jrMhE^7;'Y.K'8]F+>U1XA2^
+o[A6;5QCZQFmIV,o?B3%(+`jHr8u7ngY1A[.sQ1kDr*UQ_86?l>k$[(%l-lg*hOib=']t!iJ/N#
+!h))CJgk$l77]Qr8/WpaC]GpbBedXkBnku#MVN)c7?Y=c6![$g"QNL8,[%&,,N8=I?[mLfTnfe`
+nk.N]BFg'[B\'7fQX"Qfmu8A%T9Ej0QH>M@UJ)<oR1Xs3gjfA&e70LEl<6$)35,.MS+60l++M@_
+Fejq=f</CsBC<H)=+CntHSWct%=p6N$W)BlN(/nF$&0^3$1!\!$#6<*(/hZ$HQ@B$:-.X847BhG
+UfVc/YJ0kUo7e3%n6McEdp$b(os)OYM]82E72:9"c.B.+0@"@9\H[%/oAblr\ibi#ASBVo<NB3)
+(=Hc\?07WP2"8SiCQKnO9PINVCdBTPGuWA(hgW1R6up3m.YBQsE3!n:d,oN6.qaR33'CE20h,k[
+VhM"s:-4FfT^m0YD7=rfh05%EW4_]D.kW>IcG^T,r6@Cm\Bl-nfQ?'dZT0[74nVc.9Ce[$mbn>.
+7j!0/"ndd,^5s'N\T$eS5,H:P3h.b!/idi^U9_o]BsdsN;W0F:8B/Ru)4<bq,,>'0AD]D0#EiC"
+?k+_GrV1C$^%Y\un-:%_TQntFf`(g?cf^mHmZC!\&HeLMT7!qX$$.]9i>982Xf^cVEt8'Spna<`
+U89]f\C4sQdn`2N4lg_Ym+D`$7gu+73GFn?3_qqtXBW(X#'Q+\0YnT,6jntt(_E)X'=B2Y$!.=Y
+gEjt1/R"7@U[Jdq_[ns#`"TS0;nYG3EC/d(er;WF-s[s!8^9otG#+Y]7MrW0b:gV$M"A`u`p6GA
+nd*!\eI*)le3$1e/JBJP78A)RrqY_W73!Rl,t-CqV]`n<`G'A:0uk\MA\a_O^`l6aM$+"#:oH)/
+&12g40a#ZO7ZKV%8Gu7CnZ)]Sah`l^Teb<K7?L.?LED!7_;O%c3]e7Z1OS2=-gEMk(u[n%Z,W-_
+j9`.a31u?5;,j,<3ptb2D'K9-`s@4GRIgV`)!#DeEm$$u3-N+N4EH+5MW`;.H0VB,&saMmo@[cK
+PqK>H#pg,gU1Gq`8D17XLCuHf+;bcb[93r1JXq5_fb[q9d4(u`EnFfU5siA;LC1=TilN)m"sgXe
+:4=r1M'W_lLe*g`42Ql]CD"0Q9eH!A>$;j`VBZg2]2D6A'X4lG@[5lW4)J03m_THZKkucB8OaKm
+k.r9KZm?D/JfT`[Mjl1b.j3Mfr3!a,=tNTZFSPu*<4E^/A&aaU/(Qufbc?<VK7>#eWJcT3.gucF
+:hsj)3qTnb$f8\7BOk7?$^M^@;TG;9M\]jk&2(G'AM,9XhWb9ra!J#Z"_%beKnQ*aU&&g:4,WNq
+B:cr4h4WERP6?au#-J=*-+(i-,!:]R[4m8Hh;F2!_A(5uSFAt9VeG'."35M._B8Ca8:.`J>k,%0
+lKW-?69V^bT*@Ln9?to2#TnY/;!CoCF#[oMX%,[85Q(#g='pAU4;_Y3R+lp]"TmP1qWTB0&i,8W
+aU(%hPJk&WS9<Cc["n`W5f<N\P>>/8k&g@RGB:nF>n[M>KcanV)7F>e'F,c^&9c_aJO?U,RL>C$
+52Sf$-AtoT1F^185%k'AJ4%UbFrOVjA<Cn?:if!`dq-i!i8Ci88Y%WarSr-1<i]&SMF\QsGkpHf
+UQp%]%mTurN^?fmF3:n5")RMS[0W.$MmAW=k6\6WmHkN\67),<imlhM!NndV))qjs_>9:gZEhVk
+A4jWZOMeuXB8r4.FY0'u#9%eR6_g7lk0ID%b>n<0%9-DeY-,<\Q5HR1-b)r\6(%^)k9f]g!SjD<
+MaVG'M2sn#\;#i.T)n7-g#nA!2*rG.Os6"cH50lZ1FNRZ6;J*]&H`1$%6$SZe)\mPi='=,X()+.
+_s2":P``B!6;LCLF6?)0RCQQ;$:MajfB(2:>e+m?:V;-$_Y3[5#P.,WT>'g3$ZX"j,6sY'WEX#f
+=2>>=CB6md_<KQYIuOqT<_+LTllq$R0p!2X,jeEQatUf#Ud9_J[:IT;fsc2*f][S&+6F;<_aC2)
+#P&bin?Rr!O[<nZS]0/_D.T.%J^,<dMZ3M!m`piqk,)8rfj%=ecYmH5Zfgc/^@T*GIB>1]jUY@K
+f3WNHj36ZC2f-]^p[6_Jcf]35g9i,#g/7Af>mV5Jn'7)K+GX,b!@tCV=gLTBqs\&q1>K56`a`(L
+5-4sPZ&G@_=n6C#p>o0Dpc.`To?\UuD@FWQWiYa&X&m73oc:[tE[eIihr7L'*OT@qMOGHmLJii^
+h4=;p'F'Kn6(Ci=Y%u>2il):"Q7Q1CB$G%ie@LRZJ,JISP%+ufbD/u[U7bjgic]o_Ih9FCF`>KS
+\K9d[m'^aTC_g8\7,hP<D^?dd;$YNedQ063HVEH%1;jHt[+$0ZrlM$2^`&!SUH\rV&;+S],Nllr
+W/dcPEKSA9+R/5l"pXq;qBZ?U(LMPe93AoUWN+N3MVYRE=_>g>rl1pA]Ik,m*-&n/BEAPe2O3Ki
+:Hka"@_kmM3/q/L^cYqo)Iuu@JTHVrl4Bhg;Bu<TM^O'QoCT&L#XE2kYX1Y!Eb3'&-q,>CJtW>W
+dfc&TI:V)ij6@TV^]P)U%4,(69n2<LH9p-4Z)"f"IJMukYJ'WJ^AL8k!'%^R&:Ni-N1]d62"^nt
+O&RqW:6hm8qO&%$+I-9Co61BUNgKlC]>=QgM@39,`0K,dhfMBsM)2\r;XoQA<.)<HYdeGulB[a5
+FmHd87nNp.JoZ'7KZCb_,#pSRjlXdT]6<RV5C3cEfBMYWs5oeh^ARQFY)$u,/0biO\r8Uhb0T=(
+"C/.q%2`_U)Hc\<Ri_ID$STG*%taW@UQ=8\qea3]LkI"Re?P,[`&QOu.ft*S7+0T;ar,8n6qT$t
+^jTIqr:JnX('=8p*#;\mU8gHl/W2676DYk4`:+D\P!<]qq]BP%$+Ydm3B4];-U",),M"<$;_eM-
+DuT-T,Sto.n.`FF[FDas(iR+\(7[_L)PKai\<?^tW!Xk^gc!#78Z1Q\h5%d\ir^iI?A0On_G"oV
+4cX;CiRMgZ8LCc5oO6.I-tsC"Dh+?c(L2j]nAI7Z$3UR<7GZ+FBW9q8BiISnLJT=knf;@MdWAbF
+H6s$:JM$8=?5*o1J<Z\37Zr7B\'5K>5R7?ROqq%'dpfX3'cMg.a@&IIMCi#o%/P`,>NPsBUZp6?
+GkE!p)6EGQ,8X8@]<(P$H0`>57[?J6Q[ia4Bj'%,d2IeZ\k[kigc8gN8"SC-M\XLF4japq5Nb`p
+F9J?Wq2baI`IhkTFpU6QX9:1'G!/E#iCnt@!b!QR2=;WoX$.mX$Q'"$c6R[cYU4K.q*c0:J-BN>
+R7H3IAk1'=Z&(cY`.1.S721hT7gnj)GUFk0]XejjAPR&tpP4?WF`S$`ilm4sdZo=K12RC2A<^HK
+e%q[L7DcPW`B_/@5Ih=m:S&dFR*Z2eT%p$WU3WsY6!B3R>u2,'7[sJiTg/h-rrr9thSgq@9;;Ie
+!!#SZ:.26O@"J@Y
+EndImage2
+SplineSet
+-1000 1680 m 25
+ 3000 1680 l 9
+ 3000 1470 l 25
+ -1000 1470 l 1049
+EndSplineSet
+Fore
+SplineSet
+0 1188 m 0
+ 51.9455073451 1422.31104171 210 1540 480 1540 c 3
+ 760 1540 945 1330 945 1100 c 3
+ 945 769.18 944 315 944 315 c 3
+ 944 63 670 -20 490 -20 c 3
+ 270 -20 0 75 0 315 c 3
+ 0 615 232.222252113 738.354286469 522 816 c 0
+ 705.525906995 865.175618569 945 866 945 866 c 1
+ 945 280 l 1
+ 945 28 1055 -24 1115 -24 c 7
+ 1182 -24 1260 -12 1260 -12 c 1025
+EndSplineSet
+EndChar
+
+StartChar: b
+Encoding: 98 98 87
+Width: 945
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+420 1540 m 4
+ 710 1540 945 1189 945 758 c 4
+ 945 327 710 -24 420 -24 c 4
+ 130 -24 -108.7611368 327.016411159 -105 758 c 4
+ -101.2388632 1188.98358884 130 1540 420 1540 c 4
+EndSplineSet
+Fore
+SplineSet
+0 2520 m 5
+ 0 0 l 5
+ 1 284 l 5
+ 95.9150390625 91.955078125 247 -24 420 -24 c 7
+ 710 -24 945 327 945 758 c 7
+ 945 1189 710 1540 420 1540 c 5
+ 247 1540 96 1416 1 1224 c 1037
+EndSplineSet
+EndChar
+
+StartChar: c
+Encoding: 99 99 88
+Width: 1008
+VWidth: -24
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+525 1540 m 4
+ 815 1540 1050 1189 1050 758 c 4
+ 1050 327 815 -24 525 -24 c 4
+ 235 -24 -3.7607421875 327.016601562 0 758 c 4
+ 3.7607421875 1188.98339844 235 1540 525 1540 c 4
+EndSplineSet
+Fore
+SplineSet
+1008.29199219 447.682617188 m 0
+ 986.670898438 188.625976562 796.33203125 -24 535.822265625 -24 c 0
+ 240.37890625 -24 0 326.659179688 0 758 c 0
+ 0 1189.34082031 240.37890625 1540 535.822265625 1540 c 4
+ 785.674804688 1540 938.762829362 1337.3684842 968.75 1093.14257812 c 1024
+EndSplineSet
+EndChar
+
+StartChar: d
+Encoding: 100 100 89
+Width: 945
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+945 2520 m 5
+ 945 0 l 5
+ 944 284 l 5
+ 849.084960938 91.955078125 698 -24 525 -24 c 7
+ 235 -24 0 327 0 758 c 7
+ 0 1189 235 1540 525 1540 c 5
+ 698 1540 849 1416 944 1224 c 1037
+EndSplineSet
+EndChar
+
+StartChar: q
+Encoding: 113 113 90
+Width: 945
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+945 -1004 m 5
+ 945 1516 l 5
+ 944 1232 l 5
+ 849.084960938 1424.04492188 698 1540 525 1540 c 7
+ 235 1540 0 1189 0 758 c 7
+ 0 327 235 -24 525 -24 c 5
+ 698 -24 849 100 944 292 c 1037
+EndSplineSet
+EndChar
+
+StartChar: p
+Encoding: 112 112 91
+Width: 945
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 -1004 m 5
+ 0 1516 l 1
+ 1 1232 l 1
+ 95.9150390625 1424.04492188 247 1540 420 1540 c 3
+ 710 1540 945 1189 945 758 c 3
+ 945 327 710 -24 420 -24 c 1
+ 247 -24 96 100 1 292 c 1033
+EndSplineSet
+EndChar
+
+StartChar: s
+Encoding: 115 115 92
+Width: 973
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+Image2: image/png 1166 -488 1803.56 91.8095 91.3151
+M,6r;%14!\!!!!.8Ou6I!!!!6!!!!9#Qau+!1N3s*rl9D<CoSE<&bI9Ph@_U>85-Tqu,`/)Ja(f
+bu8)aQX7TE,SCFR-p_<5Gf/8brX*QfnNbCmikCKcM==o1.E+$\4HD)7<)[d$4l$X\]6j"Seot6n
+-cAD@b2mY^Df7j)^YaO\a2`t9X/d?KDf9PI0/)b]mN*DjXM;K`e8"[>k9k%gStDW\(^cO#WDpI0
+e^kRpc";=3gHF'OTV*FU.23+uNfT739kHnG>lOHpr+*.U7+)#0.9A!)Jp#eFV^KZiQ!DO:XgYL>
+0g@n[f@Lg8THHoB`IWSkWMq?/@"qF'F)qF95n^#uYV>?mR4Km-)B.o+lMUVZM':pRpU;D>&55bk
+9Lq_$BJfV`q]pT;I"Vm4;L!H]p@^BL.k<+j*?>7rBt)iRgt^[i=BKfrI3lLlQPYJ+daEl*LZdg^
+daQYgHZsZ];AQ_(kN=msY-bRcc-;7?='&HT/M6)Gj\8HD'bqJ^rV^R#md?fbI=48&5S4P=!*KoX
+,j)n_a+m;!PK@@AZa5::K;#!4;,L2^St=coh-c2%NeUDKDCu=j\]1L;bfRs5$:>Fi0F-.bhB!64
+MX1`s^]hB\^V?ZTVQR&'_;Cpr`PFoEier_Q\W,s3JfKk"0?i>2hq:e"9dTSL59hj9nEB'Ai_jT/
+/9P>%&0g/pirR8rXK7?\;H%=?@tSlePEW&JX'K":Ocbd)((q6H;[AeZR08&%XoeF?a9W0:Jej)c
+62%.OV9[B3TqNXHN(,$^39"a?#n6_TL3p-A+!1_5U_qBOp1_mBR[Tb:*/Ij)>YlNU!Tiem(q@fk
+@K6O@YSYNFk7UKY3oW/r?r^2A@e]Qgd=hG2]tK[T+sNO:RB*BhS"#lR)]K`#?XKFnR9<d"m-X2J
+>-6.>+Qt's,u%',3*Yh0iBboXp$_t`V-7)-Za-l/8kMQC7qiL^dsQ8rr;8[8Jq='6OT"P4$mUlC
+$Ur:8'0.Zr/0m/X!$im<#.8F\OD'J"4ZtsObKI9+8u9B@;UFu6'e'VHZ9nHHi.,&JMl!_bP$k:5
+3/t;Q[?[8PS<B%eW,)O)FuVWJV5iR<@5;u.YHO?Sk2g5dA@2:hSK=Ein*W3<C2\$g)FB68_0TV%
+\[m6t]dR.I6Dj8p%_+o^RS9U4g0+W7!^J@k0>YLR.Or::S4!!W.kA8P=<eB.Os))=7N78[T<I^e
+eQ(2?N!rRHOORX46/>AN?E$hRMha][p9llcg!%osKd0n?*"7>8A4DLAl"N6f1Do=hR_hLe+=$,/
+f@U'$q=BB`ZtqY`jlI'_7^riG^]&ES#Qi8oX2*\bSK4V4ZmmNO*$a\u2A$dqq%fYS(-2NG;q(MM
+?juT+JQ@Cc)<$N,"OKfcEH,uC7Mr>`?ncP`+mF,1!a(R(cS,tJp^0iKrTrle^7W%M]&<)I&3(qU
+<i-oSrWb,4a;YV(dLlN[!!#SZ:.26O@"J@Y
+EndImage2
+SplineSet
+945.291992188 447.682617188 m 0
+ 923.670898438 188.625976562 733.33203125 -24 472.822265625 -24 c 0
+ 177.37890625 -24 -63 326.659179688 -63 758 c 0
+ -63 1189.34082031 177.37890625 1540 472.822265625 1540 c 0
+ 722.674804688 1540 884.9375 1335.79199219 925.752929688 1093.14257812 c 1024
+-2063 441.606445312 m 0
+ -2034.23339844 322.080078125 l 0
+ -1993.91015625 125.744140625 -1791.39648438 -24 -1548.16113281 -24 c 0
+ -1275.99121094 -24 -1054.71386719 163.4921875 -1054.71386719 393.952148438 c 0
+ -1054.71386719 624.411132812 -1275.99121094 811.904296875 -1548.16113281 811.904296875 c 8
+ -1619.70800781 811.904296875 -1517.70800781 811.904296875 -1589.46679688 811.904296875 c 16
+ -1829.92089844 811.904296875 -2025.38183594 975.178710938 -2025.38183594 1175.95214844 c 0
+ -2025.38183594 1376.72558594 -1829.92089844 1540 -1589.46679688 1540 c 0
+ -1411.98730469 1540 -1259.02050781 1451.04980469 -1191.06933594 1323.72558594 c 1
+ -1191.06933594 1323.72558594 -1165.87207031 1264.43847656 -1153.55078125 1175.95214844 c 1024
+EndSplineSet
+Fore
+SplineSet
+915.75 1149 m 0
+ 881.548828125 1309.90527344 739.669921875 1540 472.8203125 1540 c 7
+ 248.379882812 1540 42 1361.04980469 42 1149 c 3
+ 42 929 270.190429688 806.465820312 477 770 c 0
+ 683.809570312 733.534179688 972.75 632 972.75 379 c 3
+ 972.75 177 808.8203125 -24 472.8203125 -24 c 3
+ 158.8203125 -24 34.3056640625 227.60546875 0 389 c 1024
+EndSplineSet
+EndChar
+
+StartChar: e
+Encoding: 101 101 93
+Width: 1014
+VWidth: -24
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+525 1540 m 0
+ 727.185706 1540 902.637187456 1369.38703973 990.354441144 1120.00001295 c 1
+ 1028.45223182 1011.68500827 1050 888.510209359 1050 758 c 0
+ 1050 651.790122476 1035.72937027 550.438331669 1009.88172516 458.000013644 c 1
+ 930.839549288 175.323361222 743.536277304 -24 525 -24 c 0
+ 235 -24 -3.7607421875 327.016601562 0 758 c 0
+ 3.7607421875 1188.98339844 235 1540 525 1540 c 0
+EndSplineSet
+Fore
+SplineSet
+1014 433 m 1
+ 934.959960938 150.3203125 743.54 -24 525 -24 c 0
+ 235 -24 -3.7607421875 327.016601562 0 758 c 0
+ 3.7607421875 1188.98339844 235 1540 525 1540 c 0
+ 727.19 1540 892.1796875 1369.38964844 980 1120 c 1
+ 1019.859375 1006.81347656 1030 876 980 876 c 1
+ 13 876 l 1025
+EndSplineSet
+EndChar
+
+StartChar: h
+Encoding: 104 104 94
+Width: 944
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+420 1540 m 7
+ 710 1540 945 1305 945 1015 c 7
+ 945 725 710 490 420 490 c 7
+ 130 490 -105 725 -105 1015 c 7
+ -105 1305 130 1540 420 1540 c 7
+EndSplineSet
+Fore
+SplineSet
+0 2520 m 1
+ 0 0 l 1
+ 1 1068 l 17
+ 1 1329 211 1540 472 1540 c 5
+ 733 1540 944 1329 944 1068 c 3
+ 944 637 944 0 944 0 c 1024
+EndSplineSet
+EndChar
+
+StartChar: i
+Encoding: 105 105 95
+Width: 0
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0.5 2397.5 m 3
+ 29.75 2397.5 53 2374.25 53 2345 c 3
+ 53 2315.75 29.75 2292.5 0.5 2292.5 c 3
+ -28.75 2292.5 -52 2315.75 -52 2345 c 3
+ -52 2374.25 -28.75 2397.5 0.5 2397.5 c 3
+0 0 m 25
+ 0 1540 l 1049
+EndSplineSet
+EndChar
+
+StartChar: j
+Encoding: 106 106 96
+Width: 453
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+453.5 2397.5 m 3
+ 482.75 2397.5 506 2374.25 506 2345 c 3
+ 506 2315.75 482.75 2292.5 453.5 2292.5 c 3
+ 424.25 2292.5 401 2315.75 401 2345 c 3
+ 401 2374.25 424.25 2397.5 453.5 2397.5 c 3
+453 1540 m 1
+ 453 -55 l 17
+ 453 -210 328 -335 173 -335 c 1
+ 18 -335 -107 -210 -107 -55 c 9
+ -107 0 l 1049
+EndSplineSet
+EndChar
+
+StartChar: u
+Encoding: 117 117 97
+Width: 944
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+944 0 m 5
+ 944 1435 l 5
+ 943 448 l 21
+ 943 187 733 -24 472 -24 c 5
+ 211 -24 0 187 0 448 c 7
+ 0 879 0 1435 0 1435 c 1028
+EndSplineSet
+EndChar
+
+StartChar: l
+Encoding: 108 108 98
+Width: 0
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+Refer: 6 49 N 1 0 0 1 0 0 2
+EndChar
+
+StartChar: n
+Encoding: 110 110 99
+Width: 944
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1516 m 1
+ 0 0 l 1
+ 1 1068 l 17
+ 1 1329 211 1540 472 1540 c 5
+ 733 1540 944 1329 944 1068 c 3
+ 944 637 944 0 944 0 c 1024
+EndSplineSet
+EndChar
+
+StartChar: x
+Encoding: 120 120 100
+Width: 1034
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+Image2: image/png 2514 -2769 2714.61 96.7223 96.9878
+M,6r;%14!\!!!!.8Ou6I!!!!O!!!!A#Qau+!92D^&-)\:R7Te4<*0Gif4f&e<>Gi/Y#*8=g/@XQ
+CpJ]=Yf8qe"i?Ef6HEgcnH1%aJ.E:$a>/9r+,#U#LbTN-b-3-I$/7/OOq;4jNCK#6#EVs%;T`=g
+;PD>'H&o]6_p,mXrm*V)ZeYGjDs!-)6S_Q7TqUH,bEnWbRBa.B8K['Ujh5p/iq`3/B(E%)XPDT9
+Vm^2F\qI?0cH`jmlOk,CE\\80i6Cbr%E1`'VG5:CBoA\&)+b7"nBFABc$U@gdYko:\%lGY2IJ7U
+s&^V<XE-'<Kr,a8"B/qVLN=/N#^OS7ag!12d\KJ0TTpRX)Du9b\FHn<c[PcY2f!Y;A2-#)d=O;.
+i.JD=FVY//ZY.UE)`R3>DneG_q!c4Y'7]uR=$@$FOYGD;e^`:'2fIQC%L48\#92e2_[!E>R](ll
+3W.@UY`9=jQq:C6&t0#2kf4kn817]<B+@aH['6d=W2QY+bEbBmr:B=1[tU9hQl7YXbj7r(g/F@J
+9\<%.-+"/0:2E<@#GDeHXi$[^l%93O>-qsoa3C)4Y?ec;PQ1jj"g#KYBhoLB81UY!)F6tqAk#Z7
+7n0_VBFtPGW2**unJ(-0'EUlS[]N`@P*11dmQGjd6qW>pMkqDeg=f^I(.';_,S;Gu&S;\0)4;X,
+ZQGL^F$^$KG?!#2,h<YB9<"FSL>WVXeuT`(EBJXD&37:[%"UjK'Hmq?(r/0F/@TU?(dQ/6_BX]Q
+mo5O%%gT%sL-k*WUhS;TX]r7e/M4*)WqthD?eBsEe#(CMa,_g2OAN3Z&okrM,ag;AkbO3U`u:Wg
+^JggW^9f4uCEq2$8ZlC5HN!\_9d>?_8;WpG-'0j:U*A:m":9=2]_j)`<:>t!*/Hj:1ur7]>>#*Z
+M%>6F:l)569F#cpFG?m0qWb-[qXr=M=u(,9Ak:l')3M-8,=ZM([]O>sY!E>!E[f>\c[YSsmf*1^
+mTjOPfq/KH\Y-0<DW=4R3jc)n\WuEEj[NP1[Vb>:6k30^FX`g7[r9U5l-lPWp[5_<mFk:(2LY;P
+BC5i(nq!E30P-u:+5"Ga$d6]8Q7Q/oFQcOh0ed*Vp[2>F_W%<)/m5i6p[6S4<t?B:*8R'PRZ`hs
+7un];G:?g!CSEUtc>X!+T<79oe>Q6:I.BkTSinC8h=7XmlQdp^&g=K(&40%8\Ar=/S2mdcnqqlt
+H7mF?:RsOhr:oesa23fT2b:GdML%V.!&YsaqV]r,>IL9R):PHWgTkB`LCP?Cm9*Z#BTX+!k-8F:
+oWifh@M[IL74L'*Hfr\Frr)`/qsM(X0\?b)EMlKu!f?H`K*PNm1KkD<StoG(SC+fXM\Yp%qU235
+bUm,3'FmCYhgb\)4aZnDZYK4!eI,k_J8tW';V)/3(GGdMRrA(6a2\=PF6CgPj&r^#nRCGNq<+Bn
+UATk'jeP06=huG$_+D6S3I12Vkg?/,Y$=O.kF8bnfs7/1GKP4*mbL=\Y$F-bL^Sp;/@+$.:EN<>
+C=Oe0+//?hn%=:RX#G+^be\o:_or#6\T?Gb403DlUf%MaUc*]bIp?ISj,ZFumFuj&L(2R`$K243
+I%\l/J5bj7@u_TnC6"&]=*B;#Bk6H)n%W59Adt(N`-B+M"VW4Vi*I>?WNs-Zm1N3:<HK'>fpVmO
+emEq*p"*Msc'h9kn(=lIe:ZmN,N3Br*(/ot=)aD?'[@GTSo3Aqq(/JJge^rac3UZm1h_sRMns`@
+oCgpWj*0V-'m5@nB!$.;cH0W5[imm=2laK4lW.=:<jq($i4smZ]Wt(8Sd_/<)60>c1fgO_L.s4a
+8R:?83.`O8]Qpi$-.IY>kC-k.8EV=&Tr,ejoe&Oga^'^%$^$*Sa,V1LDr6SINh\%]!)<]T*)C0;
+bXCQ`i(n.SifPHU_M\spbCB037uSjR^_dXc$YDt&IMRbB:2k#<d"M29`-:*ea/,OcA&aHJ3u3c&
+ab\Yj8YRR\)A\H@A`\u=_D.mC\el("V:/=)P+^ga<WI6*?X-!.%4]_6rS`MRVGEgj?!Zic6A6/Y
+fs><9.Xu[sUh<]SOc^2HK`Q]5hcd$MNufpgjq'Ioni,EM_\4D\aKB&0%Oi\`-,6VIS)Z+t5a,:,
+&Ok[RM_Dg&9UC!@ANSD;<tVhZ>pP(;Fs'5tZ'SG!C'afH!5M!\8ju/P#/Q@ko($g;P."):8gQKV
+>&W3+d9"R1*]iQ/0>EIlK]IER7&Ci5;+g=QZB=u\6.#`EFtR.9N5UYm1Sb8@j2[5,T0GP8`Ns$m
+$?GNC=QlQ*VR,Um"K.HOj6upAoBeV_Y]^t.3.K$&6Foe'F+R4M>-^bl%Q`21?+P,\^3mJH9A7>_
+n])_Em@cn&W:2QM^jo"?-4,DIV9hA57RDetk1k!c_U.P2V^0Vc<5%N8FQ14F/HRhHfJ*9I!A3HP
+OKC^GDK-S2hL"]Sr^93R_[f!0cgH;WmG2F8L.XSH`iBmITW;S#:7_"ZlH5@hN_`S^/&+Z)Fk+a6
+:%I6q>e%Qeiq.r$quEn`jN3T#Y5[[lN/!\$>Eq<sq!`QWrRK(m=u:#DVri/*a3qHrnlG.1LQ-=p
+s**tI]6F4S<DcV5@A/b%]K(&D<*<hbY@"JUglG!t?;A)ril-gn[cjii]4pOFGuFO\:TKqaRs@$)
+6O!tSp5a]p4aAOK772?7=iHjF,MoNK5T9#ml3_3\o$Ystg=h_LikMU!jeo20.*%Ahqg2m#N#t<"
+dA9d>FmIU!3,h,"1*O]P8kPe2OV<#+"4+3<!6B_Gjhlj\"(I7q$Mjq$Da+-l;g0)7Vfd.4<E4_V
+"`\<_IRn[9\cd@I2'__ip[?]UjGGRbKRO'LRlBfWOWuW`=P=iE+%n2Q1nWr^+nb`sVk74^Y7H,2
+iqRN9KP#m>kFNi104*t-'&WG3qtBiq'4Tu/n0\DM/5D`sV%^W?lDqUFpJM\g$\C"XC7,t-KSS2]
+U9_';J.$4\oW6g8Ynn0hf^cXZ9'MO)nAHV>N9V5lGd;FMB2h0^<K.#MjH:s44LCg.Tb^ZIG50N+
+ISN+VqS]QC?Y3\_9.5LK*t18Dp[$`%G0Ok)q#VL\NW"W*Sgb7A1g%)E'/X9$FG?-4>`qqeZ^+#h
++g:+0UOqL*\;ocVgq@p8W3@t$>Z9O'0K0264Nc_*qEH?OZT(uR//S?e!!#SZ:.26O@"J@Y
+EndImage2
+Fore
+SplineSet
+0 0 m 29
+ 1004 1435 l 5
+ 518 739 l 29
+ 1034 0 l 5
+ 31 1435 l 1053
+EndSplineSet
+EndChar
+
+StartChar: k
+Encoding: 107 107 101
+Width: 1004
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1108 0 m 25
+ 545 975 l 25
+ 1004 1435 l 25
+ 1 431 l 25
+ 0 0 l 25
+ 0 2520 l 1049
+EndSplineSet
+EndChar
+
+StartChar: z
+Encoding: 122 122 102
+Width: 1034
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+30 1435 m 1
+ 1004 1435 l 1
+ 0 0 l 25
+ 1034 0 l 1049
+EndSplineSet
+EndChar
+
+StartChar: v
+Encoding: 118 118 103
+Width: 1101
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1101 1435 m 1
+ 578 0 l 1
+ 523 0 l 1
+ 0 1435 l 1029
+EndSplineSet
+EndChar
+
+StartChar: o
+Encoding: 111 111 104
+Width: 1055
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+525 1540 m 0
+ 815 1540 1050 1189 1050 758 c 0
+ 1050 327 815 -24 525 -24 c 0
+ 235 -24 -3.7607421875 327.016601562 0 758 c 0
+ 3.7607421875 1188.98339844 235 1540 525 1540 c 0
+EndSplineSet
+EndChar
+
+StartChar: r
+Encoding: 114 114 105
+Width: 840
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 0 m 25
+ 0 1540 l 25
+ 1 1120 l 17
+ 1 1352 188 1540 420 1540 c 1
+ 652 1540 840 1352 840 1120 c 9
+ 840 1065 l 1053
+EndSplineSet
+EndChar
+
+StartChar: f
+Encoding: 102 102 106
+Width: 1049
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+314 1 m 17
+ 314 1591 l 1
+ 874 1590 l 1
+ -106 1590 l 1
+ 314 1591 l 1
+ 315 2101 l 17
+ 315 2333 502 2521 734 2521 c 1
+ 966 2521 1154 2333 1154 2101 c 9
+ 1154 2046 l 1049
+EndSplineSet
+EndChar
+
+StartChar: t
+Encoding: 116 116 107
+Width: 875
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+875 335 m 25
+ 875 280 l 17
+ 875 125 750 0 595 0 c 1
+ 440 0 315 125 315 280 c 9
+ 315 1539 l 9
+ -105 1540 l 25
+ 875 1540 l 25
+ 315 1541 l 25
+ 315 1960 l 1049
+EndSplineSet
+EndChar
+
+StartChar: y
+Encoding: 121 121 108
+Width: 1101
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1435 m 1
+ 523 0 l 1
+ 578 0 l 1
+ 1101 1435 l 1
+ 1101 1435 579.341796875 0.939453125 579 0 c 0
+ 476.393554688 -281.908203125 315 -363 175 -363 c 1
+ 20 -363 -105 -238 -105 -83 c 1033
+EndSplineSet
+EndChar
+
+StartChar: w
+Encoding: 119 119 109
+Width: 1602
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1435 m 25
+ 385 0 l 25
+ 415 0 l 25
+ 786 1385 l 25
+ 816 1385 l 25
+ 1187 0 l 25
+ 1217 0 l 25
+ 1602 1435 l 1049
+EndSplineSet
+EndChar
+
+StartChar: yen
+Encoding: 165 165 110
+Width: 1654
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 708 m 25
+ 1654 708 l 1049
+0 1233 m 25
+ 1654 1233 l 1049
+EndSplineSet
+Refer: 21 89 N 1 0 0 1 0 0 2
+EndChar
+
+StartChar: cent
+Encoding: 162 162 111
+Width: 1008
+VWidth: -24
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+545 1755 m 25
+ 525 -234 l 1049
+EndSplineSet
+Refer: 88 99 N 1 0 0 1 0 0 2
+EndChar
+
+StartChar: mu
+Encoding: 181 181 112
+Width: 1155
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 -1004 m 17
+ 0 1435 l 0
+ 0 1435 1 879 1 448 c 3
+ 1 187 211 -24 472 -24 c 1
+ 733 -24 943 187 943 448 c 9
+ 944 1435 l 1
+ 945 268 l 1
+ 945 16 1055 -24 1115 -24 c 3
+ 1182 -24 1260 -12 1260 -12 c 1025
+EndSplineSet
+EndChar
+
+StartChar: sterling
+Encoding: 163 163 113
+Width: 1681
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1681 1835 m 25
+ 1681 1890 l 17
+ 1681 2238 1399 2520 1051 2520 c 1
+ 703 2520 420 2238 420 1890 c 9
+ 420 1381 l 1
+ 0 1380 l 1
+ 1050 1380 l 1
+ 420 1381 l 1
+ 420 420 l 1
+ 420 188 232 1 0 1 c 1
+ 0 0 l 1
+ 1681 0 l 1033
+EndSplineSet
+EndChar
+
+StartChar: m
+Encoding: 109 109 114
+Width: 1604
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1516 m 1
+ 0 0 l 1
+ 0.849609375 1068 l 17
+ 0.849609375 1329 179.349609375 1540 401.200195312 1540 c 1
+ 623.049804688 1540 802.400390625 1329 802.400390625 1068 c 3
+ 802.400390625 637 802.400390625 0 802.400390625 0 c 1
+ 802.400390625 0 803.399414062 637 803.399414062 1068 c 3
+ 803.399414062 1329 982.75 1540 1204.59960938 1540 c 1
+ 1426.45019531 1540 1604.95019531 1329 1604.95019531 1068 c 9
+ 1604 0 l 1049
+EndSplineSet
+EndChar
+
+StartChar: g
+Encoding: 103 103 115
+Width: 959
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Back
+SplineSet
+-196 -105 m 24
+ -196 -22 -196 -76 -196 0 c 0
+ -196 116 -102 210 14 210 c 1032
+-196 280 m 0
+ 113 280 364 155 364 0 c 0
+ 364 -155 113 -280 -196 -280 c 0
+ -505 -280 -756 -155 -756 0 c 0
+ -756 155 -505 280 -196 280 c 0
+-196 330 m 3
+ -14 330 134 182 134 0 c 3
+ 134 -182 -14 -330 -196 -330 c 0
+ -378 -330 -526 -182 -526 0 c 0
+ -526 182 -378 330 -196 330 c 3
+EndSplineSet
+Fore
+SplineSet
+158.723632812 104 m 1
+ 63.6171875 161.966796875 0 266.676757812 0 386 c 4
+ 0 535.353515625 99.666015625 661.810546875 236 702.372070312 c 1025
+463.900390625 1472 m 24
+ 463.900390625 1555 463.900390625 1426 463.900390625 1502 c 0
+ 463.900390625 1618 557.900390625 1712 673.900390625 1712 c 0
+ 692.563476562 1712 710.657226562 1709.56640625 727.881835938 1705 c 1024
+529.403320312 138.934570312 m 0
+ 837.227539062 112.002929688 1076.37792969 -34.3974609375 1062.86914062 -188.807617188 c 0
+ 1049.36035156 -343.217773438 788.420898438 -445.865234375 480.596679688 -418.934570312 c 0
+ 172.772460938 -392.002929688 -66.3779296875 -245.602539062 -52.869140625 -91.1923828125 c 0
+ -39.3603515625 63.2177734375 221.579101562 165.865234375 529.403320312 138.934570312 c 0
+338.967773438 1474.40429688 m 0
+ 538.571289062 1509.59960938 733.59375 1352.71875 773.817382812 1124.60058594 c 0
+ 813.15234375 901.517578125 690.073242188 691.8203125 497.9453125 649.755859375 c 0
+ 493.609375 648.806640625 489.23828125 647.942382812 484.833007812 647.166015625 c 0
+ 285.229492188 611.970703125 90.20703125 768.8515625 49.9833984375 996.969726562 c 0
+ 9.759765625 1225.08691406 139.365234375 1439.20898438 338.967773438 1474.40429688 c 0
+EndSplineSet
+EndChar
+
+StartChar: uni00A0
+Encoding: 160 160 116
+Width: 1680
+VWidth: 0
+Flags: HW
+LayerCount: 2
+Fore
+Refer: 28 32 N 1 0 0 1 0 0 2
+EndChar
+
+StartChar: uni25B3
+Encoding: 9651 9651 117
+Width: 2495
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1214.94956444 2556.98446897 m 0
+ 0 -36.9844689695 l 0
+ 2495.06592549 0.0494667713817 l 0
+ 1214.94956444 2556.98446897 l 0
+EndSplineSet
+EndChar
+
+StartChar: uni2196
+Encoding: 8598 8598 118
+Width: 2126
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 2364.5972011 m 0
+ 781.873325691 1251.72475852 l 1024
+0 2364.5972011 m 0
+ 1081.88003739 1540.37238009 l 1024
+0 2364.5972011 m 0
+ 1231.88339324 1684.69619088 l 0
+ 631.869969839 1107.40094774 l 0
+ 0 2364.5972011 l 0
+2125.54814578 155.402798905 m 0
+ 0 2364.5972011 l 1024
+EndSplineSet
+EndChar
+
+StartChar: uni2191
+Encoding: 8593 8593 119
+Width: 843
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+433.470478052 2816.78300867 m 0
+ 210.648006784 1400.04288896 l 1024
+433.470478052 2816.78300867 m 0
+ 631.944020353 1396.4271823 l 1024
+433.470478052 2816.78300867 m 0
+ 842.592027137 1394.61932897 l 0
+ 0 1401.85074229 l 0
+ 433.470478052 2816.78300867 l 0
+406.748788257 -296.783008672 m 0
+ 433.470478052 2816.78300867 l 1024
+EndSplineSet
+EndChar
+
+StartChar: uni2197
+Encoding: 8599 8599 120
+Width: 1845
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+1844.88106193 2488.81088771 m 0
+ 779.15322491 1447.12156887 l 1024
+1844.88106193 2488.81088771 m 0
+ 1142.12378562 1174.64778132 l 1024
+1844.88106193 2488.81088771 m 0
+ 1323.60906598 1038.41088755 l 0
+ 597.667944553 1583.35846264 l 0
+ 1844.88106193 2488.81088771 l 0
+0 31.1891122924 m 0
+ 1844.88106193 2488.81088771 l 1024
+EndSplineSet
+EndChar
+
+StartChar: uni2190
+Encoding: 8592 8592 121
+Width: 3001
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 1257.88320988 m 0
+ 1335.29680855 1026.15219081 l 1024
+0 1257.88320988 m 0
+ 1334.55518432 1493.84780919 l 1024
+0 1257.88320988 m 0
+ 1334.1843722 1727.69561839 l 0
+ 1335.66762066 792.304381615 l 0
+ 0 1257.88320988 l 0
+3000.63270215 1262.64130859 m 0
+ 0 1257.88320988 l 1024
+EndSplineSet
+EndChar
+
+StartChar: uni2192
+Encoding: 8594 8594 122
+Width: 3052
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+3051.88841024 1246.61583958 m 0
+ 1652.96320981 1486.73594212 l 1024
+3051.88841024 1246.61583958 m 0
+ 1648.63134281 1033.26405788 l 1024
+3051.88841024 1246.61583958 m 0
+ 1646.46540931 806.528115755 l 0
+ 1655.12914331 1713.47188424 l 0
+ 3051.88841024 1246.61583958 l 0
+0 1275.76952065 m 0
+ 3051.88841024 1246.61583958 l 1024
+EndSplineSet
+EndChar
+
+StartChar: uni2199
+Encoding: 8601 8601 123
+Width: 2163
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+0 128.097533085 m 0
+ 1159.4622347 997.944095915 l 1024
+0 128.097533085 m 0
+ 815.955055661 1326.09714231 l 1024
+0 128.097533085 m 0
+ 644.201466144 1490.1736655 l 0
+ 1331.21582422 833.867572719 l 0
+ 0 128.097533085 l 0
+2162.61705959 2391.90246691 m 0
+ 0 128.097533085 l 1024
+EndSplineSet
+EndChar
+
+StartChar: uni2193
+Encoding: 8595 8595 124
+Width: 833
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+442.350596256 -303.249523823 m 0
+ 624.707347613 1083.439669 l 1024
+442.350596256 -303.249523823 m 0
+ 208.235782538 1075.64538017 l 1024
+442.350596256 -303.249523823 m 0
+ 0 1071.74823576 l 0
+ 832.94313015 1087.33681342 l 0
+ 442.350596256 -303.249523823 l 0
+383.837990232 2823.24952382 m 0
+ 442.350596256 -303.249523823 l 1024
+EndSplineSet
+EndChar
+
+StartChar: uni2198
+Encoding: 8600 8600 125
+Width: 2302
+Flags: HW
+LayerCount: 2
+Fore
+SplineSet
+2302.43351021 84.2449552574 m 0
+ 1474.17581797 1248.4479797 l 1024
+2302.43351021 84.2449552574 m 0
+ 1155.95565395 936.869146785 l 1024
+2302.43351021 84.2449552574 m 0
+ 996.845571934 781.079730327 l 0
+ 1633.28589998 1404.23739616 l 0
+ 2302.43351021 84.2449552574 l 0
+0 2435.75504474 m 0
+ 2302.43351021 84.2449552574 l 1024
+EndSplineSet
+EndChar
+EndChars
+EndSplineFont

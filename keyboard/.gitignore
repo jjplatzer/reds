@@ -1,0 +1,11 @@
+/generated/*
+*.otf
+*.sfd~
+xcuserdata/
+.DS_Store
+
+*.xcworkspace/
+.gitkeep
+
+/ios/Local.xcconfig
+*.xcuserstate

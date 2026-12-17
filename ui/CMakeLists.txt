@@ -57,6 +57,18 @@ set_target_properties(stars PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER "com.jjplatzer.stars"
 )
 target_link_libraries(stars PRIVATE stars_ui)
+if(APPLE)
+    # Sibling executable launched only by the assigned STARS pane.
+    set(keyboard_helper "${CMAKE_CURRENT_BINARY_DIR}/reds-keyboard")
+    add_custom_command(OUTPUT "${keyboard_helper}"
+        COMMAND "${STARS_GO}" build -trimpath -o "${keyboard_helper}" ./usb
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/keyboard/tools"
+        DEPENDS ../keyboard/tools/usb/main.go ../keyboard/tools/go.mod
+        VERBATIM)
+    set_source_files_properties("${keyboard_helper}" PROPERTIES
+        GENERATED TRUE MACOSX_PACKAGE_LOCATION MacOS)
+    target_sources(stars PRIVATE "${keyboard_helper}")
+endif()
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/stars-$<CONFIG>.path"
     CONTENT "$<TARGET_FILE:stars>\n" NEWLINE_STYLE UNIX)
 # Profile-page styles and application UI fonts; STARS resources live in util/.

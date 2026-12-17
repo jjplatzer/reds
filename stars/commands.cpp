@@ -23,6 +23,18 @@ void Dcb::cancelCommand() {
   release();
 }
 
+void Dcb::keyboardControl(const QString& id) {
+  page_ = Page::Main;
+  scroll_ = 0;
+  if (id == "CHAR_SIZE") page_ = Page::CharSize;
+  if (id == "BRITE") page_ = Page::Brite;
+  if (id == "RNG_RING") active_ = "Ring spacing";
+  keyboardLeader_ = id == "LDR";
+  if (keyboardLeader_)
+    active_ =
+        radar_ && radar_->useTaisLeaderDirection() ? "LDR LEN" : "LDR DIR";
+}
+
 bool Dcb::key(const QString& key) {
   if (page_ == Page::Pref && radar_ && key != "Escape") return prefKey(key);
   if (key == "Escape") {
@@ -42,6 +54,14 @@ bool Dcb::key(const QString& key) {
   if (page_ == Page::TPA) return true;
   if (!adjusting()) return false;
   if (placingRings()) return true;
+  if (keyboardLeader_ && active_ == "LDR DIR" && input_.isEmpty() &&
+      key == " ") {
+    active_ = "LDR LEN";
+    return true;
+  }
+  if (keyboardLeader_ && active_ == "LDR LEN" && input_.isEmpty() &&
+      key == "Enter")
+    return true;
   if (key == "Backspace") {
     error_.clear();
     input_.chop(1);
@@ -93,6 +113,9 @@ QString STARSPane::preview() const {
   if (mode_ == Mode::Restriction) return response_ + "\nRESTR AREA\n" + input_;
   if (mode_ == Mode::Min) return response_ + "\nMIN\n" + input_;
   if (mode_ == Mode::CA) return response_ + "\nCA\n" + input_;
+  if (mode_ == Mode::Range) return response_ + "\nRANGE\n" + input_;
+  if (mode_ == Mode::Weather) return response_ + "\nWX\n" + input_;
+  if (mode_ == Mode::Maps) return response_ + "\nMAPS\n" + input_;
   if (mode_ == Mode::Multi)
     return response_ + "\nF" + input_.left(1) + '\n' +
            input_.mid(1).simplified().replace(' ', '\n');
@@ -165,7 +188,7 @@ void STARSPane::slew(QPointF mouse, QSizeF size) {
   const auto digit = explicitLeader ? input_.mid(1) : input_;
   if ((explicitLeader || mode_ == Mode::None) && digit.size() == 1 &&
       digit.front().isDigit()) {
-    const int direction = QStringLiteral("89632147").indexOf(digit);
+    const int direction = leaderKeypad(abcDirection_).indexOf(digit);
     const auto track = traffic_.tracks().constFind(endpoint.track);
     if (direction < 0 && digit != "5")
       response_ = "FORMAT";
@@ -210,6 +233,42 @@ void STARSPane::setTracks(QMap<QString, Track> tracks) {
     input_.clear();
     response_.clear();
   }
+}
+
+bool STARSPane::keyboardKey(const QString& id) {
+  // Only translate named physical switches. Unknown and unimplemented
+  // switches must never insert their printed legends into a command.
+  if (id.size() == 1 && id.front() >= 'A' && id.front() <= 'Z') return key(id);
+  if (id.size() == 5 && id.startsWith("NUM_") && id.back() >= '0' &&
+      id.back() <= '9') {
+    const bool direction =
+        input_.isEmpty() || (mode_ == Mode::Multi && input_ == "L");
+    const bool handled = key(id.right(1));
+    if (direction) abcDirection_ = true;
+    return handled;
+  }
+  static const QMap<QString, QString> bindings{
+      {"MULTI_FUNC", "F7"},    {"CA", "F11"},
+      {"F12", "F12"},          {"MIN", "End"},
+      {"CLEAR", "Escape"},     {"ENTER", "Enter"},
+      {"SPACE", " "},          {"BACK_SPACE", "Backspace"},
+      {"DELTA", "△"},          {"DOT", "."},
+      {"ASTERISK", "*"},       {"IFR_+", "+"},
+      {"VFR_/", "/"},          {"CNTR", "Ctrl+F2"},
+      {"PREF_SET", "Ctrl+F12"}};
+  if (auto it = bindings.constFind(id); it != bindings.cend()) return key(*it);
+  if (id == "BRITE" || id == "CHAR_SIZE" || id == "RNG_RING" || id == "LDR") {
+    if (!showDcb_) return false;
+    dcb_.cancelCommand();
+    key("Escape");
+    dcb_.keyboardControl(id);
+    return true;
+  }
+  if (id != "RANGE" && id != "WX" && id != "MAPS") return false;
+  dcb_.cancelCommand();
+  key("Escape");
+  mode_ = id == "RANGE" ? Mode::Range : id == "WX" ? Mode::Weather : Mode::Maps;
+  return true;
 }
 
 bool STARSPane::key(const QString& key) {
@@ -293,7 +352,50 @@ bool STARSPane::key(const QString& key) {
     const bool delta = QStringLiteral("`\u0300△∆Δ\u0080").contains(key);
     if (!delta && !key.front().isPrint()) return false;
     if (input_.isEmpty()) response_.clear();
+    if (input_.isEmpty() || (mode_ == Mode::Multi && input_ == "L"))
+      abcDirection_ = false;
     input_ += delta ? QString(QChar(0x80)) : key.toUpper();
+    return true;
+  }
+  if (mode_ == Mode::Range || mode_ == Mode::Maps || mode_ == Mode::Weather) {
+    const int value = input_.toInt();
+    auto& levels = prefs_.displayWeatherLevel;
+    response_.clear();
+    if (mode_ == Mode::Range && value >= 6 && value <= 512) {
+      range_ = value;
+    } else if (mode_ == Mode::Maps &&
+               (input_ == "△" || input_ == QChar(0x80))) {
+      clearMaps();
+    } else if (mode_ == Mode::Maps && maps_.contains(value)) {
+      try {
+        toggleMap(value);
+      } catch (const std::exception& e) {
+        response_ = QString::fromUtf8(e.what());
+      }
+    } else if (mode_ == Mode::Weather && input_ == "C") {
+      levels.fill(false);
+      previousWeather_.reset();
+    } else if (mode_ == Mode::Weather && input_ == "A") {
+      if (previousWeather_ &&
+          std::ranges::all_of(levels, [](bool on) { return on; })) {
+        levels = *previousWeather_;
+        previousWeather_.reset();
+      } else {
+        previousWeather_ = levels;
+        levels.fill(true);
+      }
+    } else if (mode_ == Mode::Weather && !input_.isEmpty() &&
+               input_[0] >= '1' && input_[0] <= '6' &&
+               (input_.size() == 1 ||
+                (input_.size() == 2 &&
+                 (input_[1] == 'E' || input_[1] == 'I')))) {
+      auto& on = levels[input_[0].digitValue() - 1];
+      on = input_.size() == 1 ? !on : input_[1] == 'E';
+      previousWeather_.reset();
+    } else
+      response_ = "FORMAT";
+    mode_ = Mode::None;
+    input_.clear();
     return true;
   }
   if (mode_ == Mode::Restriction) {
