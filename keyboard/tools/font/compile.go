@@ -10,7 +10,7 @@ import (
 
 // Compile the original stroke master in a temporary directory. Never expand
 // the extended master (custom symbols are already represented by contours).
-func compile(sfd, ff string) (string, func(), error) {
+func compile(sfd, ff string, width int) (string, func(), error) {
 	dir, e := os.MkdirTemp("", "gorton-native-*")
 	if e != nil {
 		return "", func() {}, e
@@ -52,7 +52,7 @@ Save($2)
 	if b, e := sub.CombinedOutput(); e != nil {
 		return fail(fmt.Errorf("FontForge subset: %w\n%s", e, b))
 	}
-	cmd := exec.Command(exe, "-lang=ff", "-script", "generateStrokes.ff", "native.sfd")
+	cmd := exec.Command(exe, "-lang=ff", "-script", "generateStrokes.ff", "native.sfd", fmt.Sprint(width))
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	b, e := cmd.CombinedOutput()

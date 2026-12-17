@@ -1,9 +1,12 @@
+STROKE ?= 480
 PHOTO ?= $(HOME)/Downloads/stars_keyboard.png
 .PHONY: font test layout fit
 font:
-	go -C tools run ./font -sfd ../assets/fonts/GortonDigital.sfd -ff ../assets/fonts/generateStrokes-native.ff -padding 2
+	go -C tools run ./font -sfd ../assets/fonts/GortonDigital.sfd -ff ../assets/fonts/generateStrokes-native.ff -padding 2 -stroke $(STROKE)
+	go -C tools run ./layout -reflow -atlas ../generated/fonts/gorton.json -out ../generated/fonts
 test: font
-	go -C tools test ./...
+	go -C tools test -count=1 ./...
+layout: STROKE = 420
 layout: font
 	go -C tools run ./layout -image "$(PHOTO)" -atlas ../generated/fonts/gorton.json
 fit:

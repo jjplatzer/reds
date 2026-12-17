@@ -3,7 +3,7 @@ import AppKit
 import MetalKit
 
 func data(_ file: String) throws -> Data { try Data(contentsOf: URL(fileURLWithPath: file)) }
-let layout = try JSONDecoder().decode(Layout.self, from: data("assets/layout/stars.json"))
+let layout = try JSONDecoder().decode(Layout.self, from: data("generated/fonts/stars.json"))
 let info = try JSONDecoder().decode(Atlas.self, from: data("generated/fonts/gorton.json"))
 precondition(layout.keys.count == 84 && info.glyphs.count == 49)
 for (i, key) in layout.keys.enumerated() {

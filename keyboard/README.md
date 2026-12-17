@@ -34,6 +34,14 @@ The bundled helper talks directly to macOS usbmuxd at `/var/run/usbmuxd`. It enu
 Messages are newline-delimited UTF-8. The helper sends `REDS/1`, expects `READY/1`, then sends `pane <title>`. The iPad sends `key <switch ID>`, `wheel 1`, `wheel -1` and periodic `ping`. The helper answers `pong` and forwards input over a private process pipe. Disconnected input is discarded. Desktop commands are suppressed during modal dialogs and while the pane menu is open.
 
 ## Assets and validation
+### ExtraHeavy trial
+
+Run `make -C keyboard preview test STROKE=480` from the repository root. Compare 420 (original Heavy), 460, 480 (default) and 500. For iPad builds, set the user-defined Xcode build setting `STROKE` or pass `STROKE=460` to xcodebuild. Rebuild the app for each comparison. The supported range is 420–500 font units.
+
+FontForge expands the SFD centerlines at the selected width. The custom one and arrows use an outward vector offset of half the stroke difference from Heavy before rasterization. The asterisk, dot and triangle retain their Medium outlines and raster scale. The build reflows the checked-in centered layout into `generated/fonts/stars.json` using the selected atlas widths. Text height, tracking, leading and keypad center offsets stay fixed. Photo registration uses the 420 reference.
+
+The mask tests check for lost counters, clipping and ink collisions. The keypad 7 already touches its arrow at 420. To preserve its composition, the test allows up to the original 52 overlapping samples on a 600 samples per pitch grid. At 480 this measured 31 samples. No other overlaps were detected.
+
 ### Crown-centered typography trial
 
 The final Go pass centers the ink block on the symmetric crown. Text uses a cap height of 0.18 key pitches, tracking of 0.018 and a line gap of 0.04. Each row is centered separately. Arrow and digit pairs move together. All 265 placements preserve atlas proportions. The solid dot diameter decreases by the Heavy-to-Medium stroke difference of 105 font units. The photo overlay and IoU report describe the registration step before centering. Use the Metal preview to judge the final typography.
@@ -48,7 +56,7 @@ git restore --source=HEAD -- keyboard/assets/layout/stars.json keyboard/tools/in
 
 The supplied REDS Go reconstruction tools use the photograph for offline registration. The app takes its enclosure, switch IDs, geometry, colors and individual legend placements from [stars.json](assets/layout/stars.json). The same layout drives drawing and touch tests. A future board needs its own layout and desktop command bindings. Photo registration is specific to this reference.
 
-The Xcode build phase runs `make font`. Go and native FontForge scripting produce temporary outlines and pack 49 masks into a 512 × 389 R8Unorm texture with two pixels of padding. Glyph keys are canonical Unicode IDs. U+002A, U+2022 and U+25B3 use Medium and the others use Heavy. The app bundles the layout, atlas metadata and 199,168 mask bytes. It performs no legend font rasterization and includes no OTF. The Metal renderer instances a shared keycap mesh and legend quads, animates travel and pauses drawing at rest.
+The Xcode build phase runs `make font`. Go and native FontForge scripting produce temporary outlines and pack 49 masks into a width-dependent R8Unorm texture with two pixels of padding. Glyph keys are canonical Unicode IDs. U+002A, U+2022 and U+25B3 use Medium and the others use the selected stroke. The app bundles the layout, atlas metadata and the raw mask bytes. It performs no legend font rasterization and includes no OTF. The Metal renderer instances a shared keycap mesh and legend quads, animates travel and pauses drawing at rest.
 
 Run these checks from the repository root on macOS with a Metal device. The link test uses local port 9876.
 

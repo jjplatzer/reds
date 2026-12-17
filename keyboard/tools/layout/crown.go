@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"math"
+	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
@@ -58,4 +60,32 @@ func centerCrown(k *Key, atlas asset.Atlas) {
 		}
 		y += capHeight + leading
 	}
+}
+
+// A build never needs the photograph. Retain the calibrated compositions
+// and heights and re-center each line with the new native ink widths.
+func reflowBoard(root, path, out string) error {
+	var l Layout
+	var a asset.Atlas
+	if err := asset.ReadJSON(filepath.Join(root, "assets/layout/stars.json"), &l); err != nil {
+		return err
+	}
+	if err := asset.ReadJSON(path, &a); err != nil {
+		return err
+	}
+	for i := range l.Keys {
+		k := &l.Keys[i]
+		for j, g := range k.Legends {
+			r := a.Glyphs[g.ID].Rect
+			if r[2] <= 0 || r[3] <= 0 {
+				return fmt.Errorf("invalid atlas glyph %s", g.ID)
+			}
+			k.Legends[j].InkSize[0] = g.InkSize[1] * float64(r[2]) / float64(r[3])
+		}
+		centerCrown(k, a)
+	}
+	if err := validate(l); err != nil {
+		return err
+	}
+	return asset.WriteJSON(filepath.Join(out, "stars.json"), l)
 }

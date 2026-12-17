@@ -65,7 +65,11 @@ func run() error {
 	out := flag.String("out", "", "layout output directory")
 	atlasPath := flag.String("atlas", "", "packed atlas metadata")
 	measurePath := flag.String("measurements", "", "photo measurements JSON")
+	reflow := flag.Bool("reflow", false, "apply atlas metrics to the centered board without a photograph")
 	flag.Parse()
+	if *reflow {
+		return reflowBoard(*root, *atlasPath, *out)
+	}
 	if *path == "" {
 		return fmt.Errorf("-image is required")
 	}

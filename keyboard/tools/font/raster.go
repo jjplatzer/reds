@@ -114,8 +114,12 @@ func raster(s sfnt.Segments, scale float64) (*image.Gray, [4]float64, error) {
 	}
 	return gray.SubImage(r).(*image.Gray), [4]float64{x0 + float64(r.Min.X), y0 + float64(r.Min.Y), x0 + float64(r.Max.X), y0 + float64(r.Max.Y)}, nil
 }
-func rasterAll(h, m string, g asset.Geometry, all bool, capPx int) ([]asset.Bitmap, asset.Atlas, error) {
+func rasterAll(h, m string, g asset.Geometry, all bool, capPx, width int) ([]asset.Bitmap, asset.Atlas, error) {
 	a := asset.Atlas{Font: "GortonDigital", DefaultWeight: "Heavy", Texture: "gorton.r8", Format: "R8Unorm", CapHeight: capPx}
+	a.Stroke = width
+	if width > 420 {
+		a.DefaultWeight = "ExtraHeavy"
+	}
 	heavy, e := load(h)
 	if e != nil {
 		return nil, a, e
@@ -154,6 +158,9 @@ func rasterAll(h, m string, g asset.Geometry, all bool, capPx int) ([]asset.Bitm
 		var advance float64
 		o, ok := g.Weights[w][id]
 		if !all && ok { // The stored contour inventory explicitly identifies custom glyphs.
+			if w == "Heavy" && width > 420 {
+				o = offset(o, float64(width-420)/2)
+			}
 			seg, e = custom(o)
 			advance = o.Advance
 		} else {
@@ -169,15 +176,46 @@ func rasterAll(h, m string, g asset.Geometry, all bool, capPx int) ([]asset.Bitm
 		if e != nil {
 			return nil, a, fmt.Errorf("%s: %w", id, e)
 		}
-		im, bounds, e := raster(seg, scale)
+		glyphScale := scale
+		if w == "Medium" {
+			glyphScale = float64(capPx) / 2940
+		}
+		im, bounds, e := raster(seg, glyphScale)
 		if e != nil {
 			return nil, a, fmt.Errorf("%s: %w", id, e)
 		}
-		meta := asset.Glyph{InkBounds: bounds, Advance: advance * scale}
+		meta := asset.Glyph{InkBounds: bounds, Advance: advance * glyphScale}
 		if w != "Heavy" {
 			meta.Weight = w
 		}
 		out = append(out, asset.Bitmap{ID: id, Mask: im, Glyph: meta})
 	}
 	return out, a, nil
+}
+
+// Move the sampled boundary of each solid Heavy contour outward in font
+// units. Adjacent offset lines meet at the angle bisector. Cap the miter
+// at sharp corners. Compound strokes of the hooked one retain their union.
+func offset(o asset.Outline, radius float64) asset.Outline {
+	for _, c := range o.Contours {
+		area := 0.
+		normals := make([]asset.Point, len(c))
+		for i, p := range c {
+			q := c[(i+1)%len(c)]
+			area += p[0]*q[1] - p[1]*q[0]
+			x, y := q[1]-p[1], p[0]-q[0]
+			if d := math.Hypot(x, y); d > 0 {
+				normals[i] = asset.Point{x / d, y / d}
+			}
+		}
+		for i := range c {
+			a, b := normals[(i+len(c)-1)%len(c)], normals[i]
+			m := math.Copysign(radius, area) / math.Max(.5, 1+a[0]*b[0]+a[1]*b[1])
+			for j := range c[i] {
+				c[i][j] += m * (a[j] + b[j])
+			}
+		}
+	}
+	o.Advance += 2 * radius
+	return o
 }

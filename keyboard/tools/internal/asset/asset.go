@@ -35,6 +35,7 @@ type Glyph struct {
 type Atlas struct {
 	Font          string           `json:"font"`
 	DefaultWeight string           `json:"defaultWeight"`
+	Stroke        int              `json:"stroke"`
 	Texture       string           `json:"texture"`
 	Format        string           `json:"format"`
 	Size          [2]int           `json:"size"`

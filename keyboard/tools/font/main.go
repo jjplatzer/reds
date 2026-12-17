@@ -18,6 +18,7 @@ func main() {
 }
 func run() error {
 	root := flag.String("root", "..", "keyboard directory")
+	width := flag.Int("stroke", 420, "native stroke in font units (420–500)")
 	heavy := flag.String("heavy", "", "existing Heavy OTF (recommended first build)")
 	medium := flag.String("medium", "", "existing Medium OTF; optional with native mode")
 	sfd := flag.String("sfd", "", "original, unmodified native stroke SFD")
@@ -29,6 +30,9 @@ func run() error {
 	pad := flag.Int("padding", 4, "zero-coverage padding per side")
 	allOTF := flag.Bool("all-otf", false, "use symbols from validated final OTFs instead of JSON")
 	flag.Parse()
+	if *width < 420 || *width > 500 || (*heavy != "" && *width != 420) {
+		return fmt.Errorf("stroke must be 420–500 and requires the native SFD for ExtraHeavy")
+	}
 	if *capPx < 8 || *capPx > 256 || *size < 64 || *size > 2048 || *pad < 1 || *pad > 32 {
 		return fmt.Errorf("invalid cap/size/padding")
 	}
@@ -45,7 +49,7 @@ func run() error {
 		if *sfd == "" || *ff == "" {
 			return fmt.Errorf("provide -heavy or both -sfd and -ff (original unmodified sources)")
 		}
-		h, cleanup, e := compile(*sfd, *ff)
+		h, cleanup, e := compile(*sfd, *ff, *width)
 		if e != nil {
 			return e
 		}
@@ -58,7 +62,7 @@ func run() error {
 			return e
 		}
 	}
-	items, a, e := rasterAll(*heavy, *medium, geom, *allOTF, *capPx)
+	items, a, e := rasterAll(*heavy, *medium, geom, *allOTF, *capPx, *width)
 	if e != nil {
 		return e
 	}

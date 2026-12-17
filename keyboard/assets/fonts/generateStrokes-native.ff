@@ -1,11 +1,11 @@
 #!/usr/local/bin/fontforge
 Open($1)
 
-strokeWidths = [210, 280, 315, 420]
+strokeWidths = [Strtol($2)]
 mainFontName = "GortonDigitalSTARS"
 familyName = "Gorton Digital STARS"
-strokeNames = ["Light", "Regular", "Medium", "Heavy"]
-weightNames = [300, 400, 500, 700]
+strokeNames = ["ExtraHeavy"]
+weightNames = [800]
 
 strokeIndex = 0
 while (strokeIndex < SizeOf(strokeWidths))
