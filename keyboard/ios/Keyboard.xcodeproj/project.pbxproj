@@ -5,7 +5,7 @@
  objects = {
   100000000000000000000001 = {isa = PBXProject; attributes = {LastUpgradeCheck = 1600;}; buildConfigurationList = 100000000000000000000002; compatibilityVersion = "Xcode 16.0"; developmentRegion = en; knownRegions = (en, Base); mainGroup = 100000000000000000000003; productRefGroup = 100000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (100000000000000000000005,);};
   100000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000006,100000000000000000000007,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
-  100000000000000000000003 = {isa = PBXGroup; children = (100000000000000000000008,100000000000000000000004,); sourceTree = "<group>";};
+  100000000000000000000003 = {isa = PBXGroup; children = (100000000000000000000008,100000000000000000000015,100000000000000000000016,100000000000000000000004,); sourceTree = "<group>";};
   100000000000000000000004 = {isa = PBXGroup; children = (100000000000000000000009,); name = Products; sourceTree = "<group>";};
   100000000000000000000005 = {isa = PBXNativeTarget; buildConfigurationList = 100000000000000000000010; buildPhases = (100000000000000000000011,100000000000000000000012,); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (100000000000000000000008,); name = Keyboard; productName = Keyboard; productReference = 100000000000000000000009; productType = "com.apple.product-type.application";};
   100000000000000000000006 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-Onone";};};
@@ -18,6 +18,7 @@
   100000000000000000000013 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = 100000000000000000000015; buildSettings = {};};
   100000000000000000000014 = {isa = XCBuildConfiguration; name = Release; baseConfigurationReference = 100000000000000000000015; buildSettings = {};};
   100000000000000000000015 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Keyboard.xcconfig; sourceTree = SOURCE_ROOT;};
+  100000000000000000000016 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = SOURCE_ROOT;};
  };
  rootObject = 100000000000000000000001;
 }

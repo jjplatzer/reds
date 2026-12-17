@@ -6,3 +6,6 @@ xcuserdata/
 
 *.xcworkspace/
 .gitkeep
+
+/ios/Local.xcconfig
+*.xcuserstate

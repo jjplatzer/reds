@@ -6,7 +6,7 @@ The iPad runs a foreground Swift app. A macOS STARS window owns the USB connecti
 
 1. Install Xcode 16 or newer with iPadOS and Metal development tools. Install Go and FontForge with `brew install go fontforge`. Only the iPad asset build needs FontForge. Use `xcodebuild -downloadComponent MetalToolchain` if Xcode reports a missing Metal compiler.
 2. Build REDS with `./build.sh --build-only` from the repository root. CMake builds the Go helper and puts `reds-keyboard` next to the executable inside `stars.app`. Keep them together.
-3. Open `keyboard/ios/Keyboard.xcodeproj`. In Signing & Capabilities choose your team and change the bundle identifier if necessary. Connect a trusted iPad running iPadOS 17 or later by USB data cable, enable Developer Mode and run the Keyboard scheme on the device.
+3. Create the ignored `keyboard/ios/Local.xcconfig` with `DEVELOPMENT_TEAM = YOUR_TEAM_ID` and optionally `PRODUCT_BUNDLE_IDENTIFIER = your.unique.identifier` on a separate line. Open `keyboard/ios/Keyboard.xcodeproj`. Connect a trusted iPad running iPadOS 17 or later by USB data cable, enable Developer Mode and run the Keyboard scheme on the device.
 4. In the desired STARS window choose **Assign USB Keyboard** from the hamburger menu. Check that the iPad shows that window's name. Choosing the entry again disconnects it. Assigning from another window transfers control. Assignment is local to the session and survives focus changes. It is independent of adaptation and PREF sets.
 5. For a hardware check, disable Wi-Fi, type a command, slew with the mouse, try two simultaneous touches and adjust a DCB control with the wheel. Test reassignment with two windows, cable removal and reconnection. Keep the app in the foreground.
 
