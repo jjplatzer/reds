@@ -317,6 +317,60 @@ class DisplayTest : public QObject {
                    pane.screen({-.20 + .10 * i, 0}, {1600, 1000}).toPoint()),
                qRgb(0, 0, 0));
   }
+  void ssaRedCheck() {
+    STARSPane pane;
+    auto& prefs = pane.preferences();
+    prefs.brightness.rangeRings = prefs.brightness.compass = 0;
+    prefs.ssaFields = {"TIME"};
+    pane.setRecordingTime("1234/56");
+    for (bool setB : {false, true}) {
+      Fonts fonts(setB);
+      std::unique_ptr<Native> native;
+      if (qEnvironmentVariableIsSet("STARS_TEST_DISPLAY"))
+        native = std::make_unique<Native>(setB);
+      for (int size = 0; size < 6; ++size) {
+        prefs.charSize.lists = size;
+        const auto& font = fonts.sizes[size];
+        const int w = font.width, h = font.lineHeight;
+        const int top = 100 - h / 2;
+        const int dx = (w - 7) / 2, dy = (h - 7) / 2;
+        CmdBuffer cb;
+        pane.draw(cb, fonts, 1600, 1000, 1600, 1000, 0);
+        const auto* one = font.glyph('1');
+        QVERIFY(one);
+        QVERIFY(std::ranges::any_of(cb.fontPoints(), [&](const auto& v) {
+          return v.x == 80 + one->offsetX && v.y == 100 + h + one->offsetY;
+        }));
+        const auto points = cb.coloredPoints();
+        QVERIFY(std::ranges::any_of(cb.commands(), [&](const auto& cmd) {
+          if (cmd.op != Op::ColoredTriangles || cmd.vertexCount != 32)
+            return false;
+          auto p = points.subspan(cmd.vertexOffset, 32);
+          return p[0].x == 80 && p[0].y == top && p[6].x == 80 + w &&
+                 p[6].y == top + h && p[16].x == 80 + dx && p[16].y == top + dy;
+        }));
+        if (!native) continue;
+        for (int scale : {1, 2}) {
+          auto image = native->render(pane, scale);
+          for (int y = -scale; y < (h + 1) * scale; ++y)
+            for (int x = -scale; x < (w + 1) * scale; ++x) {
+              const int col = (x + scale) / scale - 1,
+                        row = (y + scale) / scale - 1;
+              const int tx = col - dx, ty = row - dy;
+              const bool red =
+                  ty >= 0 && ty < 7 && std::abs(tx - 3) <= 3 - ty / 2;
+              const bool green =
+                  col >= 0 && col < w && row >= 0 && row < h &&
+                  (col == 0 || col == w - 1 || row == 0 || row == h - 1);
+              QCOMPARE(image.pixel(80 * scale + x, top * scale + y),
+                       red     ? qRgb(204, 0, 0)
+                       : green ? qRgb(0, 204, 0)
+                               : qRgb(0, 0, 0));
+            }
+        }
+      }
+    }
+  }
   void ssaAirportRows() {
     if (!qEnvironmentVariableIsSet("STARS_TEST_DISPLAY"))
       QSKIP("Requires native SDL GPU access");
@@ -332,7 +386,7 @@ class DisplayTest : public QObject {
     prefs.brightness.compass = 0;
     prefs.ssaFields = {"TIME"};
     const int line = native.fonts.sizes[prefs.charSize.lists].lineHeight;
-    const QRect region(80, 110, 400, 3 * line);
+    const QRect region(80, 100 + line, 400, 3 * line);
     pane.setRecordingTime(
         "2256/00 30.04\nJFK 30.04A LGA 29.90A EWR 30.09A\nTEB 29.99A");
     const auto expected = native.render(pane, 1).copy(region);
@@ -363,8 +417,8 @@ class DisplayTest : public QObject {
     prefs.brightness.compass = 0;
     prefs.ssaFields.insert("RANGE");
     const int height = native.fonts.sizes[1].lineHeight;
-    const QRect wx(80, 110, 200, height), time = wx.translated(0, height),
-                                          range = time.translated(0, height);
+    const QRect wx(80, 100 + height, 200, height),
+        time = wx.translated(0, height), range = time.translated(0, height);
     // Use the same bitmap font to get the exact expected glyph mask for the six
     // slots.
     pane.setRecordingTime("    2    (4)   (6)");
@@ -412,7 +466,7 @@ class DisplayTest : public QObject {
     pane.setWeather(pictures);
     const int lineHeight = native.fonts.sizes[1].lineHeight;
     const QRect echoes(450, 370, 700, 260),
-        status(80, 110 + 2 * lineHeight, 110, lineHeight);
+        status(80, 100 + 3 * lineHeight, 110, lineHeight);
     Dcb filters;
     filters.radar(&pane);
     QVERIFY(click(filters, "SSA\nFILTER"));
@@ -856,8 +910,6 @@ class DisplayTest : public QObject {
       auto initial = native.render(pane, scale);
       QCOMPARE(brightest(initial.copy(north)), 0);
       // Default SSA is centered at (85,100); it is the only scope content.
-      auto symbol =
-          initial.copy(79 * scale, 94 * scale, 12 * scale, 12 * scale);
       int red = 0, green = 0;
       for (int y = 72 * scale; y < initial.height(); ++y)
         for (int x = 0; x < initial.width(); ++x) {
@@ -871,7 +923,7 @@ class DisplayTest : public QObject {
             QCOMPARE(color, QColor(0, 204, 0));
           }
           if (color != QColor(0, 0, 0))
-            QVERIFY(QRect(79 * scale, 94 * scale, 12 * scale, 12 * scale)
+            QVERIFY(QRect(80 * scale, 94 * scale, 10 * scale, 12 * scale)
                         .contains(x, y));
         }
       QCOMPARE(red, 31 * scale * scale);
@@ -904,8 +956,6 @@ class DisplayTest : public QObject {
       for (int size = 0; size < 6; ++size) {
         pane.preferences().charSize.lists = size;
         auto image = native.render(pane, scale);
-        QCOMPARE(image.copy(79 * scale, 94 * scale, 12 * scale, 12 * scale),
-                 symbol);
         QCOMPARE(image.copy(0, 0, 1600 * scale, 72 * scale),
                  initial.copy(0, 0, 1600 * scale, 72 * scale));
         auto list =

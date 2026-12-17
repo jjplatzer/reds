@@ -1,4 +1,5 @@
 #include <QDateTime>
+#include <cmath>
 
 #include "stars.h"
 
@@ -147,42 +148,43 @@ QStringList STARSPane::quickLookLines() const {
 QRectF STARSPane::drawSSA(renderer::CmdBuffer& cb, const Fonts& fonts,
                           int width, int height) const {
   using namespace renderer;
-  // REDS' default SSA anchor and fixed 10px check box (independent of LISTS
-  // character size). Table 2-15 field C remains visible with healthy sensors.
+  // Field C is anchored at the left edge and vertical center of one cell.
+  const auto size = prefs_.charSize.lists;
+  const auto& font = fonts.sizes.at(size);
   const auto anchor = prefs_.lists.value("S").position;
-  const float x = width * anchor.x() + 5, y = height * anchor.y();
+  const float left = std::round(width * anchor.x());
+  const float center = std::round(height * anchor.y());
+  const float top = center - std::floor(font.lineHeight * .5f);
+  const float bottom = top + font.lineHeight;
+  const float edge = left + font.width;
   const auto textColor =
       colors::brightness(palette_.List, prefs_.brightness.lists);
   const auto alertColor =
       colors::brightness(palette_.TextAlert, prefs_.brightness.lists);
   cb.loadProjectionMatrix(screenOrtho(float(width), float(height)));
-  cb.setRGB(textColor);
-  cb.lineWidth(1);
-  LinesBuilder box;
-  const std::array<PointVertex, 4> corners = {
-      {{x - 5, y - 5}, {x + 5, y - 5}, {x + 5, y + 5}, {x - 5, y + 5}}};
-  box.addLineLoop(corners);
-  box.generateCommands(cb);
-  ColoredTrianglesBuilder triangle;
-  const auto tier = [&](float width, float top, float bottom) {
-    triangle.addQuad({x - width / 2, y - 3.5f + top},
-                     {x + width / 2, y - 3.5f + top},
-                     {x + width / 2, y - 3.5f + bottom},
-                     {x - width / 2, y - 3.5f + bottom}, alertColor);
+  ColoredTrianglesBuilder check;
+  const auto rect = [&](float x0, float y0, float x1, float y1, RGB color) {
+    check.addQuad({x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}, color);
   };
-  tier(7, 0, 2);
-  tier(5, 2, 4);
-  tier(3, 4, 6);
-  tier(1, 6, 7);
-  triangle.generateCommands(cb);
-  const auto size = prefs_.charSize.lists;
-  const auto& font = fonts.sizes.at(size);
+  rect(left, top, edge, top + 1, textColor);
+  rect(left, bottom - 1, edge, bottom, textColor);
+  rect(left, top + 1, left + 1, bottom - 1, textColor);
+  rect(edge - 1, top + 1, edge, bottom - 1, textColor);
+  // Keep the 7x7 DESIREE mask intact even on A0, where it overlaps the
+  // sides. Leave any spare pixel on the right or bottom.
+  const float x = left + std::floor((font.width - 7.f) * .5f);
+  const float y = top + std::floor((font.lineHeight - 7.f) * .5f);
+  rect(x, y, x + 7, y + 2, alertColor);
+  rect(x + 1, y + 2, x + 6, y + 4, alertColor);
+  rect(x + 2, y + 4, x + 5, y + 6, alertColor);
+  rect(x + 3, y + 6, x + 4, y + 7, alertColor);
+  check.generateCommands(cb);
   TextBuilder text;
-  float right = x + 5;
-  float rowY = y + 10;
+  float right = edge;
+  float rowY = center + font.lineHeight;
   const bool blinkOn = (QDateTime::currentMSecsSinceEpoch() / 500) % 2;
   for (const auto& row : ssaRows()) {
-    float column = x - 5;
+    float column = left;
     for (const auto& field : row) {
       if (!field.blink || blinkOn)
         text.addText(font, field.text.toStdString(), {column, rowY},
@@ -193,7 +195,7 @@ QRectF STARSPane::drawSSA(renderer::CmdBuffer& cb, const Fonts& fonts,
     rowY += font.lineHeight;
   }
   text.generateCommands(cb, fonts.textures.at(size));
-  return QRectF(QPointF(x - 5, y - 5), QPointF(right, rowY));
+  return QRectF(QPointF(left, top), QPointF(right, rowY));
 }
 void STARSPane::updateConsolidation() {
   consolidationLine_.clear();
