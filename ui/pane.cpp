@@ -14,6 +14,7 @@
 #include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
+#include <QProcess>
 #include <QTimeZone>
 #include <QTimer>
 #include <algorithm>
@@ -63,6 +64,7 @@ enum TitleButton {
   hz2Button,
   adsbButton,
   displayButton,
+  keyboardButton,
   popupBackground
 };
 struct MenuAction {
@@ -99,13 +101,19 @@ constexpr MenuAction menuActions[]{
     {adsbButton, QT_TRANSLATE_NOOP("stars::ui::Pane", "Use ADS-B Enhancement"),
      Qt::Key_unknown},
     {displayButton, QT_TRANSLATE_NOOP("stars::ui::Pane", "Display Settings…"),
-     Qt::Key_unknown}};
+     Qt::Key_unknown},
+#ifdef __APPLE__
+    {keyboardButton,
+     QT_TRANSLATE_NOOP("stars::ui::Pane", "Assign USB Keyboard"),
+     Qt::Key_unknown},
+#endif
+};
 constexpr int titleStart = 4 * menuWidth;
 constexpr int sectionHeading = 20, separatorHeight = 9, actionHeight = 30,
               sectionGap = 14;
 constexpr int sectionHeight = sectionHeading + separatorHeight + actionHeight;
-constexpr int basePopupHeight =
-    2 * sectionHeight + sectionGap + 8 * actionHeight;
+constexpr int basePopupHeight = 2 * sectionHeight + sectionGap +
+                                (std::size(menuActions) - 3) * actionHeight;
 int sectionTop(int action) {
   return barHeight +
          (action == settingsButton ? 0 : sectionHeight + sectionGap);
@@ -148,6 +156,8 @@ struct Pane::Impl {
   SDL_GPUDevice* device{};
   std::unique_ptr<renderer::Window> output;
   QTimer timer;
+  std::unique_ptr<QProcess> keyboard;
+  bool keyboardConnected = false;
   renderer::TextureID texture{};
   std::unique_ptr<STARSPane> scope;
   Adaptation adaptation;
@@ -258,6 +268,7 @@ struct Pane::Impl {
       mciAlarm{":/resources/audio/mci.wav"};
   AlertAudio spcAlarm{":/resources/audio/spc.wav"};
   ~Impl() {
+    detachKeyboard();
     timer.stop();
     nativeMouse.reset();
     if (watching) SDL_RemoveEventWatch(cursorEvent, this);
@@ -272,6 +283,57 @@ struct Pane::Impl {
     if (device) SDL_DestroyGPUDevice(device);
     if (window) SDL_DestroyWindow(window);
     if (initialized) SDL_QuitSubSystem(SDL_INIT_VIDEO);
+  }
+  void detachKeyboard() {
+    if (!keyboard) return;
+    keyboard->disconnect(owner);
+    keyboard->closeWriteChannel();
+    if (!keyboard->waitForFinished(150)) keyboard->kill();
+    keyboard.reset();
+    keyboardConnected = false;
+    dirty = true;
+  }
+  void assignKeyboard() {
+    setMenuOpen(false);
+    const bool detach = bool(keyboard);
+    // Assignment follows the pane, never keyboard focus or the last click.
+    for (auto [id, pane] : windows) pane->detachKeyboard();
+    if (detach) return;
+    keyboard = std::make_unique<QProcess>();
+    QObject::connect(
+        keyboard.get(), &QProcess::readyReadStandardOutput, owner, [this] {
+          while (keyboard && keyboard->canReadLine()) {
+            const auto line = QString::fromUtf8(keyboard->readLine()).trimmed();
+            dirty = true;
+            if (line == "connected" || line == "disconnected") {
+              keyboardConnected = line == "connected";
+              continue;
+            }
+            if (!keyboardConnected || menuOpen || closing ||
+                QApplication::activeModalWidget())
+              continue;
+            if (line == "key SHIFT")
+              activatePlay();
+            else if (line == "key DCB")
+              toggleDcb();
+            else if (line.startsWith("key "))
+              scope->keyboardKey(line.mid(4));
+            else if (line == "wheel 1" || line == "wheel -1") {
+              int w, h;
+              SDL_GetWindowSize(window, &w, &h);
+              const QSizeF size(w, h - barHeight);
+              scope->wheel({size.width() / 2, size.height() / 2},
+                           line == "wheel 1" ? 1 : -1, false, size);
+            }
+          }
+        });
+    QObject::connect(keyboard.get(), &QProcess::errorOccurred, owner, [this] {
+      keyboardConnected = false;
+      dirty = true;
+      qCWarning(rendererLog) << "USB keyboard:" << keyboard->errorString();
+    });
+    keyboard->start(QCoreApplication::applicationDirPath() + "/reds-keyboard",
+                    {owner->title()});
   }
   void setMenuOpen(bool open) {
     menuOpen = open;
@@ -674,6 +736,7 @@ struct Pane::Impl {
       int b = button(e.button.x, e.button.y);
       if (b == pressed) {
         if (b == Menu) setMenuOpen(!menuOpen);
+        if (b == keyboardButton) assignKeyboard();
         if (b == settingsButton) openSettings();
         if (b == displayButton) {
           setMenuOpen(false);
@@ -831,7 +894,8 @@ struct Pane::Impl {
           painter.restore();
         }
         painter.setPen(QColor(240, 240, 240));
-        if ((action.button == altitudeButton &&
+        if ((action.button == keyboardButton && keyboard) ||
+            (action.button == altitudeButton &&
              scope->assignedAltitudesHidden()) ||
             (action.button == leaderButton &&
              scope->useTaisLeaderDirection()) ||
@@ -846,8 +910,12 @@ struct Pane::Impl {
           painter.drawText(row.adjusted(12, 0, 0, 0),
                            Qt::AlignLeft | Qt::AlignVCenter,
                            QStringLiteral("✓"));
-        painter.drawText(row.adjusted(40, 0, 0, 0),
-                         Qt::AlignLeft | Qt::AlignVCenter, tr(action.label));
+        painter.drawText(
+            row.adjusted(40, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter,
+            action.button == keyboardButton && keyboard
+                ? (keyboardConnected ? tr("USB Keyboard Connected")
+                                     : tr("Waiting for USB Keyboard"))
+                : tr(action.label));
         if (action.shortcut.key() == Qt::Key_unknown) continue;
         painter.setPen(QColor(190, 190, 200));
         auto shortcut =

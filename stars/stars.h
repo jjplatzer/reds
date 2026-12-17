@@ -180,6 +180,7 @@ class STARSPane {
   const Preferences& preferences() const { return prefs_; }
   bool adjusting() const { return dcb_.adjusting(); }
   bool key(const QString& key);
+  bool keyboardKey(const QString& id);
   int dcbHeight() const { return showDcb_ ? Dcb::height : 0; }
   QString preview() const;
   void setRecordingTime(QString utc) { recordingTime_ = std::move(utc); }
@@ -215,13 +216,15 @@ class STARSPane {
   bool showDcb_ = true, scopePressed_ = false;
   QPointF cursor_{-1, -1};
   QString input_, response_;
+  bool abcDirection_ = false;
   QList<std::pair<QString, qint64>> readoutPlans_;
   QString readoutIdentifier_;
   void selectFlightPlan(const QString& identifier, const QString& track = {});
   QString flightPlanReadout() const;
   QStringList pendingAtpaLines_;
   QString nextAtpaPage();
-  enum class Mode { None, Multi, CA, Min, Restriction };
+  enum class Mode { None, Multi, CA, Min, Restriction, Range, Weather, Maps };
+  std::optional<std::array<bool, 6>> previousWeather_;
   Mode mode_ = Mode::None;
   struct Acknowledgement {
     QString code, address;

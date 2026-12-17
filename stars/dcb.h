@@ -12,6 +12,10 @@
 
 namespace stars {
 class STARSPane;
+// Clockwise from north. ABC puts 1 at the upper left, desktop at lower left.
+inline QString leaderKeypad(bool abc) {
+  return abc ? QStringLiteral("23698741") : QStringLiteral("89632147");
+}
 // DCB layout, input and adjustment controls for one STARS pane.
 class Dcb {
  public:
@@ -70,6 +74,7 @@ class Dcb {
     if (active_ == "LDR DIR") cancelCommand();
   }
   bool key(const QString& key);
+  void keyboardControl(const QString& id);
   void draw(renderer::CmdBuffer& cb, const renderer::FontSize& font,
             renderer::TextureID texture, int width, int height, int pixelWidth,
             int pixelHeight, int top);
@@ -95,6 +100,7 @@ class Dcb {
   QString pressedPref_;
   QRectF pressedPrefRect_;
   QString active_, input_, error_;
+  bool keyboardLeader_ = false;
   bool setActiveValue(int value);
   void step(int direction);
   Page page_ = Page::Main;

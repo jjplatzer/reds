@@ -90,6 +90,7 @@ std::vector<Dcb::Control> Dcb::controls() {
   return {};
 }
 void Dcb::finishAdjustment() {
+  keyboardLeader_ = false;
   saveAs_ = false;
   ringMotion_ = 0;
   active_.clear();
@@ -102,7 +103,7 @@ constexpr std::array ringSpacings{2, 5, 10, 20};
 bool Dcb::setActiveValue(int value) {
   if (active_ == "LDR DIR") {
     const int direction =
-        QStringLiteral("89632147").indexOf(QString::number(value));
+        leaderKeypad(keyboardLeader_).indexOf(QString::number(value));
     if (direction < 0 || value < 1 || value > 9) return false;
     preferences().leaderDirection = direction;
     return true;

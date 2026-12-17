@@ -26,6 +26,8 @@ jobs:
           go-version-file: go.mod
       - name: Test data tools
         run: go test ./cmd/crc2stars ./cmd/reds2stars ./cmd/cifp2stars/benchmark/run ./stars/tests/generate ./net/tests/s3 ./net/tests/holdout ./net/tests/playback ./net/tests/continuity
+      - name: Test keyboard tools and USB framing
+        run: go -C keyboard/tools test ./...
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.3'

@@ -1,0 +1,70 @@
+# REDS iPad keyboard
+
+The iPad runs a foreground Swift app. A macOS STARS window owns the USB connection while the desktop mouse or trackpad continues to control the scope.
+
+## Build and connect
+
+1. Install Xcode 16 or newer with iPadOS and Metal development tools. Install Go and FontForge with `brew install go fontforge`. Only the iPad asset build needs FontForge. Use `xcodebuild -downloadComponent MetalToolchain` if Xcode reports a missing Metal compiler.
+2. Build REDS with `./build.sh --build-only` from the repository root. CMake builds the Go helper and puts `reds-keyboard` next to the executable inside `stars.app`. Keep them together.
+3. Open `keyboard/ios/Keyboard.xcodeproj`. In Signing & Capabilities choose your team and change the bundle identifier if necessary. Connect a trusted iPad running iPadOS 17 or later by USB data cable, enable Developer Mode and run the Keyboard scheme on the device.
+4. In the desired STARS window choose **Assign USB Keyboard** from the hamburger menu. Check that the iPad shows that window's name. Choosing the entry again disconnects it. Assigning from another window transfers control. Assignment is local to the session and survives focus changes. It is independent of adaptation and PREF sets.
+5. For a hardware check, disable Wi-Fi, type a command, slew with the mouse, try two simultaneous touches and adjust a DCB control with the wheel. Test reassignment with two windows, cable removal and reconnection. Keep the app in the foreground.
+
+For an unsigned build check from the repository root run
+
+```sh
+xcodebuild -project keyboard/ios/Keyboard.xcodeproj -scheme Keyboard \
+  -destination generic/platform=iOS -derivedDataPath /tmp/reds-kb-derived \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+## Input
+
+Keys send one event on press. Release and cancellation clear local travel. Slide horizontally across the roller to step the active DCB adjustment or zoom around the scope center.
+
+- Letters, numbers, punctuation, delta, editing keys, MULTI FUNC, MIN, CA, F12, CNTR and PREF SET use the desktop command handlers. SHIFT invokes playback and DCB toggles the control bar.
+- With the DCB visible, BRITE and CHAR SIZE open their pages. Select the parameter with the mouse and turn the wheel. RNG RING selects spacing. LDR uses the printed arrow directions (23698741 clockwise from north). Space switches to length where direction entry is available. Enter confirms the value.
+- RANGE takes a range in NM, MAPS a map number or delta to clear, and WX a weather command. Finish with Enter.
+- Blank keys, CORE, SIGN ON, SITE, MODE, INIT CNTL, TRK RPOS, TRK SUSP, TERM CNTL, HND OFF, FLT DATA, F8–F10, F13, F14, TGT GEN and F16 have local feedback only. REDS does not implement these operations through the companion. There is no auto-repeat.
+
+## Transport
+
+The bundled helper talks directly to macOS usbmuxd at `/var/run/usbmuxd`. It enumerates USB devices, tries port 9876 and retries after disconnection. No iproxy or LAN service is required. Network.framework listens on iPad loopback for one peer. Use trusted devices only. The protocol is plaintext and the version handshake does not authenticate either peer.
+
+Messages are newline-delimited UTF-8. The helper sends `REDS/1`, expects `READY/1`, then sends `pane <title>`. The iPad sends `key <switch ID>`, `wheel 1`, `wheel -1` and periodic `ping`. The helper answers `pong` and forwards input over a private process pipe. Disconnected input is discarded. Desktop commands are suppressed during modal dialogs and while the pane menu is open.
+
+## Assets and validation
+
+The supplied REDS Go reconstruction tools use the photograph for offline registration. The app takes its enclosure, switch IDs, geometry, colors and individual legend placements from [stars.json](assets/layout/stars.json). The same layout drives drawing and touch tests. A future board needs its own layout and desktop command bindings. Photo registration is specific to this reference.
+
+The Xcode build phase runs `make font`. Go and native FontForge scripting produce temporary outlines and pack 49 masks into a 512 × 383 R8Unorm texture with two pixels of padding. Glyph keys are canonical Unicode IDs. U+002A and U+25B3 use Medium and the others use Heavy. The app bundles the layout, atlas metadata and 196,096 mask bytes. It performs no legend font rasterization and includes no OTF. The Metal renderer instances a shared keycap mesh and legend quads, animates travel and pauses drawing at rest.
+
+Run these checks from the repository root on macOS with a Metal device. The link test uses local port 9876.
+
+```sh
+make -C keyboard test
+go -C keyboard/tools test -race ./...
+go -C keyboard/tools vet ./...
+make -C keyboard preview
+make -C keyboard link-test
+REDS_MUX_TEST=1 go -C keyboard/tools test -count=1 -run TestHostDaemon ./usb
+ctest --test-dir build --output-on-failure
+```
+
+The preview exercises the Metal shaders and writes `keyboard/generated/preview.png`. The link test pairs the Swift listener with Go on the Mac. The optional daemon check enumerates devices. Neither exercises the complete physical cable path.
+
+To repeat registration with the original 2000 × 2000 reference, run
+
+```sh
+make -C keyboard layout PHOTO="$HOME/Downloads/stars_keyboard.png"
+cmp keyboard/assets/layout/stars.json keyboard/generated/diagnostics/stars.json
+make -C keyboard fit PHOTO="$HOME/Downloads/stars_keyboard.png"
+```
+
+The measured layout reproduced 84 switches and 265 glyph placements with zero fallback placements. Fragmented words use proportional atlas widths inside their measured envelope. Review the diagnostic overlays after regeneration. This check measures repeatability. Lighting, bevel depth, plastic grain, shadowing, travel, roller response and synthesized mechanical sounds approximate the hardware. Pixel fidelity, touch feel, audio and the complete USB session still need evaluation on an iPad.
+
+FontForge 20251009 reported an internal overlap warning while stroking the supplied source. The build completed and all masks passed bounds, ink, weight and overlap checks. Inspect the preview after changing FontForge versions.
+
+## Attribution
+
+[Gorton Digital](https://github.com/drdnar/GortonDigital#licensing) © 2017 R. S. Bartgis (drdnar). The supplied font source, native stroke script and derived geometry are included here for the keyboard build. The upstream author allows noncommercial use and asks commercial users to obtain a license. See the upstream terms before redistributing or using the font commercially.
