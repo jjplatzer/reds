@@ -42,10 +42,10 @@ type Layout struct {
 	Keys []Key `json:"keys"`
 }
 type Report struct {
-	Key    string   `json:"key"`
-	Glyph  string   `json:"glyph"`
-	Method string   `json:"method"`
-	IoU    *float64 `json:"iou,omitempty"`
+	Key        string  `json:"key"`
+	Glyph      string  `json:"glyph"`
+	IoU        float64 `json:"iou"`
+	Distortion float64 `json:"aspectDistortion"`
 }
 type measure struct {
 	Measurements map[string]struct {
@@ -63,7 +63,7 @@ func run() error {
 	root := flag.String("root", "..", "keyboard directory")
 	path := flag.String("image", "", "original reference photo")
 	out := flag.String("out", "", "layout output directory")
-	atlasPath := flag.String("atlas", "", "optional gorton.json (enables mask IoU and registration)")
+	atlasPath := flag.String("atlas", "", "packed atlas metadata")
 	measurePath := flag.String("measurements", "", "photo measurements JSON")
 	flag.Parse()
 	if *path == "" {
@@ -88,25 +88,26 @@ func run() error {
 		return e
 	}
 	var atlas asset.Atlas
-	var texture image.Image
-	if *atlasPath != "" {
-		if e = asset.ReadJSON(*atlasPath, &atlas); e != nil {
-			return e
-		}
-		pixels, e := os.ReadFile(filepath.Join(filepath.Dir(*atlasPath), atlas.Texture))
-		if e != nil {
-			return e
-		}
-		w, h := atlas.Size[0], atlas.Size[1]
-		if atlas.Format != "R8Unorm" || w < 1 || h < 1 || w > 2048 || h > 2048 || len(pixels) != w*h {
-			return fmt.Errorf("atlas image and metadata dimensions differ")
-		}
-		texture = &image.Gray{Pix: pixels, Stride: w, Rect: image.Rect(0, 0, w, h)}
-		for _, r := range asset.Inventory {
-			g, ok := atlas.Glyphs[asset.ID(r)]
-			if !ok || g.Rect[2] <= 0 || g.Rect[3] <= 0 || !image.Rect(g.Rect[0], g.Rect[1], g.Rect[0]+g.Rect[2], g.Rect[1]+g.Rect[3]).In(texture.Bounds()) {
-				return fmt.Errorf("missing or invalid atlas glyph %s", asset.ID(r))
-			}
+	var texture *image.Gray
+	if *atlasPath == "" {
+		return fmt.Errorf("-atlas required")
+	}
+	if e = asset.ReadJSON(*atlasPath, &atlas); e != nil {
+		return e
+	}
+	pixels, e := os.ReadFile(filepath.Join(filepath.Dir(*atlasPath), atlas.Texture))
+	if e != nil {
+		return e
+	}
+	w, h := atlas.Size[0], atlas.Size[1]
+	if atlas.Format != "R8Unorm" || w < 1 || h < 1 || w > 2048 || h > 2048 || len(pixels) != w*h {
+		return fmt.Errorf("atlas image and metadata dimensions differ")
+	}
+	texture = &image.Gray{Pix: pixels, Stride: w, Rect: image.Rect(0, 0, w, h)}
+	for _, r := range asset.Inventory {
+		g, ok := atlas.Glyphs[asset.ID(r)]
+		if !ok || g.Rect[2] <= 0 || g.Rect[3] <= 0 || !image.Rect(g.Rect[0], g.Rect[1], g.Rect[0]+g.Rect[2], g.Rect[1]+g.Rect[3]).In(texture.Bounds()) {
+			return fmt.Errorf("missing or invalid atlas glyph %s", asset.ID(r))
 		}
 	}
 	var l Layout
@@ -119,117 +120,123 @@ func run() error {
 	origin := l.PhotoOrigin
 	ox, oy := -origin[0], -origin[1]
 	var report []Report
-	fallback := 0
+	comparison := image.NewNRGBA(im.Bounds())
 	for index, k := range l.Keys {
 		text := label(k)
-		x0, y0 := k.Position[0]+ox, k.Position[1]+oy
-		light := len(k.Legends) > 0 && k.Legends[0].Color == "white"
-		ink := "charcoal"
-		if light {
-			ink = "white"
+		if text == "" {
+			continue
 		}
-		seed := k.Legends
+		x, y := k.Position[0]+ox, k.Position[1]+oy
+		origin := photo.Box(x, y, 1, 1).Min
+		light := k.Legends[0].Color == "white"
+		ink := k.Legends[0].Color
 		k.Legends = []Legend{}
-		var add = func(r rune, b image.Rectangle, method string, mask *image.Gray) {
-			if b.Empty() {
-				return
+		fit := func(line string, mask *image.Gray) error {
+			var glyphs []asset.Glyph
+			for _, r := range line {
+				glyphs = append(glyphs, atlas.Glyphs[asset.ID(r)])
 			}
-			var score *float64
-			if texture != nil && mask != nil {
-				if g, ok := atlas.Glyphs[asset.ID(r)]; ok {
-					var v float64
-					b, v = register(mask, texture, g, b)
-					score = &v // position adjustment applied below using returned rectangle
+			boxes, err := register(mask, texture, glyphs)
+			if err != nil {
+				return fmt.Errorf("%s %q: %w", k.ID, line, err)
+			}
+			// Partition at the midpoint of each inter-letter gap. Count all missed
+			// target ink, including pixels outside the predicted glyph rectangle.
+			r := mask.Bounds()
+			for i, ch := range []rune(line) {
+				b, g := boxes[i], glyphs[i]
+				r.Max.X = mask.Bounds().Max.X
+				if i+1 < len(boxes) {
+					r.Max.X = int(math.Round((b.x + b.w + boxes[i+1].x) / 2))
 				}
+				hit, n := overlap(mask, texture, g, b)
+				score := float64(hit) / float64(n+count(mask, r)-hit)
+				distortion := b.w/b.h*float64(g.Rect[3])/float64(g.Rect[2]) - 1
+				if math.IsNaN(score) || score < .40 || math.Abs(distortion) > .060001 {
+					return fmt.Errorf("%s %s poor registration (IoU %.3f, distortion %.3f)", k.ID, asset.ID(ch), score, distortion)
+				}
+				report = append(report, Report{k.ID, asset.ID(ch), score, distortion})
+				compareInk(comparison, mask, texture, g, b, r)
+				r.Min.X = r.Max.X
+				center := [2]float64{(b.x + b.w/2 - float64(origin.X)) / photo.Pitch, (b.y + b.h/2 - float64(origin.Y)) / photo.Pitch}
+				k.Legends = append(k.Legends, Legend{asset.ID(ch), center, [2]float64{b.w / photo.Pitch, b.h / photo.Pitch}, ink})
 			}
-			u, v := photo.Units(b.Min), photo.Units(b.Max)
-			k.Legends = append(k.Legends, Legend{asset.ID(r), [2]float64{(u[0]+v[0])/2 - x0, (u[1]+v[1])/2 - y0}, [2]float64{v[0] - u[0], v[1] - u[1]}, ink})
-			report = append(report, Report{k.ID, asset.ID(r), method, score})
-			if method == "fallback" {
-				fallback++
-			}
+			return nil
 		}
-		// Keep the original measured symbol placement, isolate digits separately.
+		symbol := func(ch rune) image.Rectangle {
+			q := m.Measurements[asset.ID(ch)].Bounds
+			return photo.Box(x+q[0], y+q[1], q[2]-q[0], q[3]-q[1])
+		}
 		rr := []rune(text)
 		if len(rr) == 2 && isArrow(rr[1]) {
-			q := m.Measurements[asset.ID(rr[1])].Bounds
-			ab := photo.Box(x0+q[0], y0+q[1], q[2]-q[0], q[3]-q[1])
-			add(rr[1], ab, "v4-symbol-fit", nil)
-			// Restrict each digit to a manually calibrated local window; the
-			// blue key bevel otherwise looks like dark ink on the left edge.
-			c := seed[1].InkCenter
-			r := photo.Box(x0+c[0]-.17, y0+c[1]-.17, .34, .34)
-			mask := threshold(im, r, false, 95)
-			for y := ab.Min.Y; y < ab.Max.Y; y++ {
-				for x := ab.Min.X; x < ab.Max.X; x++ {
-					if image.Pt(x, y).In(mask.Bounds()) {
-						mask.SetGray(x, y, color.Gray{})
-					}
+			ab := symbol(rr[1])
+			if e := fit(string(rr[1]), photo.Mask(im, ab, false)); e != nil {
+				return e
+			}
+			// Use a fixed crop of the blue face so re-registration is independent
+			// of the previous digit's fit. Exclude the measured arrow footprint.
+			region := photo.Box(x+.31, y+.30, .46, .51)
+			if rr[0] == '1' {
+				region = symbol(rr[0]).Inset(-2)
+			}
+			mask := threshold(im, region, false, 95)
+			for p := ab.Min.Y; p < ab.Max.Y; p++ {
+				for q := ab.Min.X; q < ab.Max.X; q++ {
+					mask.SetGray(q, p, color.Gray{})
 				}
 			}
-			b, ok := one(mask)
-			method := "segmented"
-			if !ok || b.Dy() < 12 || b.Dx() > 40 || b.Dy() > 45 {
-				b = photo.Box(x0+c[0]-.09, y0+c[1]-.12, .18, .24)
-				method = "fallback"
+			if e := fit(string(rr[0]), mask); e != nil {
+				return e
 			}
-			add(rr[0], b, method, mask)
-		} else if len(rr) == 1 && (rr[0] == '△' || rr[0] == '*') {
-			q := m.Measurements[asset.ID(rr[0])].Bounds
-			add(rr[0], photo.Box(x0+q[0], y0+q[1], q[2]-q[0], q[3]-q[1]), "v4-symbol-fit", nil)
-		} else if text != "" {
+		} else if len(rr) == 1 && (rr[0] == '△' || rr[0] == '*' || rr[0] == '•') {
+			if e := fit(text, photo.Mask(im, symbol(rr[0]).Inset(-4), false)); e != nil {
+				return e
+			}
+		} else {
 			lines := strings.Split(text, "\n")
-			for j, line := range lines {
-				// Near-overhead photograph: top-face projections drift slightly by row.
-				center := .46 + .028*math.Max(0, y0)
-				if y0 < -1.1 {
-					center = .43
+			center := .48 + .028*math.Max(0, y)
+			if y < -1.1 {
+				center = .44
+			}
+			width := math.Min(k.Size[0]-.20, float64(len(rr))*.28+.35)
+			if k.Material == "blue" {
+				width = .46
+			}
+			left := x + (k.Size[0]-width)/2
+			region := photo.Box(left, y+center-.27, width, .54)
+			t := uint8(115)
+			if light {
+				t = 175
+			}
+			if k.Material == "blue" {
+				t = 95
+			}
+			mask := threshold(im, region, light, t)
+			if len(lines) == 1 {
+				if e := fit(text, mask); e != nil {
+					return e
 				}
-				if y0 < 0 && y0 > -1.1 {
-					center = .47
-				}
-				half := .19
-				if len(lines) == 2 {
-					center += (float64(j) - .5) * .23
-					half = .12
-				}
-				w := k.Size[0] - .20
-				x := x0 + .10
-				if k.Size[0] > 1 {
-					w = math.Min(k.Size[0]-.20, float64(len(line))*.28+.35)
-					x = x0 + (k.Size[0]-w)/2
-				}
-				region := photo.Box(x, y0+center-half, w, 2*half)
-				chars := []rune(line)
-				mask, boxes, ok := extract(im, region, light, chars)
-				method := "segmented"
-				if !ok {
-					pm, pb, pok := projected(im, region, light, chars)
-					if pok {
-						mask, boxes, ok = pm, pb, pok
-						method = "projection-split"
+			} else {
+				// Locate the whitespace valley rather than clipping descenders or
+				// the second row to a nominal key-pitch boundary.
+				mid := (region.Min.Y + region.Max.Y) / 2
+				split, least := mid, math.MaxInt
+				for j := mid - 8; j <= mid+8; j++ {
+					cost := count(mask, image.Rect(region.Min.X, j, region.Max.X, j+1))*10 + int(math.Abs(float64(j-mid)))
+					if cost < least {
+						least, split = cost, j
 					}
 				}
-				if !ok {
-					method = "fallback"
-					boxes = make([]image.Rectangle, len(chars))
-					cw := math.Min(.16, (k.Size[0]-.25)/float64(len(chars)))
-					for n := range chars {
-						boxes[n] = photo.Box(x0+k.Size[0]/2+(float64(n)-float64(len(chars))/2)*cw, y0+center-.10, cw*.83, .20)
+				for i, line := range lines {
+					r := region
+					if i == 0 {
+						r.Max.Y = split
+					} else {
+						r.Min.Y = split
 					}
-				}
-				if texture != nil && light && len(chars) > 1 {
-					for i, b := range boxes {
-						if b.Dy() < 22 || (b.Dx() < 10 && chars[i] != 'I' && chars[i] != '1') {
-							if m, bb := word(im, region, chars, atlas); m != nil {
-								mask, boxes, method = m, bb, "word-fit"
-							}
-							break
-						}
+					if e := fit(line, mask.SubImage(r).(*image.Gray)); e != nil {
+						return e
 					}
-				}
-				for n, r := range chars {
-					add(r, boxes[n], method, mask)
 				}
 			}
 		}
@@ -238,8 +245,8 @@ func run() error {
 	if e := validate(l); e != nil {
 		return e
 	}
-	if len(l.Keys) != 84 {
-		return fmt.Errorf("expected 84 keys")
+	if len(l.Keys) != 84 || len(report) != 265 {
+		return fmt.Errorf("expected 84 keys and 265 placements")
 	}
 	if e = asset.WriteJSON(filepath.Join(*out, "stars.json"), l); e != nil {
 		return e
@@ -247,10 +254,11 @@ func run() error {
 	if e = asset.WriteJSON(filepath.Join(*out, "layout-fit.json"), report); e != nil {
 		return e
 	}
-	if texture != nil {
-		if e = writePreview(*out, l, atlas, texture); e != nil {
-			return e
-		}
+	if e = writePreview(*out, l, atlas, texture); e != nil {
+		return e
+	}
+	if e = asset.PNG(filepath.Join(*out, "ink-comparison.png"), comparison); e != nil {
+		return e
 	}
 	ri := 0
 	for _, k := range l.Keys {
@@ -258,13 +266,8 @@ func run() error {
 		photo.Stroke(im, photo.Box(x, y, k.Size[0], k.Size[1]), color.NRGBA{0, 220, 220, 255})
 		for _, g := range k.Legends {
 			c := color.NRGBA{255, 80, 30, 255}
-			switch report[ri].Method {
-			case "projection-split":
-				c = color.NRGBA{240, 40, 220, 255}
-			case "v4-symbol-fit":
+			if report[ri].IoU >= .7 {
 				c = color.NRGBA{30, 245, 80, 255}
-			case "fallback":
-				c = color.NRGBA{255, 0, 0, 255}
 			}
 			ri++
 			photo.Stroke(im, photo.Box(x+g.InkCenter[0]-g.InkSize[0]/2, y+g.InkCenter[1]-g.InkSize[1]/2, g.InkSize[0], g.InkSize[1]), c)
@@ -273,6 +276,6 @@ func run() error {
 	if e = asset.PNG(filepath.Join(*out, "layout-overlay.png"), im); e != nil {
 		return e
 	}
-	fmt.Printf("%d keys, %d legends, %d fallback placements (review overlay)\n", len(l.Keys), len(report), fallback)
+	fmt.Printf("%d keys, %d legends (review layout-fit.json)\n", len(l.Keys), len(report))
 	return nil
 }

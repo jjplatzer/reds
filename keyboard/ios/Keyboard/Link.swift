@@ -8,7 +8,7 @@ final class Link {
   private var listener: NWListener?
   private var peer: NWConnection?
   private var input = Data()
-  private var ready = false
+  private(set) var ready = false
   private var heartbeat: Timer?
   private var lastReply = 0.0
   private var outstanding = 0

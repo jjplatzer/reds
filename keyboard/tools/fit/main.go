@@ -1,5 +1,5 @@
-// Command fit verifies and optionally refines the existing v4 photo contours.
-// This is a bounded affine registration, not a new symbol topology fitter.
+// Command fit estimates numeral and bullet strokes and checks registered
+// contours against the original photograph at the selected weight.
 package main
 
 import (
@@ -58,6 +58,9 @@ func run() error {
 	if e != nil {
 		return e
 	}
+	if e := fitMarks(im, *out); e != nil {
+		return e
+	}
 	measure, ok := raw["measurements"].(map[string]any)
 	if !ok {
 		return fmt.Errorf("measurements missing")
@@ -69,7 +72,7 @@ func run() error {
 			continue
 		}
 		id, _ := m["codepoint"].(string)
-		if _, ok := g.Weights["Heavy"][id]; ok {
+		if _, ok := g.Weights[weight(id)][id]; ok {
 			chars = append(chars, ch)
 		}
 	}
@@ -89,7 +92,7 @@ func run() error {
 		r := photo.Box(cell[0]+box[0], cell[1]+box[1], box[2]-box[0], box[3]-box[1])
 		roi := r.Inset(-4).Intersect(im.Bounds())
 		mask := photo.Mask(im, roi, false)
-		o := g.Weights["Heavy"][id]
+		o := g.Weights[weight(id)][id]
 		bb := bounds(o)
 		initial := score(mask, o, bb, r)
 		best, bs := r, initial // Bounded search, no topology changes and no unbounded image allocation.
@@ -97,6 +100,9 @@ func run() error {
 			for dx := -2; dx <= 2; dx++ {
 				for dh := -2; dh <= 2; dh++ {
 					for dw := -2; dw <= 2; dw++ {
+						if id == "U+2022" && dw != dh {
+							continue
+						}
 						q := image.Rect(r.Min.X+dx, r.Min.Y+dy, r.Max.X+dx+dw, r.Max.Y+dy+dh)
 						if q.Empty() || !q.In(roi) {
 							continue
@@ -239,4 +245,13 @@ func score(m *image.Gray, o asset.Outline, b [4]float64, r image.Rectangle) floa
 		return 0
 	}
 	return float64(a) / float64(u)
+}
+
+func weight(id string) string {
+	for _, r := range asset.Inventory {
+		if asset.ID(r) == id {
+			return asset.Weight(r)
+		}
+	}
+	return ""
 }

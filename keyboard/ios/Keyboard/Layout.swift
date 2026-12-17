@@ -19,6 +19,11 @@ struct Layout: Decodable {
   let rotary: Wheel
   let keys: [Key]
 
+  func boardPoint(_ touch: Point, bounds: Point, drawable: Point) -> Point {
+    let t = transform(drawable)
+    return (touch * drawable / bounds - Point(t.x, t.y)) / t.z
+  }
+
   func hit(_ p: Point) -> Int? {
     keys.firstIndex { key in
       let d = p - key.position
@@ -29,7 +34,7 @@ struct Layout: Decodable {
   // Shared by rendering and touch handling. Pitch is uniform in both axes.
   func transform(_ size: Point) -> Quad {
     let ratio = size / enclosure.size
-    let pitch = min(ratio.x, ratio.y) * 0.985
+    let pitch = min(ratio.x, ratio.y)
     let margin = (size - enclosure.size * pitch) / 2
     return Quad(margin.x, margin.y, pitch, pitch)
   }

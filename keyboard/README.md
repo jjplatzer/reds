@@ -37,7 +37,7 @@ Messages are newline-delimited UTF-8. The helper sends `REDS/1`, expects `READY/
 
 The supplied REDS Go reconstruction tools use the photograph for offline registration. The app takes its enclosure, switch IDs, geometry, colors and individual legend placements from [stars.json](assets/layout/stars.json). The same layout drives drawing and touch tests. A future board needs its own layout and desktop command bindings. Photo registration is specific to this reference.
 
-The Xcode build phase runs `make font`. Go and native FontForge scripting produce temporary outlines and pack 49 masks into a 512 × 383 R8Unorm texture with two pixels of padding. Glyph keys are canonical Unicode IDs. U+002A and U+25B3 use Medium and the others use Heavy. The app bundles the layout, atlas metadata and 196,096 mask bytes. It performs no legend font rasterization and includes no OTF. The Metal renderer instances a shared keycap mesh and legend quads, animates travel and pauses drawing at rest.
+The Xcode build phase runs `make font`. Go and native FontForge scripting produce temporary outlines and pack 49 masks into a 512 × 391 R8Unorm texture with two pixels of padding. Glyph keys are canonical Unicode IDs. U+002A and U+25B3 use Medium and the others use Heavy. The app bundles the layout, atlas metadata and 200,192 mask bytes. It performs no legend font rasterization and includes no OTF. The Metal renderer instances a shared keycap mesh and legend quads, animates travel and pauses drawing at rest.
 
 Run these checks from the repository root on macOS with a Metal device. The link test uses local port 9876.
 
@@ -51,7 +51,7 @@ REDS_MUX_TEST=1 go -C keyboard/tools test -count=1 -run TestHostDaemon ./usb
 ctest --test-dir build --output-on-failure
 ```
 
-The preview exercises the Metal shaders and writes `keyboard/generated/preview.png`. The link test pairs the Swift listener with Go on the Mac. The optional daemon check enumerates devices. Neither exercises the complete physical cable path.
+The font build writes a complete labeled specimen to `keyboard/generated/fonts/specimen.png`. The preview tests maximal aspect-preserving screen fit, touch round trips, key travel and the Metal shaders and writes `keyboard/generated/preview.png`. The link test pairs the Swift listener with Go on the Mac. The optional daemon check enumerates devices. Neither exercises the complete physical cable path.
 
 To repeat registration with the original 2000 × 2000 reference, run
 
@@ -61,7 +61,17 @@ cmp keyboard/assets/layout/stars.json keyboard/generated/diagnostics/stars.json
 make -C keyboard fit PHOTO="$HOME/Downloads/stars_keyboard.png"
 ```
 
-The measured layout reproduced 84 switches and 265 glyph placements with zero fallback placements. Fragmented words use proportional atlas widths inside their measured envelope. Review the diagnostic overlays after regeneration. This check measures repeatability. Lighting, bevel depth, plastic grain, shadowing, travel, roller response and synthesized mechanical sounds approximate the hardware. Pixel fidelity, touch feel, audio and the complete USB session still need evaluation on an iPad.
+The layout tool fits all 265 placements across 84 switches. It splits multiline legends at a valley in horizontal ink density, then optimizes each line's translation, cap height and tracking jointly. One horizontal scale applies to the whole line. The objective is binary ink IoU minus four times the squared departure from unit scale, with a hard ±6% bound. Single glyphs preserve their atlas aspect. The solver rejects empty crops and individual IoUs below 0.40.
+
+Inspect `generated/diagnostics/layout-fit.json` for signed aspect distortion (placed width/height divided by atlas width/height, minus one) and per-glyph IoU. The comparison splits photo ink midway between neighbors and counts missed pixels outside the predicted box. In `ink-comparison.png`, white is shared ink, cyan is photo-only and red is atlas-only. In `layout-overlay.png`, green boxes score at least 0.70. These diagnostics use the calibration photo and nearest mask samples. They do not measure display fidelity independently.
+
+On the reference photo, mean absolute distortion fell from 11.79% to 2.03% relative to the first PR layout. Mean individual mask IoU was 0.688, with a minimum of 0.463 on BACK SPACE. MULTI FUNC also has visible residuals. The older cropped-box scores used different masks and omitted some symbols, so they cannot be compared directly.
+
+`make fit` writes candidate Heavy U+0031 and U+2022 contours and measurements to `generated/fit/marks.json` and `mark-measurements.json`. It searches rounded stem and hook strokes against the rectified numeral and fits a solid circle to the bullet. Review before copying the two entries into the Heavy outlines and measurements dictionaries. The command also checks the registered symbols at their selected weights. The photo and generated files remain local.
+
+The Metal view fills the window. The board uses the largest centered rectangle with its original aspect ratio. Only the small connection badge follows the safe area. The Mac preview shows the Metal board without this UIKit overlay.
+
+Lighting, bevel depth, plastic grain, shadowing, travel, roller response and synthesized mechanical sounds approximate the hardware. Pixel fidelity, touch feel, audio and the complete USB session still need evaluation on an iPad.
 
 FontForge 20251009 reported an internal overlap warning while stroking the supplied source. The build completed and all masks passed bounds, ink, weight and overlap checks. Inspect the preview after changing FontForge versions.
 

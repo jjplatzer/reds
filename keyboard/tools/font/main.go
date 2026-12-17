@@ -83,6 +83,9 @@ func run() error {
 			return e
 		}
 		a.Glyphs = g
+		if e = specimen(*out, im, a); e != nil {
+			return e
+		}
 		if e = asset.PNG(filepath.Join(*out, "gorton.png"), im); e != nil {
 			return e
 		}

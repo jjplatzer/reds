@@ -59,21 +59,25 @@ final class KeyboardController: UIViewController, MTKViewDelegate {
     screen.clearColor = MTLClearColorMake(0.065, 0.065, 0.065, 1)
     screen.translatesAutoresizingMaskIntoConstraints = false
     label.textColor = .lightGray
-    label.font = .preferredFont(forTextStyle: .caption2)
+    label.font = .systemFont(ofSize: 10, weight: .medium)
+    label.backgroundColor = UIColor.black.withAlphaComponent(0.42)
+    label.layer.cornerRadius = 9
+    label.clipsToBounds = true
+    label.isUserInteractionEnabled = false
     label.textAlignment = .center
     label.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(screen)
     view.addSubview(label)
     let guide = view.safeAreaLayoutGuide
     NSLayoutConstraint.activate([
-      screen.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-      screen.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
-      screen.topAnchor.constraint(equalTo: guide.topAnchor),
-      screen.bottomAnchor.constraint(equalTo: label.topAnchor),
-      label.bottomAnchor.constraint(equalTo: guide.bottomAnchor, constant: -2),
+      screen.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      screen.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      screen.topAnchor.constraint(equalTo: view.topAnchor),
+      screen.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      label.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -8),
+      label.topAnchor.constraint(equalTo: guide.topAnchor, constant: 6),
       label.heightAnchor.constraint(equalToConstant: 18),
-      label.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-      label.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+      label.widthAnchor.constraint(lessThanOrEqualToConstant: 140),
     ])
     do {
       layout = try JSONDecoder().decode(Layout.self, from: resource("stars.json"))
@@ -87,7 +91,10 @@ final class KeyboardController: UIViewController, MTKViewDelegate {
     }
     travel = Array(repeating: 0, count: layout.keys.count)
     held = Array(repeating: 0, count: layout.keys.count)
-    link.status = { [weak self] value in self?.label.text = value }
+    link.status = { [weak self] value in
+      self?.label.text = "   ●  \(value)   "
+      self?.label.textColor = self?.link.ready == true ? .systemMint : .lightGray
+    }
     screen.delegate = self
     screen.isPaused = false
   }
@@ -95,8 +102,10 @@ final class KeyboardController: UIViewController, MTKViewDelegate {
   private func point(_ touch: UITouch) -> Point {
     let p = touch.location(in: screen)
     let size = screen.bounds.size
-    let t = layout.transform(Point(Float(size.width), Float(size.height)))
-    return (Point(Float(p.x), Float(p.y)) - Point(t.x, t.y)) / t.z
+    let pixels = screen.drawableSize
+    return layout.boardPoint(
+      Point(Float(p.x), Float(p.y)), bounds: Point(Float(size.width), Float(size.height)),
+      drawable: Point(Float(pixels.width), Float(pixels.height)))
   }
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {

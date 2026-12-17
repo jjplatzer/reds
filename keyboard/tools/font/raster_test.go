@@ -2,6 +2,8 @@ package main
 
 import (
 	"github.com/juliusplatzer/reds/keyboard/tools/internal/asset"
+	"image"
+	"math"
 	"testing"
 )
 
@@ -17,5 +19,59 @@ func TestCustomRasterHole(t *testing.T) {
 	r := m.Bounds()
 	if r.Dx() != 50 || r.Dy() != 50 || m.GrayAt(r.Min.X+25, r.Min.Y+25).Y != 0 || m.GrayAt(r.Min.X+5, r.Min.Y+5).Y < 250 {
 		t.Fatalf("bad hole or bounds %v", r)
+	}
+}
+
+func TestPhotographicMarks(t *testing.T) {
+	var g asset.Geometry
+	if err := asset.ReadJSON("../../assets/fonts/symbol-outlines.json", &g); err != nil {
+		t.Fatal(err)
+	}
+	mask := func(id string) *image.Gray {
+		seg, err := custom(g.Weights["Heavy"][id])
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, _, err := raster(seg, 64./2940)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	bullet := mask("U+2022")
+	b := bullet.Bounds()
+	if abs := math.Abs(float64(b.Dx() - b.Dy())); abs > 1 {
+		t.Fatal(b)
+	}
+	for y := 0; y < b.Dy(); y++ {
+		for x := 0; x < b.Dx(); x++ {
+			d := math.Hypot((float64(x)+.5)/float64(b.Dx())-.5, (float64(y)+.5)/float64(b.Dy())-.5)
+			a := bullet.GrayAt(x+b.Min.X, y+b.Min.Y).Y
+			if d < .41 && a < 245 || d > .56 && a > 10 {
+				t.Fatalf("bullet coverage at %d,%d = %d", x, y, a)
+			}
+		}
+	}
+	one := mask("U+0031")
+	b = one.Bounds()
+	var hook, stem int
+	for x := 0; x < b.Dx(); x++ {
+		for y := 0; y < b.Dy(); y++ {
+			if one.GrayAt(b.Min.X+x, b.Min.Y+y).Y < 128 {
+				continue
+			}
+			if y == b.Dy()/2 {
+				stem++
+			}
+			if x < b.Dx()/3 {
+				if y > b.Dy()/3 {
+					t.Fatal("unexpected foot")
+				}
+				hook++
+			}
+		}
+	}
+	if b.Dx() < 23 || b.Dx() > 29 || hook < 35 || stem < 9 || stem > 13 {
+		t.Fatalf("1 bounds %v, hook %d, stem %d", b, hook, stem)
 	}
 }

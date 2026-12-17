@@ -6,7 +6,8 @@ struct Instance {
 };
 struct Vertex {
   float4 position [[position]];
-  float3 surface;
+  float3 normal;
+  float2 board;
   float2 local, size, uv;
   float4 color;
   float pressed, angle;
@@ -15,6 +16,17 @@ struct Vertex {
 float rounded(float2 p, float2 size, float radius) {
   float2 d = abs(p - size * .5) - size * .5 + radius;
   return length(max(d, 0.f)) + min(max(d.x, d.y), 0.f) - radius;
+}
+
+// Rounded shoulder, then a shallow dished face. Differentiate the profile
+// at mesh vertices so highlights do not follow individual triangle edges.
+float capHeight(float2 p, float2 size, float press) {
+  float2 q = p / size - .5;
+  float2 shift = q * .065;
+  float edge = -rounded(p, size, .215);
+  float shoulder = smoothstep(-.032f, .20f, edge);
+  float dish = dot(shift, q * float2(1.9, .8));
+  return shoulder * (.152 - .065 * press + dish);
 }
 
 vertex Vertex keyboardVertex(uint v [[vertex_id]], uint i [[instance_id]],
@@ -33,17 +45,21 @@ vertex Vertex keyboardVertex(uint v [[vertex_id]], uint i [[instance_id]],
   float2 size = item.rect.zw;
   float2 p = st * size;
   float z = 0;
+  float3 normal = float3(0, 0, 1);
   if (kind == 3) {
     // Keep bevels the same width on a space bar and on a unit key.
     p.x += (size.x - 1.f) * (smoothstep(.2f, .8f, st.x) - st.x);
-    float edge = -rounded(p, size, .13);
-    float dish = dot(st - .5, st - .5);
-    z = (.16 - .07 * press) * smoothstep(.01f, .195f, edge) + .092 * dish;
+    z = capHeight(p, size, press);
+    float2 h = float2(.023, 0);
+    float dx = capHeight(p + h, size, press) - capHeight(p - h, size, press);
+    float dy = capHeight(p + h.yx, size, press) - capHeight(p - h.yx, size, press);
+    normal = normalize(float3(-dx, -dy, 2 * h.x));
   }
   float2 xy = item.rect.xy + p;
   if (kind >= 3) xy.y += press * .036;
   Vertex out;
-  out.surface = float3(xy, z);
+  out.normal = normal;
+  out.board = xy;
   out.local = p;
   out.size = size;
   out.color = item.color;
@@ -70,8 +86,8 @@ fragment float4 plastic(Vertex in [[stage_in]],
                                    address::clamp_to_edge);
     return float4(base, ink.sample(linearFilter, in.uv).r);
   }
-  float grain = noise(floor(in.surface.xy * 183));
-  float d = -rounded(p, s, kind == 0 ? .17 : .09);
+  float grain = noise(floor(in.board * 183));
+  float d = -rounded(p, s, kind == 0 ? .17 : .085);
   float aa = max(fwidth(d), .0001f);
   float alpha = smoothstep(0.f, aa, d);
   if (kind == 0) {
@@ -85,13 +101,21 @@ fragment float4 plastic(Vertex in [[stage_in]],
   }
   if (kind == 1) {
     float2 q = p / s * 2 - 1;
-    float hub = 1 - smoothstep(.82f, .90f, length(q * float2(1.03, .86)));
-    float ridge = sin(70 * q.x + in.angle + q.y * 12) *
-                  sin(70 * q.x + in.angle - q.y * 12);
-    return float4(
-        base * (.28 + hub * (1.15 + .51 * ridge + .92 * (1 - abs(q.x)))) +
-            .04 * grain,
-        alpha);
+    // Project the visible arc of a cylinder into its recessed slot.
+    // Knurl spacing contracts toward the ends with the surface tangent.
+    float x = clamp(q.x * 1.16f, -.999f, .999f);
+    float z = sqrt(1 - x * x);
+    float arc = asin(x);
+    float rim = abs(q.y + .30 * z) - (.36 + .23 * z);
+    float body = (1 - smoothstep(-.05f, .05f, rim)) *
+                 (1 - smoothstep(.83f, .88f, abs(q.x)));
+    float u = 63 * arc + in.angle;
+    float v = q.y * 16;
+    float knurl = sin(u + v) * sin(u - v);
+    float glint = exp(-12 * (x + .10) * (x + .10));
+    float light = .60 + .72 * z + 1.07 * glint + 1.30 * knurl * z;
+    light *= 1 - .5 * smoothstep(.12f, .48f, q.y);
+    return float4(mix(base * .26, base * light + .055 * grain, body), alpha);
   }
   if (kind == 2) {
     float2 offset = float2(.016, .038) * (1 - in.pressed);
@@ -99,15 +123,14 @@ fragment float4 plastic(Vertex in [[stage_in]],
     return float4(base, max(smoothstep(.03f, .06f, d),
                             .72 * smoothstep(0.f, .10f, shadow)));
   }
-  float3 normal = normalize(cross(dfdx(in.surface), dfdy(in.surface)));
-  float3 light = normalize(float3(-.25, -.46, 1));
+  float3 normal = normalize(in.normal);
+  float3 light = normalize(float3(-.35, -.55, 1));
   float diffuse = max(0.f, dot(normal, light));
-  float spec =
-      pow(max(0.f, dot(normal, normalize(light + float3(0, 0, 1)))), 56.f);
-  float edge = smoothstep(.012f, .16f, d);
-  float shade =
-      (.44 + .61 * diffuse) * (.64 + .36 * edge) * (1 - .14 * in.pressed);
-  float rim = exp(-abs(d - .17) * 75);
-  return float4(base * shade + .09 * spec + .06 * rim + .047 * grain,
-                smoothstep(.013f, .013f + aa, d));
+  float spec = pow(max(0.f, dot(normal, normalize(light + float3(0, 0, 1)))), 13.f);
+  float edge = smoothstep(.012f, .174f, d);
+  float shade = (.46 + .61 * diffuse) * (.81 + .19 * edge) * (1 - .14 * in.pressed);
+  float texture = .048 * grain + .016 * noise(floor(in.board * 74));
+  float lip = exp(-abs(d - .17) * 55);
+  return float4(base * shade + .031 * spec + .035 * lip + texture,
+                smoothstep(.008f, .008f + aa, d));
 }

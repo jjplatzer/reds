@@ -50,3 +50,22 @@ func writePreview(dir string, l Layout, a asset.Atlas, texture image.Image) erro
 	}
 	return asset.PNG(filepath.Join(dir, "layout-reconstruction.png"), im)
 }
+
+// White is shared ink. Cyan shows the photograph alone and red shows
+// excess atlas ink. Combine channels when adjacent symbol crops overlap.
+func compareInk(dst *image.NRGBA, mask, tex *image.Gray, g asset.Glyph, b box, r image.Rectangle) {
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			c := dst.NRGBAAt(x, y)
+			if mask.GrayAt(x, y).Y > 127 {
+				c.G, c.B = 255, 255
+			}
+			u, v := (float64(x)+.5-b.x)/b.w, (float64(y)+.5-b.y)/b.h
+			if u >= 0 && u < 1 && v >= 0 && v < 1 && tex.GrayAt(g.Rect[0]+int(u*float64(g.Rect[2])), g.Rect[1]+int(v*float64(g.Rect[3]))).Y > 127 {
+				c.R = 255
+			}
+			c.A = 255
+			dst.SetNRGBA(x, y, c)
+		}
+	}
+}

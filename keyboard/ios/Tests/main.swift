@@ -10,6 +10,23 @@ for (i, key) in layout.keys.enumerated() {
   precondition(layout.hit(key.position + key.size / 2) == i)
 }
 precondition(layout.hit(layout.rotary.position) == nil)
+for points in [Point(1024, 1366), Point(1366, 1024), Point(744, 1133), Point(512.25, 768)] {
+  let pixels = Point((points.x * 2).rounded(), (points.y * 2).rounded())
+  let t = layout.transform(pixels)
+  let extent = layout.enclosure.size * t.z
+  precondition(t.z == t.w && min(t.x, t.y) >= -0.001 && min(t.x, t.y) < 0.001)
+  precondition(
+    abs(extent.x + 2 * t.x - pixels.x) < 0.001 && abs(extent.y + 2 * t.y - pixels.y) < 0.001)
+  for (i, key) in layout.keys.enumerated() {
+    for fraction: Float in [0.02, 0.5, 0.98] {
+      let p = key.position + key.size * fraction
+      let screenPoint: Point = Point(t.x, t.y) + p * t.z
+      let touch: Point = screenPoint * points / pixels
+      let roundTrip = layout.boardPoint(touch, bounds: points, drawable: pixels)
+      precondition(simd_distance(p, roundTrip) < 0.0001 && layout.hit(roundTrip) == i)
+    }
+  }
+}
 let device = MTLCreateSystemDefaultDevice()!
 let lib = try device.makeLibrary(
   source: String(contentsOfFile: "ios/Keyboard/Keyboard.metal", encoding: .utf8), options: nil)
