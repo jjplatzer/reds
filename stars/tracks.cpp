@@ -286,14 +286,7 @@ bool STARSPane::spcAudioWanted(QSizeF size) const {
     if (!t->report.plan &&
         !screenArea.contains(screen(displayPosition(*t), size)))
       continue;
-    const auto local = selections_.constFind(it.key());
-    if (local != selections_.cend() && local->acknowledged &&
-        local->acknowledged->applies(*t, trafficMs_))
-      continue;
-    const auto shared = alertSite_->acknowledged.constFind(it.key());
-    if (shared == alertSite_->acknowledged.cend() ||
-        !shared->applies(*t, trafficMs_))
-      return true;
+    if (!spcAcknowledged(*t)) return true;
   }
   return false;
 }
