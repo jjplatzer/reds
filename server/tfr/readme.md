@@ -49,14 +49,24 @@ An HTTP 200 response with zero features and an empty list means confirmed empty.
 
 ## Build and installation
 
-From server/tfr, install Go 1.22 or newer and zstd, then run:
+For Linux amd64, open **Actions → TFR collector**. Relevant pushes to `main` publish a build after race tests and vet pass. To refresh it manually, choose **Run workflow** on `main`. Pull requests and other branches only run validation. The workflow never deploys.
+
+Download and extract `reds-tfr-linux-amd64-<run ID>-<attempt>` from the successful run. On the Lightsail host, run the following in the extracted directory before installation. The install step restores executable permissions.
+
+```sh
+sha256sum -c SHA256SUMS && install -m 0755 reds-tfr /tmp/reds-tfr
+```
+
+After a successful upload, the workflow removes older main-branch TFR deployment artifacts. The remaining artifact expires after 30 days. Keep a separate copy of the previous binary for rollback.
+
+Alternatively, build directly from `server/tfr` with Go 1.22 or newer and zstd installed.
 
 ```sh
 go test -race ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o /tmp/reds-tfr .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/reds-tfr .
 ```
 
-Use GOARCH=amd64 for an x86_64 Lightsail instance (check with uname -m). Install the matching Linux zstd binary and a current AWS CLI v2 with s3api put-object --if-none-match and SHA-256 checksum support on the service PATH. Provision a dedicated system user and protected configuration directory. Example installation on the host:
+Use GOARCH=arm64 for an ARM Lightsail instance (check with uname -m). Install the matching Linux zstd binary and a current AWS CLI v2 with s3api put-object --if-none-match and SHA-256 checksum support on the service PATH. Provision a dedicated system user and protected configuration directory. Example installation on the host:
 
 ```sh
 sudo useradd --system --home-dir /var/lib/reds-tfr --shell /usr/sbin/nologin reds-tfr

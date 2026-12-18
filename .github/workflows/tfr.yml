@@ -1,0 +1,95 @@
+name: TFR collector
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &tfr_paths
+      - server/tfr/**
+      - .github/workflows/tfr.yml
+  pull_request:
+    branches: [main]
+    paths: *tfr_paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tfr-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: server/tfr
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/tfr/go.mod
+          cache: false
+      - name: Validate
+        run: |
+          go test -race ./...
+          go vet ./...
+
+  package:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/tfr/go.mod
+          cache: false
+      - name: Build Linux binary
+        env:
+          CGO_ENABLED: 0
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          mkdir -p "$RUNNER_TEMP/tfr"
+          go build -trimpath -o "$RUNNER_TEMP/tfr/reds-tfr" .
+          cd "$RUNNER_TEMP/tfr"
+          file reds-tfr
+          sha256sum reds-tfr > SHA256SUMS
+
+      - name: Upload deployment artifact
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: reds-tfr-linux-amd64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tfr/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Remove older TFR deployment artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_ID: ${{ steps.upload.outputs.artifact-id }}
+        run: |
+          set -euo pipefail
+          [[ "$KEEP_ID" =~ ^[1-9][0-9]*$ ]]
+          # Finish pagination before deleting anything to avoid skipping entries.
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" |
+            jq -r --argjson keep "$KEEP_ID" '
+              .artifacts[]
+              | select(.id < $keep and .workflow_run.head_branch == "main")
+              | select(.name | test("^reds-tfr-linux-amd64-[0-9]+-[0-9]+$"))
+              | .id')
+          for id in $ids; do
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+          done
