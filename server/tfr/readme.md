@@ -25,6 +25,8 @@ The version-1 JSON envelope extends the original local snapshot. All times are U
 
 Observation time determines what REDS knew. For playback time *t*, select the latest archived observation at or before *t*, then evaluate its area intervals at *t*. Intervals include their start and exclude their end. Future restrictions are collected. Daily and overnight UTC recurrences are expanded within their validity bounds. Unsupported schedules, uncertain bounds and unmatched polygon parts are explicitly unknown. Coincident areas can have disjoint windows. The FAA XML and geometry retain the source information for later interpretation.
 
+The collector matches each WFS outer ring to XML within the same NOTAM. It requires equal vertex counts and a one-to-one cyclic alignment in either direction, allowing up to 0.5 m per vertex for coordinate precision differences. Identical XML footprints share their schedules. Multiple distinct matches leave the polygon unknown. This applies at collection time. Historical playback retains the associations stored in each immutable snapshot.
+
 A subsequent observation can remove or amend a restriction. Earlier observations continue to describe the earlier publication. A normal polling interval introduces up to roughly one poll of uncertainty after an upstream change, plus download time. FAA publication delay, inconsistent publication across the three feeds and outages can extend that gap. Changes made and withdrawn between polls may never be observed. The list has no independent total or snapshot transaction across feeds. The collector checks WFS totals, list membership, XML identity and structure. An empty observation requires a count-confirmed empty WFS collection and an explicit empty national list.
 
 The uploader compresses each observation once, fsyncs and renames a pending file, then uploads it in observation order. The filename includes SHA-256 of the compressed bytes. Conditional PUT prevents replacement of historical objects. A HEAD checksum must match before publishing the empty index marker, updating latest or removing the pending file. Retrying after a lost response uses the same keys and checksum. Equal observation times use the lexicographically smallest digest. Use **one writer per bucket prefix**, with a persistent locked spool. This also serializes updates to latest. The current bucket template has retention rules for TAIS and ITWS only. TFR history accumulates until an operator establishes a coordinated retention policy for snapshots and markers.
@@ -47,14 +49,24 @@ An HTTP 200 response with zero features and an empty list means confirmed empty.
 
 ## Build and installation
 
-From server/tfr, install Go 1.22 or newer and zstd, then run:
+For Linux amd64, open **Actions → TFR collector**. Relevant pushes to `main` publish a build after race tests and vet pass. To refresh it manually, choose **Run workflow** on `main`. Pull requests and other branches only run validation. The workflow never deploys.
+
+Download and extract `reds-tfr-linux-amd64-<run ID>-<attempt>` from the successful run. On the Lightsail host, run the following in the extracted directory before installation. The install step restores executable permissions.
+
+```sh
+sha256sum -c SHA256SUMS && install -m 0755 reds-tfr /tmp/reds-tfr
+```
+
+After a successful upload, the workflow removes older main-branch TFR deployment artifacts. The remaining artifact expires after 30 days. Keep a separate copy of the previous binary for rollback.
+
+Alternatively, build directly from `server/tfr` with Go 1.22 or newer and zstd installed.
 
 ```sh
 go test -race ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o /tmp/reds-tfr .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/reds-tfr .
 ```
 
-Use GOARCH=amd64 for an x86_64 Lightsail instance (check with uname -m). Install the matching Linux zstd binary and a current AWS CLI v2 with s3api put-object --if-none-match and SHA-256 checksum support on the service PATH. Provision a dedicated system user and protected configuration directory. Example installation on the host:
+Use GOARCH=arm64 for an ARM Lightsail instance (check with uname -m). Install the matching Linux zstd binary and a current AWS CLI v2 with s3api put-object --if-none-match and SHA-256 checksum support on the service PATH. Provision a dedicated system user and protected configuration directory. Example installation on the host:
 
 ```sh
 sudo useradd --system --home-dir /var/lib/reds-tfr --shell /usr/sbin/nologin reds-tfr

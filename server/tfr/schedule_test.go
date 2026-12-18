@@ -26,11 +26,11 @@ func TestSharedGeometryUnion(t *testing.T) {
 		}
 	}
 	geometry := json.RawMessage(`{"type":"Polygon","coordinates":[[[-97,32],[-97,33],[-96,33],[-97,32]]]}`)
-	keys, err := wfsGeometryKeys(geometry)
+	rings, err := wfsOuterRings(geometry)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := areas[keys[0]]; !ok {
+	if _, ok := areas.match(rings[0]); !ok {
 		t.Fatal("XML/WFS coordinate matching failed")
 	}
 }
@@ -74,5 +74,43 @@ func TestUnsupportedGroupPreservesKnownWindow(t *testing.T) {
 	a, err := parseSchedule(start, end, area)
 	if err != nil || a.at(start) != "active" || a.at(end) != "unknown" {
 		t.Fatal(a, err)
+	}
+}
+
+// The Washington and Alaska feeds straddled decimal rounding boundaries
+// on 2026-12-16 despite differing by only millimetres.
+func TestScheduleGeometryTolerance(t *testing.T) {
+	for _, tc := range []struct{ lon, xml, wfs float64 }{
+		{-77.30520831, 38.405525, 38.40552503},
+		{-149.33711049, 64.35855498, 64.358555},
+	} {
+		a := [2]float64{tc.lon, tc.xml}
+		b := [2]float64{tc.lon + 0.01, tc.xml}
+		c := [2]float64{tc.lon, tc.xml + 0.01}
+		w := [2]float64{tc.lon, tc.wfs}
+		areas := areaSchedules{{ring: outerRing{a, b, c}, activation: activation{Known: true, Indefinite: true}}}
+		for _, r := range []outerRing{{w, b, c}, {c, w, b}, openRing(outerRing{b, w, c, b})} {
+			if got, ok := areas.match(r); !ok || !got.Indefinite {
+				t.Errorf("unmatched ring %v", r)
+			}
+		}
+		for _, r := range []outerRing{{a, b, b}, {a, b, c, c}, {{tc.lon, tc.xml + 0.000005}, b, c}} {
+			if _, ok := areas.match(r); ok {
+				t.Errorf("unexpected match %v", r)
+			}
+		}
+		areas = append(areas, scheduledArea{ring: outerRing{w, b, c}})
+		if _, ok := areas.match(outerRing{w, b, c}); ok {
+			t.Error("ambiguous footprint received a schedule")
+		}
+	}
+}
+
+func TestVertexDistance(t *testing.T) {
+	if !sameVertex([2]float64{179.999998, 60}, [2]float64{-179.999998, 60}, 0.5) {
+		t.Error("nearby points across the antimeridian")
+	}
+	if sameVertex([2]float64{}, [2]float64{0.000004, 0.000004}, 0.5) {
+		t.Error("diagonal distance exceeds tolerance")
 	}
 }

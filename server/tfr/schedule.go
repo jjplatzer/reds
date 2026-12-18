@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -117,39 +118,95 @@ func parseDegree(v string) (float64, error) {
 	return n, nil
 }
 
-// Full outer-ring vertex multiset (order/direction independent); rounding to
-// 1e-5 degree compensates for FAA WFS coordinate serialization differences.
-// Exact multiset equality prevents matching a shape on a single common vertex.
-func geometryKey(vertices [][2]float64) string {
-	if len(vertices) > 1 && vertices[0] == vertices[len(vertices)-1] {
-		vertices = vertices[:len(vertices)-1]
+type outerRing [][2]float64
+
+func openRing(points outerRing) outerRing {
+	if len(points) > 1 && points[0] == points[len(points)-1] {
+		return points[:len(points)-1]
 	}
-	pts := make([]string, 0, len(vertices))
-	for _, p := range vertices {
-		pts = append(pts, fmt.Sprintf("%d:%d", int64(math.Round(p[0]*1e5)), int64(math.Round(p[1]*1e5))))
-	}
-	sort.Strings(pts)
-	return strings.Join(pts, "|")
+	return points
 }
-func areaKey(a xmlArea) (string, error) {
+
+// At sub-metre distances a local tangent plane suffices. Compare distances
+// directly: even millimetres can cross a decimal rounding boundary.
+func sameVertex(a, b [2]float64, tolerance float64) bool {
+	if a == b {
+		return true
+	}
+	const metresPerDegree = 6371000 * math.Pi / 180
+	dy := (a[1] - b[1]) * metresPerDegree
+	if tolerance == 0 || math.Abs(dy) > tolerance {
+		return false
+	}
+	dx := math.Remainder(a[0]-b[0], 360) * metresPerDegree * math.Cos((a[1]+b[1])*math.Pi/360)
+	return dx*dx+dy*dy <= tolerance*tolerance
+}
+
+// A cyclic alignment pairs each vertex exactly once and preserves edges.
+// XML schedules are combined only for identical footprints.
+func (r outerRing) matches(other outerRing, tolerance float64) bool {
+	n := len(r)
+	if n != len(other) || n < 3 {
+		return false
+	}
+	for start, point := range other {
+		if !sameVertex(r[0], point, tolerance) {
+			continue
+		}
+		for _, step := range []int{1, -1} {
+			i := 1
+			for i < n && sameVertex(r[i], other[(start+n+i*step)%n], tolerance) {
+				i++
+			}
+			if i == n {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+type scheduledArea struct {
+	ring outerRing
+	activation
+}
+type areaSchedules []scheduledArea
+
+func (areas areaSchedules) match(r outerRing) (activation, bool) {
+	var result activation
+	found := false
+	for _, a := range areas {
+		if !r.matches(a.ring, 0.5) {
+			continue
+		}
+		if found {
+			// Distinct XML areas are both plausible.
+			return activation{}, false
+		}
+		result, found = a.activation, true
+	}
+	return result, found
+}
+
+func areaRing(a xmlArea) (outerRing, error) {
 	if len(a.Vertices) < 3 {
-		return "", nil
+		return nil, nil
 	}
 	pts := make([][2]float64, 0, len(a.Vertices))
 	for _, v := range a.Vertices {
 		lat, e := parseDegree(v.Lat)
 		if e != nil {
-			return "", e
+			return nil, e
 		}
 		lon, e := parseDegree(v.Lon)
 		if e != nil {
-			return "", e
+			return nil, e
 		}
 		pts = append(pts, [2]float64{lon, lat})
 	}
-	return geometryKey(pts), nil
+	return openRing(pts), nil
 }
-func wfsGeometryKeys(raw json.RawMessage) ([]string, error) {
+func wfsOuterRings(raw json.RawMessage) ([]outerRing, error) {
 	var g struct {
 		Type        string          `json:"type"`
 		Coordinates json.RawMessage `json:"coordinates"`
@@ -172,7 +229,7 @@ func wfsGeometryKeys(raw json.RawMessage) ([]string, error) {
 	default:
 		return nil, errors.New("unsupported geometry")
 	}
-	keys := make([]string, 0, len(polys))
+	out := make([]outerRing, 0, len(polys))
 	for _, rings := range polys {
 		if len(rings) == 0 {
 			return nil, errors.New("empty rings")
@@ -184,9 +241,9 @@ func wfsGeometryKeys(raw json.RawMessage) ([]string, error) {
 			}
 			p = append(p, [2]float64{c[0], c[1]})
 		}
-		keys = append(keys, geometryKey(p))
+		out = append(out, openRing(p))
 	}
-	return keys, nil
+	return out, nil
 }
 func clipInterval(x activationInterval, lo, hi time.Time) (activationInterval, bool) {
 	if !lo.IsZero() && x.Start.Before(lo) {
@@ -304,7 +361,7 @@ func parseSchedule(start, end time.Time, a xmlArea) (activation, error) {
 	}
 	return result, nil
 }
-func extractAreaSchedules(raw []byte) (map[string]activation, error) {
+func extractAreaSchedules(raw []byte) (areaSchedules, error) {
 	raw = []byte(strings.TrimPrefix(string(raw), "\ufeff"))
 	var root xmlDocument
 	if e := xml.Unmarshal(raw, &root); e != nil {
@@ -319,11 +376,11 @@ type noticeArea struct {
 	Schedule  activation     `json:"schedule"`
 }
 
-func joinAreas(root xmlDocument, id string, records *[]noticeArea) (map[string]activation, error) {
+func joinAreas(root xmlDocument, id string, records *[]noticeArea) (areaSchedules, error) {
 	if len(root.Notices) == 0 {
 		return nil, errors.New("missing NOTAM")
 	}
-	out := map[string]activation{}
+	out := areaSchedules{}
 	total := 0
 	for _, n := range root.Notices {
 		total += len(n.Areas)
@@ -355,24 +412,25 @@ func joinAreas(root xmlDocument, id string, records *[]noticeArea) (map[string]a
 			if records != nil {
 				*records = append(*records, noticeArea{ID: area.ID, Schedule: value, Altitudes: area.altitudeLimits})
 			}
-			key, e := areaKey(area)
+			ring, e := areaRing(area)
 			if e != nil {
 				return nil, e
 			}
-			if key == "" {
-				if total != 1 {
-					continue
-				}
-				key = "__single_without_geometry__"
+			if len(ring) == 0 && total != 1 {
+				continue
 			}
-			prior, exists := out[key]
+			index := slices.IndexFunc(out, func(a scheduledArea) bool { return ring.matches(a.ring, 0) })
+			if index < 0 {
+				index = len(out)
+				out = append(out, scheduledArea{ring: ring, activation: activation{Known: true}})
+			}
+			prior := &out[index].activation
 			if records != nil {
 				prior.AreaIndices = append(prior.AreaIndices, len(*records)-1)
 			}
-			prior.Known = (!exists || prior.Known) && value.Known
+			prior.Known = prior.Known && value.Known
 			prior.Indefinite = prior.Indefinite || value.Indefinite
 			prior.Intervals = append(prior.Intervals, value.Intervals...)
-			out[key] = prior
 		}
 	}
 	return out, nil
@@ -478,7 +536,7 @@ func (m *mirror) annotateSchedules(ctx context.Context, raw []byte, listed map[s
 	type result struct {
 		doc   detailFile
 		id    string
-		areas map[string]activation
+		areas areaSchedules
 		name  string
 		city  string
 		err   error
@@ -572,7 +630,7 @@ func (m *mirror) annotateSchedules(ctx context.Context, raw []byte, listed map[s
 	}
 	wg.Wait()
 	close(results)
-	details := map[string]map[string]activation{}
+	details := map[string]areaSchedules{}
 	localNames := map[string]string{}
 	cities := map[string]string{}
 	for r := range results {
@@ -589,18 +647,17 @@ func (m *mirror) annotateSchedules(ctx context.Context, raw []byte, listed map[s
 		schedules := details[id]
 		for _, i := range indices {
 			var rawGeo json.RawMessage = features[i]["geometry"]
-			keys, e := wfsGeometryKeys(rawGeo)
+			rings, e := wfsOuterRings(rawGeo)
 			if e != nil {
 				return nil, e
 			}
 			combined := activation{Known: true}
-			partSchedules := make([]activation, len(keys))
-			for part, key := range keys {
-				a, ok := schedules[key]
-				if !ok && len(indices) == 1 && len(keys) == 1 {
-					// Only a single feature/single area with no XML geometry
-					// can be joined without risking an area-order assumption.
-					a, ok = schedules["__single_without_geometry__"]
+			partSchedules := make([]activation, len(rings))
+			for part, ring := range rings {
+				a, ok := schedules.match(ring)
+				// Only a single feature/single area can omit XML geometry.
+				if len(indices) == 1 && len(rings) == 1 && len(schedules) == 1 && len(schedules[0].ring) == 0 {
+					a, ok = schedules[0].activation, true
 				}
 				if !ok {
 					combined.Known = false
