@@ -526,6 +526,8 @@ struct Pane::Impl {
 #endif
   void event(const SDL_Event& e) {
     if (closing) return;
+    // AppKit handles Mac keys even when SDL pumps first and queues a
+    // second copy before invoking the native monitor.
 #ifndef __APPLE__
     if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
       const bool shift = e.key.key == SDLK_LSHIFT || e.key.key == SDLK_RSHIFT;
@@ -555,6 +557,7 @@ struct Pane::Impl {
       dirty = true;
     } else if (e.type == SDL_EVENT_WINDOW_ICCPROF_CHANGED) {
       if (display) display->refresh();
+#ifndef __APPLE__
     } else if (e.type == SDL_EVENT_KEY_UP &&
                (e.key.key == SDLK_F1 || e.key.key == SDLK_LCTRL ||
                 e.key.key == SDLK_RCTRL))
@@ -564,11 +567,7 @@ struct Pane::Impl {
         scope->setBeaconReadout(true);
         return;
       }
-#ifdef __APPLE__
-      constexpr auto shortcutMod = SDL_KMOD_GUI;
-#else
       constexpr auto shortcutMod = SDL_KMOD_CTRL;
-#endif
       if (e.key.key == SDLK_S && (e.key.mod & shortcutMod) &&
           (e.key.mod & SDL_KMOD_SHIFT) && !(e.key.mod & SDL_KMOD_ALT)) {
         if (!e.key.repeat) openSettings();
@@ -660,6 +659,7 @@ struct Pane::Impl {
         scope->key("Backspace");
       else if (e.key.key >= 32 && e.key.key <= 126)
         scope->key(QString(QChar(e.key.key)));
+#endif
     } else if (e.type == SDL_EVENT_MOUSE_MOTION) {
       int w, h;
       SDL_GetWindowSize(window, &w, &h);
@@ -1141,6 +1141,14 @@ Pane::Pane(const QString& title, QObject* parent, const QString& position,
                                       }
                                       if (entry == "ToggleAssignedAltitudes") {
                                         host.toggleAssignedAltitudes();
+                                        return true;
+                                      }
+                                      if (entry == "BeaconDown") {
+                                        host.scope->setBeaconReadout(true);
+                                        return true;
+                                      }
+                                      if (entry == "BeaconUp") {
+                                        host.scope->setBeaconReadout(false);
                                         return true;
                                       }
                                       if (host.menuKey(entry)) return true;

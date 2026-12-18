@@ -48,7 +48,7 @@ using namespace stars::ui;
 #ifdef __APPLE__
 void postNativeShift(SDL_Window*, bool right);
 void postNativeKey(SDL_Window*, SDL_Keycode, bool shortcut = false,
-                   bool option = false);
+                   bool option = false, bool direct = false);
 bool postGermanDeadGrave(SDL_Window*);
 bool sendNativeMouseMove(SDL_Window* window, float x, float y);
 #endif
@@ -497,6 +497,31 @@ class ProfileUiTest : public QObject {
     toggleDcb();
     auto hidden = pane.snapshot();
     QVERIFY(hidden != initial);
+#ifdef __APPLE__
+    // When SDL pumps first it queues a key-down before delivering the same
+    // press to AppKit. Recreate that order without racing the Qt event loop.
+    const auto dualDispatch = [&](SDL_Keycode code) {
+      SDL_Event event{};
+      event.type = SDL_EVENT_KEY_DOWN;
+      event.key.windowID = id;
+      event.key.key = code;
+      if (code == SDLK_F9) event.key.mod = SDL_KMOD_CTRL;
+      QVERIFY(SDL_PushEvent(&event));
+      postNativeKey(native, code, false, false, true);
+      QTRY_VERIFY(!SDL_HasEvent(SDL_EVENT_KEY_DOWN));
+    };
+    postNativeKey(native, SDLK_F7, false, false, true);
+    const auto multi = pane.snapshot();
+    dualDispatch(SDLK_Q);
+    QVERIFY(pane.snapshot() != multi);
+    postNativeKey(native, SDLK_BACKSPACE, false, false, true);
+    QCOMPARE(pane.snapshot(), multi);
+    postNativeKey(native, SDLK_ESCAPE, false, false, true);
+    dualDispatch(SDLK_F9);
+    QVERIFY(pane.snapshot() != hidden);
+    postNativeKey(native, SDLK_F9, false, false, true);
+    QCOMPARE(pane.snapshot(), hidden);
+#endif
     key(SDLK_END);
     const auto minMode = pane.snapshot();
     QVERIFY(minMode != hidden);
@@ -873,11 +898,16 @@ class ProfileUiTest : public QObject {
     if (checkCones) {
       const auto command = [&](std::initializer_list<SDL_Keycode> keys) {
         for (auto key : keys) {
+#ifdef __APPLE__
+          postNativeKey(SDL_GetWindowFromID(id),
+                        key == SDLK_KP_MULTIPLY ? SDLK_ASTERISK : key);
+#else
           SDL_Event e{};
           e.type = SDL_EVENT_KEY_DOWN;
           e.key.windowID = id;
           e.key.key = key;
           SDL_PushEvent(&e);
+#endif
         }
         QTest::qWait(60);
       };

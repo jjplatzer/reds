@@ -32,17 +32,26 @@ NativeMouse::NativeMouse(SDL_Window* window, void* context, Hook hook, KeyHook k
   if (!state->window) throw std::runtime_error("Missing native STARS window");
   const auto clicks = NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown |
                       NSEventMaskOtherMouseDown | NSEventMaskScrollWheel;
-  const auto mask = NSEventMaskFlagsChanged | clicks | NSEventMaskKeyDown | NSEventMaskMouseMoved |
-                    NSEventMaskLeftMouseDragged | NSEventMaskRightMouseDragged |
-                    NSEventMaskOtherMouseDragged | NSEventMaskMouseEntered | NSEventMaskMouseExited;
+  const auto mask = NSEventMaskFlagsChanged | clicks | NSEventMaskKeyUp | NSEventMaskKeyDown |
+                    NSEventMaskMouseMoved | NSEventMaskLeftMouseDragged |
+                    NSEventMaskRightMouseDragged | NSEventMaskOtherMouseDragged |
+                    NSEventMaskMouseEntered | NSEventMaskMouseExited;
   state->monitor = [NSEvent
       addLocalMonitorForEventsMatchingMask:mask
                                    handler:^NSEvent*(NSEvent* event) {
+                                     if (event.type == NSEventTypeKeyUp) {
+                                       if (event.window == state->window && event.keyCode == 122)
+                                         key(state->context, "BeaconUp");
+                                       return event;
+                                     }
                                      if (event.type == NSEventTypeFlagsChanged) {
                                        const int pending = state->pendingShift;
                                        state->pendingShift = -1;
                                        if (event.window != state->window) return event;
                                        const auto flags = event.modifierFlags;
+                                       if ((event.keyCode == 59 || event.keyCode == 62) &&
+                                           !(flags & NSEventModifierFlagControl))
+                                         key(state->context, "BeaconUp");
                                        if (event.keyCode == 56 || event.keyCode == 60) {
                                          if (flags & (NSEventModifierFlagControl |
                                                       NSEventModifierFlagCommand |
@@ -116,6 +125,11 @@ NativeMouse::NativeMouse(SDL_Window* window, void* context, Hook hook, KeyHook k
                                                isEqualToString:@"l"]) {
                                          if (!event.isARepeat)
                                            key(state->context, "ToggleLeaderDirection");
+                                         return nil;
+                                       }
+                                       if ((modifiers & NSEventModifierFlagControl) &&
+                                           event.keyCode == 122) {  // F1
+                                         if (!event.isARepeat) key(state->context, "BeaconDown");
                                          return nil;
                                        }
                                        if (modifiers == NSEventModifierFlagControl &&
