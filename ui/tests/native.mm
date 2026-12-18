@@ -42,7 +42,7 @@ bool postGermanDeadGrave(SDL_Window* window) {
   return true;
 }
 
-void postNativeKey(SDL_Window* window, SDL_Keycode code, bool shortcut, bool option) {
+void postNativeKey(SDL_Window* window, SDL_Keycode code, bool shortcut, bool option, bool direct) {
   NSWindow* native = (__bridge NSWindow*)SDL_GetPointerProperty(
       SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
   NSString* chars = code == SDLK_RETURN ? @"\r" : [NSString stringWithFormat:@"%c", (int)code];
@@ -73,7 +73,10 @@ void postNativeKey(SDL_Window* window, SDL_Keycode code, bool shortcut, bool opt
                                       : code == SDLK_RETURN    ? 36
                                       : code == SDLK_BACKSPACE ? 51
                                                                : (code == SDLK_ESCAPE ? 53 : 0)];
-  [NSApp postEvent:event atStart:NO];
+  if (direct)
+    [NSApp sendEvent:event];
+  else
+    [NSApp postEvent:event atStart:NO];
 }
 
 void postNativeShift(SDL_Window* window, bool right) {
