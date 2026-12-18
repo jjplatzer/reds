@@ -54,6 +54,97 @@ net::RadarTrack track(int second = 0, QString number = "7") {
 class FusionTest : public QObject {
   Q_OBJECT
  private slots:
+  void transientReturns() {
+    auto report = [](int second, QString status) {
+      auto d = measured(
+          second, 1,
+          "<status>" + status +
+              "</status><adsb>0</adsb><reportedAltitude>0</reportedAltitude>" +
+              (second == 0 ? "<new>1</new>" : ""));
+      d.body.replace(QByteArray::number(point(second).x(), 'f', 6),
+                     "-74.000000");
+      return d;
+    };
+    const auto first = report(0, "active");
+    const auto coast = report(6, "coasting");
+    const auto drop = report(15, "drop");
+    auto t = track();
+    t.report = net::parseTrackReports(first.body, "N90").first();
+    const auto now = base + 2000;
+    auto check = [&](QList<net::Delivery> rows, bool expected, int offset = 0) {
+      Fusion f;
+      f.setMode(ReconstructionMode::Hz1);
+      // A separate track signals asynchronous index publication even when
+      // the candidate is rejected.
+      auto snapshots = window({measured(0, 0, {}, "000000", "8"),
+                               measured(6, 0, {}, "000000", "8"), first});
+      if (offset) {
+        snapshots[base / 1000 + offset] = window(rows).first();
+      } else {
+        auto data = std::make_shared<net::TaisWindow>(*snapshots.first());
+        data->events.append(rows);
+        snapshots.first() = data;
+      }
+      auto tick = [&] {
+        f.update(snapshots, {{"8", track(0, "8")}}, now, 0, true);
+        return f.display("8") != nullptr;
+      };
+      QTRY_VERIFY(tick());
+      QCOMPARE(f.transient(t, now), expected);
+      if (!expected) return;
+      QVERIFY(!f.transient(t, base));
+      QVERIFY(!f.transient(t, base + 16000));
+      auto other = t;
+      other.firstMrtMs++;
+      QVERIFY(!f.transient(other, now));
+      other = t;
+      other.report.plan.emplace();
+      QVERIFY(!f.transient(other, now));
+      snapshots.first().reset();
+      tick();
+      QVERIFY(!f.transient(t, now));
+      f.setMode(ReconstructionMode::Original);
+      QVERIFY(!f.transient(t, now));
+    };
+    check({coast, drop}, true);
+    check(
+        {measured(1, 1, "<status>active</status>", "abc123", "9"), coast, drop},
+        false);
+    check(
+        {measured(3, 1, "<status>active</status>", "abc123", "9"), coast, drop},
+        true);
+    check({coast, drop}, true, 300);
+    check({coast, drop}, false, 600);
+    auto unreadable = coast;
+    unreadable.root = "TATrackAndFlightPlan";
+    unreadable.body = "<broken";
+    check({unreadable, coast, drop}, false);
+    check({coast}, false);
+    check({drop}, false);
+    check({report(3, "active"), coast, drop}, false);
+    check({coast, report(31, "drop")}, false);
+    check({coast, report(4, "drop")}, false);
+    for (const auto& field : {"<reportedBeaconCode>1200</reportedBeaconCode>",
+                              "<reportedBeaconCode>7700</reportedBeaconCode>",
+                              "<frozen>1</frozen>", "<new>1</new>"}) {
+      auto changed = coast;
+      changed.body.replace("</track>", QByteArray(field) + "</track>");
+      check({changed, drop}, false);
+    }
+    auto changed = coast;
+    changed.body.replace("</track>",
+                         "</track><flightPlan><acid>TEST</acid></flightPlan>");
+    check({changed, drop}, false);
+    for (auto [from, to] : {std::pair{"<adsb>0", "<adsb>1"},
+                            {"<reportedAltitude>0", "<reportedAltitude>100"},
+                            {"<acAddress>000000", "<acAddress>abc123"},
+                            {"<lat>40", "<lat>41"}}) {
+      changed = coast;
+      changed.body.replace(from, to);
+      check({changed, drop}, false);
+    }
+  }
+
   void scheduling() {
     Scheduling s;
     s.limit = 1;

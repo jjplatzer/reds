@@ -1,0 +1,117 @@
+// Local, receipt-ordered audit. Keep aircraft identifiers out of the output.
+#include <QCoreApplication>
+#include <QPromise>
+#include <QTextStream>
+
+#include "fusion.h"
+#include "net/archive.h"
+
+namespace stars {
+struct QualityAudit {
+  static void run(const QStringList& args) {
+    const auto date = QDateTime::fromString(args[3], Qt::ISODate);
+    const auto start = date.toSecsSinceEpoch();
+    if (!date.isValid() || start % net::windowSeconds)
+      throw std::runtime_error("expected aligned start");
+    net::TaisCache::Snapshots windows;
+    for (int i = 0; i < 2; ++i) {
+      auto t = start + i * net::windowSeconds;
+      windows[t] = net::loadWindow({args[1], {}}, args[2], t, {}, false);
+      if (!windows[t] || windows[t]->parts.isEmpty())
+        throw std::runtime_error("missing window");
+    }
+    QPromise<Fusion::Index> work;
+    auto result = work.future();
+    work.start();
+    Fusion::index(work, windows, {});
+    work.finish();
+    const auto index = result.takeResult();
+
+    struct Generation {
+      qint64 first{}, receipt{};
+      bool associated{}, coast{}, identified{};
+      int active{};
+    };
+    struct LastDrop {
+      QString number;
+      bool arrival{};
+      qint64 receipt{};
+    };
+    QMap<QString, Generation> open;
+    QMap<QString, LastDrop> dropped;
+    QMap<QString, QString> arrivalAddress;
+    QTextStream out(stdout);
+    const auto prefix = args[2] + " " + args[3] + " ";
+    int arrivals = 0;
+    int acquired = 0, closed = 0, single = 0, changed = 0, candidates = 0;
+    for (const auto& w : windows) {
+      for (const auto& d : w->events) {
+        if (!d.root.isEmpty() && d.root != "TATrackAndFlightPlan") continue;
+        const auto ms = d.receivedNs / 1000000;
+        for (const auto& r : net::parseTrackReports(d.body, d.facility)) {
+          if (r.number.isEmpty()) continue;
+          const bool address = !r.address.isEmpty() && r.address != "000000";
+          if (r.newTrack) arrivalAddress.remove(r.number);
+          if (r.plan && address && r.plan->type == "A")
+            arrivalAddress[r.number] = r.address;
+          if (r.newTrack) {
+            open.remove(r.number);
+            if (r.status == "active" && !r.plan) {
+              ++acquired;
+              open.insert(r.number, {r.mrtMs, ms});
+              const auto prior = dropped.constFind(r.address);
+              if (address && prior != dropped.cend() &&
+                  prior->number != r.number && ms >= prior->receipt &&
+                  ms - prior->receipt <= 30000) {
+                ++changed;
+                arrivals += prior->arrival;
+              }
+            }
+          }
+          if (r.status == "drop") {
+            const bool arrival = arrivalAddress.take(r.number) == r.address;
+            if (address) dropped[r.address] = {r.number, arrival, ms};
+          }
+          auto g = open.find(r.number);
+          if (g == open.end()) continue;
+          g->active += r.status == "active";
+          g->coast |= r.status == "coasting";
+          g->identified |= address || !r.beacon.isEmpty() ||
+                           r.adsb.value_or(false) || r.frozen;
+          if (r.plan && !g->associated) {
+            g->associated = true;
+            out << prefix << "plan " << r.plan->type << " " << ms - g->receipt
+                << "\n";
+          }
+          if (r.status != "drop") continue;
+          ++closed;
+          if (g->active == 1 && g->coast && !g->associated) ++single;
+          if (index.transients.contains({r.number, g->first})) {
+            if (g->associated || g->identified || g->active != 1 || !g->coast)
+              throw std::runtime_error("protected return");
+            ++candidates;
+            out << prefix << "candidate " << ms - g->receipt << "\n";
+          }
+          open.erase(g);
+        }
+      }
+    }
+    if (candidates != index.transients.size())
+      throw std::runtime_error("unmatched transient");
+    out << prefix << "summary " << acquired << " " << closed << " " << single
+        << " " << candidates << " " << changed << " " << arrivals << " "
+        << index.nearbyReturns << "\n";
+  }
+};
+}  // namespace stars
+
+int main(int argc, char** argv) {
+  QCoreApplication app(argc, argv);
+  if (argc != 4) return 2;
+  try {
+    stars::QualityAudit::run(app.arguments());
+  } catch (const std::exception& e) {
+    qWarning() << e.what();
+    return 1;
+  }
+}

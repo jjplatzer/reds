@@ -381,6 +381,66 @@ class RadarTest : public QObject {
       }
     }
   }
+  void singleReturnDisplay() {
+    constexpr qint64 start = 1800000000;
+    const auto stamp = [](int offset) {
+      return QDateTime::fromSecsSinceEpoch(start + offset, QTimeZone::utc())
+          .toString("yyyy-MM-ddTHH:mm:ss'Z'");
+    };
+    QByteArray rows;
+    for (int offset : {0, 6, 15}) {
+      const auto body =
+          QString(
+              "<TATrackAndFlightPlan><src>N90</src><record><track>"
+              "<trackNum>7</trackNum><mrtTime>%1</mrtTime><new>%2</new>"
+              "<lat>40</lat><lon>-74</lon><status>%3</status>"
+              "<acAddress>000000</acAddress><reportedAltitude>0</"
+              "reportedAltitude>"
+              "<adsb>0</adsb></track></record></TATrackAndFlightPlan>")
+              .arg(stamp(offset))
+              .arg(int(offset == 0))
+              .arg(offset == 0   ? "active"
+                   : offset == 6 ? "coasting"
+                                 : "drop");
+      rows += QJsonDocument(QJsonObject{{"facility", "N90"},
+                                        {"version", 1},
+                                        {"writer", "test"},
+                                        {"sequence", offset},
+                                        {"receivedAt", stamp(offset + 1)},
+                                        {"queue", "N90"},
+                                        {"root", "TATrackAndFlightPlan"},
+                                        {"encoding", "text"},
+                                        {"body", body}})
+                  .toJson(QJsonDocument::Compact) +
+              '\n';
+    }
+    QTemporaryDir dir;
+    net::test::part(dir, start, 1, rows);
+    net::TaisCache cache("N90", {dir.path(), {}});
+    cache.prepare(start + 3, net::Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY(cache.ready());
+    STARSPane pane(configuration(), "position", "2A");
+    pane.setReconstructionMode(ReconstructionMode::Hz2);
+    Fonts fonts;
+    fonts.trackTexture = 42;
+    auto painted = [&] {
+      pane.updateTraffic(cache, (start + 3) * 1000);
+      renderer::CmdBuffer frame;
+      pane.draw(frame, fonts, 1600, 1000, 1600, 1000, 0);
+      return std::ranges::any_of(frame.commands(), [](const auto& cmd) {
+        return cmd.op == renderer::Op::FontTriangles && cmd.texture == 42;
+      });
+    };
+    QTRY_VERIFY(painted());
+    pane.setTrackQuality(true);
+    QTRY_VERIFY(!painted());
+    pane.setTrackQuality(false);
+    QVERIFY(painted());
+    pane.setTrackQuality(true);
+    pane.setReconstructionMode(ReconstructionMode::Original);
+    QVERIFY(painted());
+  }
+
   void fusionPlaybackSlew() {
     const qint64 start = 1800000000;
     const auto stamp = [&](int delta) {

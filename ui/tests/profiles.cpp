@@ -427,17 +427,19 @@ class ProfileUiTest : public QObject {
     click(80, 260);
     click(80, 320);
     click(80, 380);
+    click(80, 440);
     QCOMPARE(saved, (QJsonObject{{"hideAssignedAltitudes", true},
                                  {"taisLeaderDirection", true},
                                  {"itws", true},
                                  {"positionHz", 1},
+                                 {"trackQuality", true},
                                  {"adsb", true}}));
     const auto settings = saved;
     pane.configureMenu({}, save);
     pane.configureMenu(settings, save);
     QTest::qWait(80);
     const auto restored = pane.snapshot();
-    for (int row : {-3, -2, -1, 0, 1, 3})
+    for (int row : {-3, -2, -1, 0, 1, 3, 5})
       QVERIFY(modeMarks(restored, row) != modeMarks(off, row));
   }
 

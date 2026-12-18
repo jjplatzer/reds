@@ -23,6 +23,7 @@ struct FusionTrack {
 // Owned by one pane. Workers capture immutable inputs, never this object.
 class Fusion {
   friend struct ContinuityAudit;
+  friend struct QualityAudit;
   friend struct PlaybackTrial;
   bool reusePending_{};  // Offline comparison only.
   std::unique_ptr<Scheduling> trial_;
@@ -35,6 +36,7 @@ class Fusion {
   void setMode(ReconstructionMode mode);
   ReconstructionMode mode() const { return mode_; }
   void reset();
+  bool transient(const net::RadarTrack& track, qint64 ms) const;
   bool assisted() const { return assisted_; }
   void setAssistance(bool enabled, net::adsb::Service* service, QObject* owner);
   struct Counts {
@@ -59,7 +61,7 @@ class Fusion {
     QString number, address;
     net::TrajectoryAnchor anchor;
     qint64 receiptNs;
-    bool usable, drop, acquisition, coast, frozen;
+    bool usable, drop, acquisition, coast, frozen, anonymous;
   };
   using Measurements = QList<Measurement>;
   struct Parsed {
@@ -80,6 +82,11 @@ class Fusion {
   struct Index {
     QMap<qint64, Parsed> windows;
     Runs runs;
+    struct Lifetime {
+      qint64 start, end;
+    };
+    QHash<std::pair<QString, qint64>, Lifetime> transients;
+    int nearbyReturns{};
   };
   static void index(QPromise<Index>& work,
                     const net::TaisCache::Snapshots& snapshots,
