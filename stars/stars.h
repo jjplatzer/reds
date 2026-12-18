@@ -322,6 +322,7 @@ class STARSPane {
   QPointF dwellCursor_{-1, -1};
   qint64 dwellGeneration_{};
   void selectTrack(const QString& key);
+  bool spcAcknowledged(const net::RadarTrack& track) const;
   void pruneSelections();
   void clearBeaconOverrides();
   struct Endpoint {

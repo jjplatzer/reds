@@ -20,6 +20,17 @@ QString beaconReadout(const net::RadarTrack& track) {
 }
 }  // namespace
 
+bool STARSPane::spcAcknowledged(const net::RadarTrack& track) const {
+  const auto& key = track.report.number;
+  const auto shared = alertSite_->acknowledged.constFind(key);
+  if (shared != alertSite_->acknowledged.cend() &&
+      shared->applies(track, trafficMs_))
+    return true;
+  const auto local = selections_.constFind(key);
+  return local != selections_.cend() && local->firstMrt == track.firstMrtMs &&
+         local->acknowledged && local->acknowledged->applies(track, trafficMs_);
+}
+
 Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
   const auto& report = track.report;
   SlewDisplay display;
@@ -51,14 +62,9 @@ Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
   display.dwelled = dwellTrack_ == report.number && !report.number.isEmpty();
   bool requested = requestedAltitude_;
   const auto selection = selections_.constFind(report.number);
-  const auto ack = alertSite_->acknowledged.constFind(report.number);
-  display.acknowledged =
-      ack != alertSite_->acknowledged.cend() && ack->applies(track, trafficMs_);
+  display.acknowledged = spcAcknowledged(track);
   if (selection != selections_.cend() &&
       selection->firstMrt == track.firstMrtMs) {
-    if (selection->acknowledged)
-      display.acknowledged |=
-          selection->acknowledged->applies(track, trafficMs_);
     display.beacon = selection->beacon;
     display.temporaryBeacon = !report.plan && !selection->readout.hasExpired();
     display.direction = selection->direction;
@@ -215,6 +221,25 @@ void STARSPane::mciCommand(QString key, QString code) {
 }
 void STARSPane::selectTrack(const QString& key) {
   const auto track = traffic_.tracks().constFind(key);
+  // TI 6191.409 §7.16. Only an unassociated, flashing SPC can be
+  // acknowledged site-wide with MULTI FUNC G.
+  if (mode_ == Mode::Multi && input_ == "G") {
+    if (track == traffic_.tracks().cend()) {
+      response_ = "NO TRK";
+    } else if (track->report.plan ||
+               specialCondition(track->report.beacon).isEmpty() ||
+               spcAcknowledged(*track)) {
+      response_ = "ILL TRK";
+    } else {
+      alertSite_->acknowledged.insert(
+          key, Acknowledgement{track->report.beacon, track->report.address,
+                               track->firstMrtMs, trafficMs_});
+      response_.clear();
+      input_.clear();
+      mode_ = Mode::None;
+    }
+    return;
+  }
   const bool explicitBeacon = mode_ == Mode::Multi;
   if (explicitBeacon && input_ != "B") {
     response_ = "FORMAT";

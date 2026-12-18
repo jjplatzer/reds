@@ -2235,6 +2235,7 @@ class RadarTest : public QObject {
         dir, sec - 240, 1,
         envelope(0, rows) +
             envelope(2, report(1, "7700", "OWN", "2A", "7777", 2) +
+                            report(2, "7600", "", "", "", 2) +
                             report(3, "1234", "NEW", "2B", "1234", 2)) +
             envelope(4, report(3, "1234", "", "", "", 4)) +
             envelope(6, frozen) + envelope(8, suspended) +
@@ -2289,6 +2290,16 @@ class RadarTest : public QObject {
     other.toggleHighlight(other.screen(QPointF(-74 + 8 * .14, 40), size), size);
     QVERIFY(other.preview().startsWith("ILL FNCT"));
     QVERIFY(owner.spcAudioWanted(size));
+    owner.key("F7");
+    owner.key("G");
+    clickTrack(owner, 10);
+    QVERIFY(owner.preview().startsWith("NO TRK\nFG"));
+    clickTrack(owner, 3);
+    QVERIFY(owner.preview().startsWith("ILL TRK\nFG"));
+    clickTrack(owner, 1);
+    QVERIFY(owner.preview().startsWith("ILL TRK\nFG"));
+    QVERIFY(db(owner, 1).rows[1].isEmpty());
+    owner.key("Escape");
     clickTrack(owner, 1);
     // The owned MI is acknowledged; the unassociated HJ is still sounding.
     QVERIFY(owner.spcAudioWanted(size));
@@ -2300,6 +2311,23 @@ class RadarTest : public QObject {
     QCOMPARE(db(owner, 2).rows[0], "HJ");
     QVERIFY(!owner.spcAudioWanted(size));
     QVERIFY(db(other, 2).rows[0].isEmpty());
+    owner.key("F7");
+    owner.key("G");
+    clickTrack(owner, 2);
+    QVERIFY(owner.preview().startsWith("ILL TRK\nFG"));
+    owner.key("Escape");
+    QVERIFY(other.spcAudioWanted(size));
+    other.key("F7");
+    other.key("G");
+    clickTrack(other, 2);
+    QVERIFY(other.preview().isEmpty());
+    QCOMPARE(db(other, 2).rows[0], "HJ");
+    QVERIFY(!other.spcAudioWanted(size));
+    other.key("F7");
+    other.key("G");
+    clickTrack(other, 2);
+    QVERIFY(other.preview().startsWith("ILL TRK\nFG"));
+    other.key("Escape");
     QVERIFY(!db(owner, 8).full);
     clickTrack(owner, 8);
     QVERIFY(db(owner, 8).full);
@@ -2338,6 +2366,15 @@ class RadarTest : public QObject {
     QVERIFY(!db(owner, 4).full);
     QTRY_VERIFY((tick(2), reference.tracks()["1"].report.beacon == "7700" &&
                               db(owner, 1).rows[1].isEmpty()));
+    // A code change re-arms both panes. One explicit acknowledgement
+    // steadies the new alert at both positions.
+    QVERIFY(db(owner, 2).rows[0].isEmpty());
+    QVERIFY(db(other, 2).rows[0].isEmpty());
+    owner.key("F7");
+    owner.key("G");
+    clickTrack(owner, 2);
+    QCOMPARE(db(owner, 2).rows[0], "RF");
+    QCOMPARE(db(other, 2).rows[0], "RF");
     QTRY_VERIFY((tick(4), !reference.tracks()["3"].report.plan &&
                               db(owner, 3).rows[1] == "1234"));
     owner.key("F7");
