@@ -63,22 +63,21 @@ QString title(const QJsonObject& p) {
 }
 QString limit(const QJsonObject& limits, const QString& side) {
   bool ok = false;
-  int value = limits[side].toString().toInt(&ok);
-  auto unit = limits[side + "Unit"].toString();
+  const int value = limits[side].toString().toInt(&ok);
+  const auto unit = limits[side + "Unit"].toString();
   if (!ok || value < 0) return {};
   if (unit == "FT") {
     if (side == "lower" && value == 0 && limits["lowerReference"] == "HEI")
-      return "SFC";
-    if (value % 100) return QString::number(value) + "FT";
-    value /= 100;
-  } else if (unit != "FL")
-    return {};
-  return QString::number(value).rightJustified(3, '0');
+      return "S";
+    return QString::number(value);
+  }
+  if (unit == "FL") return QString::number(value * 100LL);
+  return {};
 }
 QString altitudeRange(const QJsonObject& limits) {
   auto lower = limit(limits, "lower"), upper = limit(limits, "upper");
-  if (lower.isEmpty() || upper.isEmpty() || upper == "000") return {};
-  return lower + " TO " + upper;
+  if (lower.isEmpty() || upper.isEmpty() || upper == "0") return {};
+  return lower + '-' + upper;
 }
 void readSchedule(const QJsonObject& schedule, TfrSchedule& part) {
   part.known = schedule["known"].toBool();
