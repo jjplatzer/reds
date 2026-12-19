@@ -7,6 +7,8 @@
 #include <QtTest>
 #include <limits>
 
+#include "datablock.h"
+
 using stars::aviation::Terrain;
 namespace {
 constexpr int size = 16 + 6 * 120 * 120;
@@ -37,6 +39,62 @@ void install(const QString& path, const QByteArray& data) {
 class TerrainTest : public QObject {
   Q_OBJECT
  private slots:
+  void primaryOnlyLabel() {
+    using namespace stars;
+    QTemporaryDir d;
+    install(d.filePath("terrain/v1/3/380/-780.zst"), tile(380, -780));
+    const auto old = qgetenv("STARS_RESOURCES");
+    qputenv("STARS_RESOURCES", d.path().toUtf8());
+    const auto restore = qScopeGuard([&] {
+      if (old.isNull())
+        qunsetenv("STARS_RESOURCES");
+      else
+        qputenv("STARS_RESOURCES", old);
+    });
+    net::RadarTrack track;
+    auto& r = track.report;
+    r.status = "active";
+    r.address = "000000";
+    r.altitude = 0;
+    r.adsb = false;
+    r.speed = 94;
+    r.location = QPointF(-77.91, 38.09999);
+    Preferences prefs;
+    auto block = [&] {
+      return datablock(track, {}, {}, prefs, colors::tcw, false, false, false,
+                       0);
+    };
+    QVERIFY(block().visible);
+    QCOMPARE(block().rows[2], "RDR 09");
+    r.status = "coasting";
+    QCOMPARE(block().rows[2], "CST 09");
+    r.status = "active";
+    r.location = QPointF(-78, 38.09999);
+    QVERIFY(!block().visible);
+    prefs.unassociatedAltitude[0] = 0;
+    for (double lon : {-78., -77.9165, -77.8}) {
+      r.location = QPointF(lon, 38.09999);
+      QCOMPARE(block().rows[2], "000 09");
+    }
+    r.location = QPointF(-77.91, 38.09999);
+    const auto original = r;
+    auto reject = [&](auto change) {
+      r = original;
+      change(r);
+      QVERIFY(!block().rows[2].startsWith("RDR"));
+    };
+    reject([](auto& p) { p.address = "abc123"; });
+    reject([](auto& p) { p.address.clear(); });
+    reject([](auto& p) { p.beacon = "1200"; });
+    reject([](auto& p) { p.adsb = true; });
+    reject([](auto& p) { p.adsb.reset(); });
+    reject([](auto& p) { p.plan.emplace(); });
+    reject([](auto& p) { p.altitude = 1; });
+    reject([](auto& p) { p.altitude.reset(); });
+    reject([](auto& p) { p.pseudo = true; });
+    reject([](auto& p) { p.frozen = true; });
+    QCOMPARE(block().rows[2], "ZZ 09");
+  }
   void edges() {
     QTemporaryDir d;
     const auto path = d.filePath("v1/3/380/-780.zst");

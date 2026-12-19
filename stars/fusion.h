@@ -13,6 +13,9 @@
 namespace stars {
 enum class ReconstructionMode { Original, Hz1, Hz2 };
 
+// Explicit TAIS evidence shared by the single-return filter and LDB.
+bool anonymousReturn(const net::TrackReport& report);
+
 struct FusionTrack {
   QPointF position;
   QList<QPointF> history;

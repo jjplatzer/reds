@@ -5,6 +5,33 @@ In the REDS menu, select reconstructed positions at 1 or 2 Hz and enable
 profile and ignored in Original mode. It is a historical playback option,
 outside STARS PREF and site adaptation.
 
+## Primary-only indication
+
+STARS 6191.409 rev. 30, pp. 2-63 and 2-70 (Figure 2-23), places
+`RDR` in field 3 of a primary-only limited datablock. Field 5 keeps
+ground speed. The TAIS reports used here lack a definitive primary-only
+flag. REDS infers it for an active, unassociated, non-pseudo return with
+explicit ADS-B false, address `000000`, no beacon, reported altitude
+exactly zero and a positive [terrain](terrain.md) cell mean in feet at
+the reported position. This is a playback heuristic. Terrain alone
+cannot establish the surveillance source.
+
+The single-return filter still runs first. For surviving tracks, the
+placeholder zero does not hide the row under the numeric altitude filter.
+Coast and freeze indications retain precedence. Missing evidence, unknown
+terrain and terrain at or below zero preserve normal formatting and filters.
+No altitude, alert input, track lifetime or saved preference changes.
+
+To check the rendered glyphs with the retained N90 archive, run from
+the checkout with `ROOT` pointing to the directory containing `tais/v1`.
+
+```sh
+STARS_RESOURCES="$PWD/resources" STARS_TEST_RDR="$ROOT" \
+  build/stars/stars_radar_tests primaryOnlyRecording
+```
+
+## Single-return filter
+
 The operator manual (6191.409, rev. 30, pp. 2-57 and 6-200) describes tentative
 targets and radar eligibility. The sampled TAIS track records do not expose
 an equivalent quality category. A genuine primary return can be brief and

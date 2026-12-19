@@ -441,6 +441,53 @@ class RadarTest : public QObject {
     QVERIFY(painted());
   }
 
+  void primaryOnlyRecording() {
+    const auto root = qEnvironmentVariable("STARS_TEST_RDR");
+    if (root.isEmpty())
+      QSKIP("Requires the N90 December 17 recording and terrain");
+    const auto ms = QDateTime::fromString("2026-12-17T15:02:56Z", Qt::ISODate)
+                        .toMSecsSinceEpoch();
+    net::TaisCache cache("N90", {root, {}});
+    cache.prepare(ms / 1000, net::Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY_WITH_TIMEOUT(cache.ready(), 60000);
+    auto config = configuration();
+    auto stars = config["starsConfiguration"].toObject();
+    auto area = stars["areas"].toArray().first().toObject();
+    area["visibilityCenter"] =
+        QJsonObject{{"lon", -73.54339}, {"lat", 42.83764}};
+    stars["areas"] = QJsonArray{area};
+    config["starsConfiguration"] = stars;
+    STARSPane pane(config, "position", "2A");
+    pane.setReconstructionMode(ReconstructionMode::Hz2);
+    pane.setTrackQuality(true);
+    pane.preferences().leaderLength = 1;
+    net::Traffic reference;
+    QTRY_VERIFY((reference.advance(cache, ms), pane.updateTraffic(cache, ms),
+                 reference.tracks().contains("56") && pane.trafficCurrent()));
+    const auto track = reference.tracks().value("56");
+    const auto block = pane.trackDatablock(track);
+    QVERIFY(block.visible);
+    QCOMPARE(block.rows[2], "RDR 04");
+    QCOMPARE(block.direction, 0);
+    const Fonts fonts;
+    const auto& font = fonts.sizes[pane.preferences().charSize.datablocks];
+    renderer::CmdBuffer frame;
+    pane.draw(frame, fonts, 1600, 1000, 1600, 1000, 0);
+    const auto center = pane.screen(pane.displayPosition(track), {1600, 1000});
+    QVERIFY(QRectF(0, 0, 1600, 1000).contains(center));
+    for (int i = 0; i < 3; ++i) {
+      const auto* glyph = font.glyph(block.rows[2][i].unicode());
+      const auto x = center.x() + 3 + i * font.charSize().x + glyph->offsetX;
+      const auto y =
+          center.y() - 17 - 1.5 - .5 * font.lineHeight + glyph->offsetY;
+      QVERIFY(std::ranges::any_of(frame.fontPoints(), [&](const auto& v) {
+        return std::abs(v.x - x) < .001 && std::abs(v.y - y) < .001 &&
+               std::abs(v.u * font.atlasWidth - glyph->x) < .001 &&
+               std::abs(v.v * font.atlasHeight - glyph->y) < .001;
+      }));
+    }
+  }
+
   void fusionPlaybackSlew() {
     const qint64 start = 1800000000;
     const auto stamp = [&](int delta) {

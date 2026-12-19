@@ -218,7 +218,7 @@ const Surveillance* Fusion::context(const QString& number) const {
 }
 
 // Only explicit primary-like reports qualify. Zero altitude alone is ambiguous.
-static bool anonymousReturn(const net::TrackReport& r) {
+bool anonymousReturn(const net::TrackReport& r) {
   return r.location && r.address == "000000" && r.beacon.isEmpty() &&
          r.adsb == false && r.altitude == 0 && !r.plan && !r.frozen &&
          !r.pseudo &&

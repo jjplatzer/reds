@@ -1,10 +1,22 @@
-# Terrain for track-quality research
+# Terrain for STARS playback and track-quality research
 
 REDS can compile the contiguous US or selected one-degree tiles from the public USGS 3D Elevation
 Program (3DEP) one-arcsecond product. The desktop reader works offline.
 The generated files are external research inputs and are excluded from Git
-and the application bundle. No track visibility or altitude indication
-depends on them.
+and the application bundle. They support the optional terrain check for
+the [primary-only indication](track-quality.md#primary-only-indication).
+
+Install the directory containing `v1` as `terrain` in the STARS local
+application data directory. On macOS, with a compiled dataset in this
+checkout, link it once and restart REDS after installing or replacing tiles.
+
+```sh
+mkdir -p "$HOME/Library/Application Support/STARS"
+ln -s "$PWD/resources/terrain" "$HOME/Library/Application Support/STARS/terrain"
+```
+
+If `STARS_RESOURCES` is set, REDS reads `terrain` under that resource
+root instead. The reader caches both successful and missing tiles.
 
 ## Build and query
 
