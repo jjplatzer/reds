@@ -431,9 +431,10 @@ class RadarTest : public QObject {
         return cmd.op == renderer::Op::FontTriangles && cmd.texture == 42;
       });
     };
-    QTRY_VERIFY(painted());
-    pane.setTrackQuality(true);
-    QTRY_VERIFY(!painted());
+    QVERIFY(pane.trackQuality());
+    QTRY_VERIFY(!painted() && pane.trafficCurrent());
+    pane.setReconstructionMode(ReconstructionMode::Hz1);
+    QTRY_VERIFY(!painted() && pane.trafficCurrent());
     pane.setTrackQuality(false);
     QVERIFY(painted());
     pane.setTrackQuality(true);
@@ -459,7 +460,7 @@ class RadarTest : public QObject {
     config["starsConfiguration"] = stars;
     STARSPane pane(config, "position", "2A");
     pane.setReconstructionMode(ReconstructionMode::Hz2);
-    pane.setTrackQuality(true);
+    QVERIFY(pane.trackQuality());
     pane.preferences().leaderLength = 1;
     net::Traffic reference;
     QTRY_VERIFY((reference.advance(cache, ms), pane.updateTraffic(cache, ms),

@@ -64,7 +64,6 @@ enum TitleButton {
   hz2Button,
   adsbButton,
   displayButton,
-  qualityButton,
   keyboardButton,
   popupBackground
 };
@@ -102,9 +101,6 @@ constexpr MenuAction menuActions[]{
     {adsbButton, QT_TRANSLATE_NOOP("stars::ui::Pane", "Use ADS-B Enhancement"),
      Qt::Key_unknown},
     {displayButton, QT_TRANSLATE_NOOP("stars::ui::Pane", "Display Settings…"),
-     Qt::Key_unknown},
-    {qualityButton,
-     QT_TRANSLATE_NOOP("stars::ui::Pane", "Filter Single Returns (1 or 2 Hz)"),
      Qt::Key_unknown},
 #ifdef __APPLE__
     {keyboardButton,
@@ -753,11 +749,6 @@ struct Pane::Impl {
                          ReconstructionMode::Hz2}[b - originalButton]);
           dirty = true;
         }
-        if (b == qualityButton &&
-            persist("trackQuality", !scope->trackQuality())) {
-          scope->setTrackQuality(!scope->trackQuality());
-          dirty = true;
-        }
         if (b == adsbButton && persist("adsb", !scope->assisted())) {
           scope->setAssistance(!scope->assisted(), owner);
           dirty = true;
@@ -909,7 +900,6 @@ struct Pane::Impl {
             (action.button == leaderButton &&
              scope->useTaisLeaderDirection()) ||
             (action.button == itwsButton && itws) ||
-            (action.button == qualityButton && scope->trackQuality()) ||
             (action.button == adsbButton && scope->assisted()) ||
             (action.button == originalButton &&
              scope->reconstructionMode() == ReconstructionMode::Original) ||
@@ -1234,7 +1224,6 @@ void Pane::configureMenu(const QJsonObject& settings, SaveMenuSetting save) {
   p.scope->setReconstructionMode(hz == 1   ? ReconstructionMode::Hz1
                                  : hz == 2 ? ReconstructionMode::Hz2
                                            : ReconstructionMode::Original);
-  p.scope->setTrackQuality(settings.value("trackQuality").toBool());
   p.scope->setAssistance(settings.value("adsb").toBool(), this);
   if (settings.value("hideAssignedAltitudes").toBool() !=
       p.scope->assignedAltitudesHidden())

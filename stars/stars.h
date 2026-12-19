@@ -445,7 +445,7 @@ class STARSPane {
   net::Traffic traffic_;
   friend struct PlaybackTrial;
   Fusion fusion_;
-  bool trackQuality_{};
+  bool trackQuality_ = true;
   bool filtered(const net::RadarTrack& track) const;
   bool atpaCommand(bool selected = false, const QString& track = {});
   void drawAtpa(renderer::CmdBuffer&, const Fonts&, QSizeF, float) const;

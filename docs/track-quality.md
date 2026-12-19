@@ -1,9 +1,9 @@
 # Single-return track quality experiment
 
-In the REDS menu, select reconstructed positions at 1 or 2 Hz and enable
-**Filter Single Returns (1 or 2 Hz)**. The setting is off by default, saved per
-profile and ignored in Original mode. It is a historical playback option,
-outside STARS PREF and site adaptation.
+Reconstructed positions at 1 and 2 Hz automatically filter single returns.
+Original mode preserves the unfiltered replay. The internal switch remains
+available for tests. The menu no longer exposes it and REDS ignores any
+previously saved `trackQuality` value without deleting it.
 
 ## Primary-only indication
 
@@ -125,8 +125,8 @@ plan, beacon, nonzero address, positive ADS-B flag or frozen state.
 The proximity rule was added after inspecting this sample. Its thresholds
 need independent validation. Neither the TAIS flags nor a lack of nearby
 identified reports proves a false return. There is no independent primary
-radar truth or external ADS-B matching in this study. Keep filtering opt-in
-and review genuine primary-only traffic before considering broader use.
+radar truth or external ADS-B matching in this study. Review genuine
+primary-only traffic before broadening the filter criteria.
 
 ## Possible surface traffic
 
