@@ -1,6 +1,5 @@
 #include "datablock.h"
 
-#include <QStandardPaths>
 #include <cmath>
 
 #include "aviation/terrain.h"
@@ -20,14 +19,7 @@ namespace {
 // placeholder only over positive terrain, at the reported radar position.
 bool primaryOnly(const net::TrackReport& r) {
   if (r.status == "drop" || !anonymousReturn(r)) return false;
-  static thread_local aviation::Terrain terrain([] {
-    auto root = qEnvironmentVariable("STARS_RESOURCES");
-    if (root.isEmpty())
-      root = QStandardPaths::writableLocation(
-          QStandardPaths::AppLocalDataLocation);
-    return root + "/terrain";
-  }());
-  const auto elevation = terrain.lookup(*r.location);
+  const auto elevation = aviation::Terrain::installed().lookup(*r.location);
   return elevation && elevation->mean > 0;
 }
 

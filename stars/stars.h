@@ -228,6 +228,7 @@ class STARSPane {
   enum class Mode { None, Multi, CA, Min, Restriction, Range, Weather, Maps };
   std::optional<std::array<bool, 6>> previousWeather_;
   Mode mode_ = Mode::None;
+  bool repeatTerrain_ = false;
   struct Acknowledgement {
     QString code, address;
     qint64 firstMrt, at;

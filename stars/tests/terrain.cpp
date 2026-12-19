@@ -7,7 +7,7 @@
 #include <QtTest>
 #include <limits>
 
-#include "datablock.h"
+#include "stars.h"
 
 using stars::aviation::Terrain;
 namespace {
@@ -38,19 +38,60 @@ void install(const QString& path, const QByteArray& data) {
 }  // namespace
 class TerrainTest : public QObject {
   Q_OBJECT
+  QTemporaryDir resources_;
+  QByteArray oldRoot_;
+
  private slots:
+  void initTestCase() {
+    install(resources_.filePath("terrain/v1/3/380/-780.zst"), tile(380, -780));
+    oldRoot_ = qgetenv("STARS_RESOURCES");
+    qputenv("STARS_RESOURCES", resources_.path().toUtf8());
+  }
+  void cleanupTestCase() {
+    if (oldRoot_.isNull())
+      qunsetenv("STARS_RESOURCES");
+    else
+      qputenv("STARS_RESOURCES", oldRoot_);
+  }
+  void terrainReadout() {
+    const auto config =
+        QJsonDocument::fromJson(R"({"version":1,"facility":"TEST",
+      "starsConfiguration":{"areas":[{"id":"a","visibilityCenter":{"lon":-77.95,"lat":38.05}}]},
+      "positions":[{"position":{"id":"pos","starsConfiguration":{"areaId":"a"}}}]})")
+            .object();
+    stars::STARSPane pane(config, "pos", "2A");
+    const QSizeF size(1600, 1000);
+    auto query = [&](QPointF location) {
+      const auto cursor = pane.screen(location, size);
+      pane.press(cursor, size);
+      pane.release(cursor, size);
+      return pane.preview().trimmed();
+    };
+    auto enter = [&] {
+      pane.key("F7");
+      pane.key("Z");
+      pane.key("T");
+    };
+    enter();
+    QCOMPARE(
+        query({-77.9996, 38.0996}),
+        "TERRAIN TILE INFORMATION:\nROW 1 COL 1 INDEX 0000000\nALTITUDE -100");
+    enter();
+    QCOMPARE(query({-77.89, 38.05}), "ILL RANGE");
+    pane.key("M");
+    enter();
+    QCOMPARE(query({-77.9996, 38.0996}),
+             "TERRAIN TILE INFORMATION:\nROW 1 COL 1 INDEX 0000000\nALTITUDE "
+             "-100\nMFZ\nT");
+    QCOMPARE(query({-77.89, 38.05}), "ILL RANGE\nMFZ\nT");
+    QCOMPARE(query({-77.9004, 38.0004}),
+             "TERRAIN TILE INFORMATION:\nROW 120 COL 120 INDEX "
+             "0014399\nALTITUDE 14299\nMFZ\nT");
+    pane.key("Escape");
+    QVERIFY(pane.preview().isEmpty());
+  }
   void primaryOnlyLabel() {
     using namespace stars;
-    QTemporaryDir d;
-    install(d.filePath("terrain/v1/3/380/-780.zst"), tile(380, -780));
-    const auto old = qgetenv("STARS_RESOURCES");
-    qputenv("STARS_RESOURCES", d.path().toUtf8());
-    const auto restore = qScopeGuard([&] {
-      if (old.isNull())
-        qunsetenv("STARS_RESOURCES");
-      else
-        qputenv("STARS_RESOURCES", old);
-    });
     net::RadarTrack track;
     auto& r = track.report;
     r.status = "active";

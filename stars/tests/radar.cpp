@@ -486,6 +486,15 @@ class RadarTest : public QObject {
                std::abs(v.v * font.atlasHeight - glyph->y) < .001;
       }));
     }
+    pane.key("F7");
+    pane.key("Z");
+    pane.key("T");
+    const auto location = pane.screen(*track.report.location, {1600, 1000});
+    pane.press(location, {1600, 1000});
+    pane.release(location, {1600, 1000});
+    QCOMPARE(
+        pane.preview().trimmed(),
+        "TERRAIN TILE INFORMATION:\nROW 75 COL 68 INDEX 0008947\nALTITUDE 388");
   }
 
   void fusionPlaybackSlew() {

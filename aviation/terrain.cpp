@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QStandardPaths>
 #include <QtEndian>
 #include <cmath>
 #include <limits>
@@ -13,6 +14,17 @@
 namespace stars::aviation {
 namespace {
 constexpr int header = 16, record = 6;
+}
+
+Terrain& Terrain::installed() {
+  static thread_local Terrain terrain([] {
+    auto root = qEnvironmentVariable("STARS_RESOURCES");
+    if (root.isEmpty())
+      root = QStandardPaths::writableLocation(
+          QStandardPaths::AppLocalDataLocation);
+    return root + "/terrain";
+  }());
+  return terrain;
 }
 
 Terrain::Terrain(QString directory, int arcSeconds, int cacheBytes)
@@ -72,11 +84,15 @@ std::optional<Elevation> Terrain::lookup(QPointF lonLat) {
   }
   if (bytes->isEmpty()) return {};
   const int row = side_ - 1 - y % side_;
-  const auto* p =
-      bytes->constData() + header + record * (row * side_ + x % side_);
+  const int column = x % side_;
+  const int index = row * side_ + column;
+  const auto* p = bytes->constData() + header + record * index;
   const Elevation e{qFromLittleEndian<qint16>(p),
                     qFromLittleEndian<qint16>(p + 2),
-                    qFromLittleEndian<qint16>(p + 4)};
+                    qFromLittleEndian<qint16>(p + 4),
+                    row,
+                    column,
+                    index};
   if (e.minimum == std::numeric_limits<qint16>::min() || e.minimum > e.mean ||
       e.mean > e.maximum)
     return {};

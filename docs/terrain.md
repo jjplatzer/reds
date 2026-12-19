@@ -18,6 +18,28 @@ ln -s "$PWD/resources/terrain" "$HOME/Library/Application Support/STARS/terrain"
 If `STARS_RESOURCES` is set, REDS reads `terrain` under that resource
 root instead. The reader caches both successful and missing tiles.
 
+## Terrain readout
+
+Press **MULTI FUNC** (F7), **Z**, **T**, then left-click the desired
+scope location. Prefix the sequence with **M** for repeated clicks and
+press **CLEAR** (Escape) to finish. The Preview area follows TI 6191.409
+§6.23, Figure 6-30. It samples the cursor position even over a target.
+Missing or invalid coverage returns `ILL RANGE`.
+
+At 42.83764° N, 73.54339° W the local dataset gives
+
+```text
+TERRAIN TILE INFORMATION:
+ROW 75 COL 68 INDEX 0008947
+ALTITUDE 388
+```
+
+REDS has no adapted FAA MSAW mosaic. Here ALTITUDE is the USGS cell
+mean in feet used by the RDR check. Row and column start at one at the
+northwest corner of each 0.1° RDEM file. INDEX is the zero-based record
+number in that file, padded to seven digits. These identifiers repeat
+across files. This command does not change alerting or preferences.
+
 ## Build and query
 
 Install Go as specified in go.mod, a C compiler, pkg-config and libtiff
