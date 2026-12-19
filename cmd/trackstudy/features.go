@@ -22,7 +22,7 @@ type example struct {
 
 const fragmentSize = 9
 
-func features(g *track, gr graph) example {
+func fragment(g *track) []float64 {
 	p := g.first
 	duration := float64(g.end().Time-p.Time) / 1000
 	var distance, disagreement, change float64
@@ -37,8 +37,14 @@ func features(g *track, gr graph) example {
 	n := float64(len(g.points))
 	dx, dy := delta(p, g.end())
 	rms, _ := fit([]*track{g})
-	x := []float64{math.Log(n), math.Log1p(duration), float64(g.coast) / (n + float64(g.coast)), math.Log1p(distance / duration),
+	return []float64{math.Log(n), math.Log1p(duration), float64(g.coast) / (n + float64(g.coast)), math.Log1p(distance / duration),
 		math.Hypot(dx, dy) / max(1, distance), math.Log1p(disagreement / (n - 1)), math.Log1p(change / (n - 1)), math.Log1p(rms), math.Log1p(distance)}
+}
+func features(g *track, gr graph) example {
+	p := g.first
+	x := fragment(g)
+	duration := float64(g.end().Time-p.Time) / 1000
+	speed := math.Expm1(x[3])
 	paths := gr.paths(g)
 	var span, extra, residual, speedGap float64
 	if len(paths) > 0 {
@@ -46,7 +52,7 @@ func features(g *track, gr graph) example {
 		span = math.Log(h.Duration / duration)
 		extra = float64(len(h.Segments) - 1)
 		residual = math.Log1p(h.RMS)
-		speedGap = math.Log1p(math.Abs(h.Speed*knot - distance/duration))
+		speedGap = math.Log1p(math.Abs(h.Speed*knot - speed))
 	}
 	x = append(x, extra, span, residual, speedGap, float64(len(gr.prev[g])+len(gr.next[g])))
 	return example{id: g.id(), site: p.Site, day: g.day(), lat: p.Lat, lon: p.Lon, x: x, label: -1, linked: len(paths) > 0}

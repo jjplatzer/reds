@@ -20,7 +20,7 @@ func sigmoid(x, w []float64) float64 {
 
 // Fit normalization and L2-regularized logistic regression inside each
 // training fold. Keep the intercept unpenalized.
-func logistic(train, test []example) []float64 {
+func normalizer(train []example) func(example) []float64 {
 	d := len(train[0].x)
 	mean, sd := make([]float64, d), make([]float64, d)
 	for _, s := range train {
@@ -34,7 +34,7 @@ func logistic(train, test []example) []float64 {
 		mean[j] /= n
 		sd[j] = math.Sqrt(max(0, sd[j]/n-mean[j]*mean[j]))
 	}
-	scale := func(s example) []float64 {
+	return func(s example) []float64 {
 		x := make([]float64, d)
 		for j, v := range s.x {
 			if sd[j] > 1e-6 {
@@ -43,6 +43,10 @@ func logistic(train, test []example) []float64 {
 		}
 		return x
 	}
+}
+func logistic(train, test []example) []float64 {
+	scale := normalizer(train)
+	d, n := len(train[0].x), float64(len(train))
 	xs := make([][]float64, len(train))
 	for i, s := range train {
 		xs[i] = scale(s)

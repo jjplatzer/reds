@@ -404,3 +404,67 @@ maximum RSS reported by time -l, excluding archive extraction. Keep
 path logistic as a review-ranking baseline. Earlier unlabeled context
 improved site ranking but did not consistently improve date transfer.
 No threshold or learned decision is enabled in playback.
+
+## Positive-unlabeled experiment
+
+Use the classification inputs above in the same order. For the earlier
+exports use A90, CVG, C90/MIA December 11 then December 12, N90 December
+11 then December 12, and N90/C90/MIA December 13 before the four-day
+sample (A80/PCT/SCT/MIA/N90, then ascending day and hour per site).
+The first eligible fragment per address wins, so ordering matters.
+
+```sh
+cat build/study/input.jsonl earlier.jsonl |
+  build/study/trackstudy pu prior.json reds-segment-review.json
+```
+
+Training uses only dates before the first reviewed day. The 4,626
+distinct addresses supply proxy positives. Require a consistent address
+and callsign, no coast, and two to five contiguous detections with ADS-B,
+velocity and the same address at intervals up to 15 seconds. A deterministic
+hash of the generation ID chooses length and offset. The 4,931 anonymous
+fragments remain unlabeled. For anonymous and test cases take the first
+up to five detections. Use only count, duration, path speed, straightness,
+velocity discrepancy, velocity change, constant-motion residual and distance.
+Synthetic cuts lack the actual endpoint lifecycle and surrounding evidence.
+The model sees no IDs, coordinates, coast flags, altitude or graph features.
+
+For aircraft prevalence π in the unlabeled population and logistic losses
+L+ and L−, minimize the empirical nonnegative risk
+
+    π mean_P(L+) + max(0, mean_U(L−) − π mean_P(L−)) + 0.05 ||w||²
+
+The intercept is unpenalized. Standardize on U, clip at four standard
+deviations and average the last 200 of 400 subgradient steps of size 0.15.
+The loss assumes the positives represent the aircraft hidden in U.
+Addressed aircraft can have different surveillance quality and flight
+profiles. Neither representativeness nor π is known. Scores should be
+treated as rankings. The matching sensitivity check reweights P to the
+joint frequencies in U of 2/3/4–5 points and <90/90–179/≥180 kt path speed.
+This assumes a similar positive share across cells and drops the effective
+positive sample size to 304 despite support in all populated cells.
+
+All PU fits exclude the reviewed dates. The site comparison also excludes
+the test facility from both populations. The 82 reviewed groups supply
+evaluation labels only for PU. Misses and false aircraft calls use a 0.5
+score cutoff on the site folds.
+
+| Positive weights | π | Pooled AUC | Site AUC | Site Brier | Aircraft missed / 36 | Clutter called aircraft / 46 |
+|---|---:|---:|---:|---:|---:|---:|
+| Uniform | .1 | .636 | .639 | .366 | 35 | 2 |
+| Uniform | .3 | .629 | .635 | .242 | 16 | 17 |
+| Uniform | .5 | .629 | .635 | .324 | 1 | 41 |
+| Matched | .1 | .568 | .540 | .361 | 35 | 1 |
+| Matched | .3 | .563 | .528 | .295 | 21 | 14 |
+| Matched | .5 | .554 | .520 | .351 | 2 | 40 |
+
+A separate supervised comparison fits logistic regression on reviewed
+groups outside each held-out facility. Short motion alone gave .693
+site AUC. Full trajectory inputs gave .931 and missed seven aircraft.
+Appending the frozen π = .3 PU score gave .934 with uniform weights or
+.929 with matched weights. Both variants missed eight aircraft, with
+two clutter cases called aircraft and Brier .112, the same false-aircraft
+count and rounded Brier as the trajectory baseline. This exploratory
+comparison reuses the same review set and inherits the graph-review
+bias described above. Keep PU offline. The observed change does not
+justify a new ranking or suppression policy.

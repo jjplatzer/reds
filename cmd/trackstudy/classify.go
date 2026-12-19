@@ -82,7 +82,7 @@ func (j judgments) labeled(samples []example, prior map[string]annotation) ([]ex
 	return out, nil
 }
 
-func classify(in io.Reader, priorFile, reviewFile string) error {
+func classify(in io.Reader, priorFile, reviewFile string, pu bool) error {
 	raw, err := os.ReadFile(reviewFile)
 	if err != nil {
 		return err
@@ -106,12 +106,18 @@ func classify(in io.Reader, priorFile, reviewFile string) error {
 		}
 		lookup[a.ID] = a
 	}
-	var samples, refs []example
+	var samples, refs, positives []example
+	short := map[string]example{}
 	n := 0
 	err = windows(in, func(tracks []*track) error {
 		n++
 		gr := makeGraph(tracks)
 		for _, g := range tracks {
+			if pu && g.identified() {
+				if p, ok := positiveFragment(g); ok {
+					positives = append(positives, p)
+				}
+			}
 			if !g.anonymous || g.conflict || len(g.points) < 2 {
 				continue
 			}
@@ -120,6 +126,11 @@ func classify(in io.Reader, priorFile, reviewFile string) error {
 					return fmt.Errorf("changed generation %s", g.id())
 				}
 				samples = append(samples, features(g, gr))
+				if pu {
+					short[g.id()] = motion(g)
+				}
+			} else if pu {
+				refs = append(refs, motion(g))
 			} else {
 				refs = append(refs, features(g, gr))
 			}
@@ -139,8 +150,8 @@ func classify(in io.Reader, priorFile, reviewFile string) error {
 	if len(data) == 0 {
 		return fmt.Errorf("no binary labels")
 	}
-	first := data[0].day
-	for _, s := range data {
+	first := samples[0].day
+	for _, s := range samples {
 		first = min(first, s.day)
 	}
 	refs = slices.DeleteFunc(refs, func(r example) bool { return r.day >= first })
@@ -152,5 +163,8 @@ func classify(in io.Reader, priorFile, reviewFile string) error {
 		bySite[r.site]++
 	}
 	fmt.Printf("%d windows, %d reviewed, %d binary groups, %d earlier unlabeled fragments %v\n", n, len(samples), len(data), len(refs), bySite)
+	if pu {
+		return evaluatePU(data, refs, positives, first, short)
+	}
 	return evaluate(data, refs)
 }
