@@ -85,7 +85,7 @@ func encode(series map[string]sequence, refs, data []example, exclude string) (e
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command("python3", "-B", "cmd/trackstudy/tcn.py")
+	cmd := exec.Command("python3", "-B", "cmd/tq/tcn.py")
 	cmd.Stdin = bytes.NewReader(input)
 	cmd.Stderr = os.Stderr
 	raw, err := cmd.Output()

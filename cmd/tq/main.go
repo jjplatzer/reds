@@ -1,4 +1,4 @@
-// Command trackstudy runs private, offline track association and clustering studies.
+// Command tq runs private, offline track association and clustering studies.
 package main
 
 import (
@@ -124,7 +124,7 @@ func delta(p, q report) (float64, float64) {
 func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "classify" || os.Args[1] == "pu" || os.Args[1] == "tcn") {
 		if len(os.Args) != 4 {
-			log.Fatal("usage: trackstudy (classify|pu|tcn) PRIOR.json SEGMENT-REVIEW.json < reports.jsonl")
+			log.Fatal("usage: tq (classify|pu|tcn) PRIOR.json SEGMENT-REVIEW.json < reports.jsonl")
 		}
 		if err := classify(os.Stdin, os.Args[2], os.Args[3], os.Args[1]); err != nil {
 			log.Fatal(err)
@@ -132,7 +132,7 @@ func main() {
 		return
 	}
 	if len(os.Args) != 3 && len(os.Args) != 4 {
-		log.Fatal("usage: trackstudy TEST-DATE OUTPUT-DIRECTORY [PRIOR.json] < reports.jsonl")
+		log.Fatal("usage: tq TEST-DATE OUTPUT-DIRECTORY [PRIOR.json] < reports.jsonl")
 	}
 	day, dir := os.Args[1], os.Args[2]
 	if _, err := time.Parse(time.DateOnly, day); err != nil {

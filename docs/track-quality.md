@@ -207,8 +207,8 @@ for facility in N90 PCT MIA SCT A80; do
     build/stars/stars_quality "$ROOT" "$facility" "$start" --reports
   done
 done > build/study/input.jsonl
-go test -race ./cmd/trackstudy
-go run ./cmd/trackstudy 2026-12-18 build/study < build/study/input.jsonl
+go test -race ./cmd/tq
+go run ./cmd/tq 2026-12-18 build/study < build/study/input.jsonl
 ```
 
 Open `build/study/review.html` locally. Review cases in order, use keys 1–4
@@ -357,9 +357,9 @@ rejects overlapping windows, processes one window at a time and retains
 compact examples. No classifier, labels or report files ship with REDS.
 
 ```sh
-go build -o build/study/trackstudy ./cmd/trackstudy
+go build -o build/study/tq ./cmd/tq
 cat build/study/input.jsonl earlier.jsonl |
-  build/study/trackstudy classify prior.json reds-segment-review.json
+  build/study/tq classify prior.json reds-segment-review.json
 ```
 
 Generate earlier.jsonl with the same stars_quality --reports invocation
@@ -448,7 +448,7 @@ The first eligible fragment per address wins, so ordering matters.
 
 ```sh
 cat build/study/input.jsonl earlier.jsonl |
-  build/study/trackstudy pu prior.json reds-segment-review.json
+  build/study/tq pu prior.json reds-segment-review.json
 ```
 
 Training uses only dates before the first reviewed day. The 4,626
@@ -511,11 +511,11 @@ algorithms. Go retains responsibility for sampling, grouping, evaluation
 and the downstream classifiers. No checkpoints or embeddings are saved.
 
 ```sh
-python3 -B cmd/trackstudy/test_tcn.py
-go test -race ./cmd/trackstudy
-go build -o build/study/trackstudy ./cmd/trackstudy
+python3 -B cmd/tq/test_tcn.py
+go test -race ./cmd/tq
+go build -o build/study/tq ./cmd/tq
 cat build/study/input.jsonl earlier.jsonl |
-  build/study/trackstudy tcn prior.json reds-segment-review.json
+  build/study/tq tcn prior.json reds-segment-review.json
 ```
 
 Pretrain on the 4,931 earlier anonymous fragments only. Refit without
