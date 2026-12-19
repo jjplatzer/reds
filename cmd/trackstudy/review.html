@@ -1,0 +1,145 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REDS · Track review</title>
+<style>
+body{background:#101820;color:#eef6fa;font:16px/1.5 system-ui;max-width:950px;margin:4vh auto;padding:0 16px}
+header,nav,main{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
+main>*{flex:1;min-width:300px}svg{background:#182633;border-radius:10px}
+button,input,select{font:inherit;background:#243643;color:inherit;padding:9px 14px;border:1px solid #456274;border-radius:7px;cursor:pointer}
+input{box-sizing:border-box;width:100%;margin:16px 0}
+a,b,.selected{color:#7ee9cc}.selected{border-color:currentColor}p{white-space:pre-line}
+</style>
+<header><b>REDS / TRACK REVIEW</b><span id="count"></span><button id="save">Export review ↓</button></header>
+<h3 id="title"></h3>
+<main><svg viewBox="0 0 400 360" id="plot"></svg>
+<section><p id="stats"></p><a id="map" target="_blank" rel="noreferrer">Satellite view ↗</a>
+<button id="near">Toggle context</button>
+<button id="earth" title="Export visible tracks separately in one file">Google Earth ↓ KML</button>
+<p>North up. Green shows active positions, with a white ring at the start. Amber shows separate candidate segments. Each ring marks a start. No identity is assumed.</p></section></main>
+<section id="links"></section>
+<p id="original"></p>
+<b>Revised classification · green segment only</b>
+<p>Altitude is reported in feet MSL. Zero may be a placeholder. Use Uncertain for weak evidence. Use the links above to assess common origin separately.</p>
+<nav id="options"></nav>
+<input id="note" placeholder="Optional evidence or reason for uncertainty">
+<nav><button id="prev">← Back</button><span id="status"></span><button id="skip">Next unlabeled</button><button id="next">Next →</button></nav>
+<script>
+const cases=__DATA__;
+const $=id=>document.getElementById(id), key='reds-segments-v1-'+cases.map(c=>c.ID).join(',');
+const prior={};
+let i=0,labels={},near=true;
+function current(c){return c.Chains?.[labels[c.ID]?.path||0]}
+function edgeKey(a,b){return a.ID+'>'+b.ID}
+function links(c){
+ const area=$('links'),path=current(c);
+ area.replaceChildren();
+ if(!path)return;
+ const choice=document.createElement('select');
+ for(const [j,h] of c.Chains.entries()){
+  const opt=document.createElement('option');
+  opt.value=j;opt.textContent='Path '+(j+1)+' · '+h.Segments.map(s=>s.ID.split('/')[2]).join(' → ');
+  choice.append(opt);
+ }
+ choice.value=labels[c.ID]?.path||0;
+ choice.onchange=()=>{update('path',Number(choice.value));near=true;show()};
+ const info=document.createElement('p');
+ info.textContent=path.Duration.toFixed(1)+' s span · straight-line fit '+Math.round(path.Speed)+' kt · RMS residual '+Math.round(path.RMS)+' m. Same physical source? Decisions are shared across paths.';
+ area.append(choice,info);
+ path.Segments.forEach((s,j)=>{
+  const row=document.createElement('div'), t=s.Points[0][2],before=path.Segments[j-1];
+  const text=document.createElement('span');
+  text.textContent=(s.ID===c.ID?'● ':'')+'#'+s.ID.split('/')[2]+' · '+new Date(t).toISOString().slice(11,19)+'Z · '+s.Points.length+' detections · '+(prior[s.ID]?.label||'unlabeled')+(s.Drop?' · dropped':' · end unconfirmed');
+  if(before){
+   const el=document.createElement('select'),id=edgeKey(before,s);
+   for(const name of ['Unreviewed','Same','Different','Uncertain']){
+    const opt=document.createElement('option');opt.textContent=name;opt.value=name;el.append(opt);
+   }
+   el.value=labels[id]?.decision||'Unreviewed';
+   el.onchange=()=>update('decision',el.value,id);
+   const gap=((t-before.Points.at(-1)[2])/1000).toFixed(1);
+   row.append('↳ '+gap+' s gap from #'+before.ID.split('/')[2]+' ',el,' ');
+  }
+  row.append(text);area.append(row);
+ });
+}
+try{labels=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
+function update(field,value,id=cases[i].ID){
+ labels[id]={...labels[id],[field]:value};
+ try{localStorage.setItem(key,JSON.stringify(labels));$('status').textContent='Saved locally'}
+ catch{$('status').textContent='Export to save'}
+}
+function show(){
+ const c=cases[i], [lat,lon,t]=c.Points[0], saved=labels[c.ID]||{};
+ $('count').textContent=cases.filter(x=>labels[x.ID]?.label).length+' / '+cases.length+' labeled';
+ $('title').textContent=(i+1)+' · '+c.ID.split('/')[0]+' · #'+c.ID.split('/')[2]+' · '+new Date(t).toISOString();
+ const others=near?(current(c)?.Segments||[]).filter(s=>s.ID!==c.ID):[];
+ links(c);
+ $('original').textContent=prior[c.ID]?'Original · '+prior[c.ID].label+'   '+(prior[c.ID].note||''):'';
+ $('stats').textContent=[
+ c.Points.length+' detections over '+c.Duration.toFixed(1)+' s',
+ 'Path speed '+Math.round(c.Speed)+' kt · Reported '+(c.Reported==null?'—':Math.round(c.Reported))+' kt',
+ 'Initial altitude '+(c.Alt??'—')+' ft · Terrain '+(c.Terrain??'—')+' ft',
+ 'Nearest runway end '+c.Airport+' · '+c.RunwayKM.toFixed(1)+' km',
+ c.Nearby+' anonymous starts within 500 m on other dates'].join('\n');
+ $('near').disabled=!c.Chains?.length;
+ $('map').href='https://www.google.com/maps/@?api=1&map_action=map&basemap=satellite&center='+lat+','+lon+'&zoom=16';
+ const project=([y,x])=>[(x-lon)*111120*Math.cos(lat*Math.PI/180),(lat-y)*111120];
+ const a=c.Points.map(project),b=others.flatMap(s=>s.Points.map(project));
+ const scale=145/Math.max(50,...a.concat(b).flat().map(Math.abs));
+ const draw=(pts,color)=>pts.map(([x,y],j)=>'<circle cx="'+(200+x*scale)+'" cy="'+(160+y*scale)+'" r="'+(j?3:5)+'" fill="'+color+'" stroke="'+(j?'none':'white')+'"/>').join('');
+ $('plot').innerHTML=others.map(s=>draw(s.Points.map(project),'#ffc374')).join('')+draw(a,'#75e3ca')+'<path stroke="white" d="M16 330h80"/><text fill="white" x="105" y="335">'+Math.round(80/scale)+' m</text>';
+ $('note').value=saved.note||'';
+ $('options').replaceChildren(...['Aircraft','Vehicle','Clutter','Uncertain'].map((name,k)=>{
+ const el=document.createElement('button');el.textContent=(k+1)+' '+name;el.className=saved.label===name?'selected':'';
+ el.onclick=()=>{update('label',name);show()};return el;
+ }));
+}
+$('near').onclick=()=>{near=!near;show()};
+$('note').oninput=e=>update('note',e.target.value);
+$('next').onclick=()=>{i=Math.min(cases.length-1,i+1);show()};
+$('prev').onclick=()=>{i=Math.max(0,i-1);show()};
+$('skip').onclick=()=>{for(let k=1;k<=cases.length;k++){let j=(i+k)%cases.length;if(!labels[cases[j].ID]?.label){i=j;show();break}}};
+document.onkeydown=e=>{
+ if(['INPUT','SELECT'].includes(e.target.tagName)||e.ctrlKey||e.metaKey)return;
+ if(/^[1-4]$/.test(e.key))$('options').children[+e.key-1].click();
+ if(e.key==='ArrowRight')$('next').click();
+ if(e.key==='ArrowLeft')$('prev').click();
+};
+function download(name,type,content){
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([content],{type}));
+ link.download=name;document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function kmlTrack(name,points,color){
+ const title=name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const coords=points.map(([lat,lon])=>lon+','+lat+',0');
+ const markers=points.map(([,,t],j)=>{
+  const label=j===0?'Start':j===points.length-1?'End':'';
+  return '<Placemark><name>'+label+'</name><description>Detection '+(j+1)+' · '+new Date(t).toISOString()+
+   '</description><Style><IconStyle><color>'+color+'</color><scale>0.5</scale></IconStyle></Style>'+
+   '<Point><coordinates>'+coords[j]+'</coordinates></Point></Placemark>';
+ });
+ return '<Folder><name>'+title+'</name><Placemark><name>'+title+'</name>'+
+  '<Style><LineStyle><color>'+color+'</color><width>3</width></LineStyle></Style>'+
+  (points.length>1?'<LineString><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode>'+
+  '<coordinates>'+coords.join(' ')+'</coordinates></LineString></Placemark>':'</Placemark>')+markers.join('')+'</Folder>';
+}
+$('earth').onclick=()=>{
+ const c=cases[i];
+ const kml='<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+
+  kmlTrack('Selected '+c.ID,c.Points,'ffcae375')+
+  (near?(current(c)?.Segments||[]).filter(s=>s.ID!==c.ID).map(s=>kmlTrack('Candidate '+s.ID,s.Points,'ff74c3ff')).join(''):'')+
+  '</Document></kml>';
+ download('reds-'+c.ID.replaceAll('/','-')+'.kml','application/vnd.google-earth.kml+xml',kml);
+};
+$('save').onclick=()=>{
+ const segments=cases.map(c=>({id:c.ID,original:prior[c.ID],revised:labels[c.ID]?.label,note:labels[c.ID]?.note,
+  path:current(c)?.Segments.map(s=>s.ID)}));
+ const associations=Object.entries(labels).filter(([id,v])=>id.includes('>')&&v.decision!=='Unreviewed')
+  .map(([id,v])=>({from:id.split('>')[0],to:id.split('>')[1],decision:v.decision}));
+ download('reds-segment-review.json','application/json',JSON.stringify({segments,associations},null,2));
+};
+if(cases.length)show();else document.body.textContent='No candidate paths in this sample.';
+</script>

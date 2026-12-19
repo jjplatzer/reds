@@ -146,6 +146,10 @@ QString STARSPane::closestTrack(QPointF mouse, QSizeF size) const {
     const auto delta = screen(it->location, size) - mouse;
     const double distance = std::hypot(delta.x(), delta.y());
     if (distance < closest) {
+      if (trackQuality_) {
+        const auto t = traffic_.tracks().constFind(it.key());
+        if (t != traffic_.tracks().cend() && filtered(*t)) continue;
+      }
       closest = distance;
       key = it.key();
     }

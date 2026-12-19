@@ -69,3 +69,7 @@ coverage.out
 /resources/cfp/cdr.json.zst
 /resources/cwt/
 /resources/geo/mgrid.txt.zst
+
+# Locally generated USGS elevation data
+/resources/terrain/
+/dem2stars

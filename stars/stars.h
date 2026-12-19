@@ -107,6 +107,8 @@ class STARSPane {
     fusion_.setAssistance(
         enabled, enabled ? &net::adsb::Service::shared() : nullptr, owner);
   }
+  void setTrackQuality(bool enabled) { trackQuality_ = enabled; }
+  bool trackQuality() const { return trackQuality_; }
   void setReconstructionMode(ReconstructionMode mode) { fusion_.setMode(mode); }
   ReconstructionMode reconstructionMode() const { return fusion_.mode(); }
   QPointF displayPosition(const net::RadarTrack& target) const;
@@ -442,6 +444,8 @@ class STARSPane {
   net::Traffic traffic_;
   friend struct PlaybackTrial;
   Fusion fusion_;
+  bool trackQuality_{};
+  bool filtered(const net::RadarTrack& track) const;
   bool atpaCommand(bool selected = false, const QString& track = {});
   void drawAtpa(renderer::CmdBuffer&, const Fonts&, QSizeF, float) const;
   qint64 trafficMs_{};
