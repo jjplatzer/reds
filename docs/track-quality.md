@@ -100,3 +100,62 @@ need independent validation. Neither the TAIS flags nor a lack of nearby
 identified reports proves a false return. There is no independent primary
 radar truth or external ADS-B matching in this study. Keep filtering opt-in
 and review genuine primary-only traffic before considering broader use.
+
+## Possible surface traffic
+
+The audit also emits `surface` rows for completed acquisitions with a valid
+velocity at exactly zero reported altitude followed by a coast. REDS rounds
+altitude to hundreds of feet, so displayed `000` alone is a broader criterion.
+Missing altitude is distinct. The columns after the row tag are minimum
+qualifying speed, active report count, inline plan flag, identity or freeze
+flag, any nonzero altitude, incomplete evidence, peak active speed, peak
+speed inferred from consecutive active positions, and receipt lifetime in ms.
+Speeds are in knots. Predicted coast positions never count as detections.
+
+Restricting to at least two active reports isolates the population outside
+the single-return filter. The loose rule checks the minimum qualifying speed.
+The strict screen requires both peak speeds within the limit, complete
+evidence, zero altitude throughout and no plan, identity, beacon, ADS-B
+support or freeze. The following counts are exploratory and overlap across
+speed limits.
+
+| Limit (kt) | Loose | Above limit elsewhere in track | Strict | Strict with 3+ active reports |
+|---:|---:|---:|---:|---:|
+| 30 | 138 | 134 | 0 | 0 |
+| 60 | 175 | 151 | 13 | 4 |
+| 90 | 212 | 125 | 42 | 20 |
+
+To reproduce, redirect the ten audit runs above into one file and run
+
+```sh
+for limit in 30 60 90; do
+  awk -v k="$limit" '
+    $3 == "surface" && $4 <= k && $5 >= 2 {
+      loose++
+      fast += ($10 > k)
+      if (!$6 && !$7 && !$8 && !$9 && $10 <= k && $11 <= k) {
+        strict++
+        longer += ($5 >= 3)
+      }
+    }
+    END { print k, loose, fast, strict+0, longer+0 }
+  ' audit.txt
+done
+```
+
+At 60 kt, 134 of 175 had a qualifying zero speed. Even among the other
+41, 26 exceeded 60 kt elsewhere. The strict screen retained six sequences
+at PCT and seven at A80 for review. Nine had only two detections and one
+of those had no displacement. None has a verified vehicle label.
+
+Keep these diagnostics offline. For future review, prioritize repeated
+motion along the same road or service route across different dates,
+check independent imagery or known vehicle identities where available,
+and explicitly sample helicopters, arrivals and departures as controls.
+An initial classifier could rank cases by persistence, displacement,
+speed agreement, recurring paths and coast fraction. Compare logistic
+regression and shallow trees with the strict screen on held-out facilities,
+dates and routes. Measure confirmed aircraft hidden per hour and precision
+at each review budget. Preserve an unknown class and all lifecycle and
+alert protections. Training on the screen's own decisions would provide
+no independent evidence of vehicle identity.

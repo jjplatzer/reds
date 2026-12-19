@@ -5,6 +5,7 @@
 
 #include "fusion.h"
 #include "net/archive.h"
+#include "radar/latlon.h"
 
 namespace stars {
 struct QualityAudit {
@@ -31,6 +32,32 @@ struct QualityAudit {
       qint64 first{}, receipt{};
       bool associated{}, coast{}, identified{};
       int active{};
+      // Only count zero-altitude speeds followed by an explicit coast.
+      std::optional<double> slowest, beforeCoast;
+      bool nonzero{}, incomplete{};
+      double peak{}, observedPeak{};
+      std::optional<QPointF> previous;
+      qint64 previousMs{};
+      void observe(const net::TrackReport& r) {
+        nonzero |= r.altitude && *r.altitude != 0;
+        incomplete |=
+            !r.altitude || !r.location || !r.adsb || r.address.isEmpty();
+        if (r.status == "coasting") beforeCoast = slowest;
+        if (r.status != "active") return;
+        incomplete |= !r.velocity || r.mrtMs <= previousMs;
+        if (r.velocity) {
+          peak = std::max(peak, r.speed);
+          if (r.altitude == 0 && (!slowest || r.speed < *slowest))
+            slowest = r.speed;
+        }
+        // Coasting positions are predictions. Only compare actual detections.
+        if (previous && r.location && r.mrtMs > previousMs)
+          observedPeak = std::max(observedPeak,
+                                  radar::distanceNM(*previous, *r.location) *
+                                      3600000.0 / double(r.mrtMs - previousMs));
+        previous = r.location;
+        previousMs = r.mrtMs;
+      }
     };
     struct LastDrop {
       QString number;
@@ -74,6 +101,7 @@ struct QualityAudit {
           }
           auto g = open.find(r.number);
           if (g == open.end()) continue;
+          g->observe(r);
           g->active += r.status == "active";
           g->coast |= r.status == "coasting";
           g->identified |= address || !r.beacon.isEmpty() ||
@@ -85,6 +113,11 @@ struct QualityAudit {
           }
           if (r.status != "drop") continue;
           ++closed;
+          if (g->beforeCoast)
+            out << prefix << "surface " << *g->beforeCoast << " " << g->active
+                << " " << g->associated << " " << g->identified << " "
+                << g->nonzero << " " << g->incomplete << " " << g->peak << " "
+                << g->observedPeak << " " << ms - g->receipt << "\n";
           if (g->active == 1 && g->coast && !g->associated) ++single;
           if (index.transients.contains({r.number, g->first})) {
             if (g->associated || g->identified || g->active != 1 || !g->coast)
