@@ -3,6 +3,7 @@
 #include <QPromise>
 #include <QTextStream>
 
+#include "aviation/terrain.h"
 #include "fusion.h"
 #include "net/archive.h"
 #include "radar/latlon.h"
@@ -140,6 +141,22 @@ struct QualityAudit {
 
 int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
+  if (argc == 3 && app.arguments()[1] == "--terrain") {
+    stars::aviation::Terrain terrain(app.arguments()[2]);
+    QTextStream in(stdin), out(stdout);
+    while (!in.atEnd()) {
+      const auto fields = in.readLine().simplified().split(' ');
+      if (fields.size() != 2) return 2;
+      bool x = false, y = false;
+      const QPointF point(fields[0].toDouble(&x), fields[1].toDouble(&y));
+      if (!x || !y) return 2;
+      if (auto h = terrain.lookup(point))
+        out << h->mean << " " << h->minimum << " " << h->maximum << "\n";
+      else
+        out << "unknown\n";
+    }
+    return 0;
+  }
   if (argc != 4) return 2;
   try {
     stars::QualityAudit::run(app.arguments());

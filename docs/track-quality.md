@@ -159,3 +159,5 @@ dates and routes. Measure confirmed aircraft hidden per hour and precision
 at each review budget. Preserve an unknown class and all lifecycle and
 alert protections. Training on the screen's own decisions would provide
 no independent evidence of vehicle identity.
+
+See the [terrain compiler and coverage study](terrain.md) for offline elevation queries.

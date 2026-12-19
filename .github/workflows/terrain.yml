@@ -1,0 +1,65 @@
+name: Terrain tiles
+
+on:
+  pull_request:
+    paths:
+      - 'cmd/dem2stars/**'
+      - '.github/workflows/terrain.yml'
+      - 'go.mod'
+      - 'go.sum'
+  push:
+    branches: [main]
+    paths:
+      - 'cmd/dem2stars/**'
+      - '.github/workflows/terrain.yml'
+      - 'go.mod'
+      - 'go.sum'
+  workflow_dispatch:
+    inputs:
+      tiles:
+        description: USGS tile IDs separated by spaces (up to 12)
+        required: true
+        default: n39w078
+
+permissions:
+  contents: read
+
+jobs:
+  terrain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install build-only GeoTIFF decoder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libtiff-dev pkg-config
+      - name: Test compiler
+        run: |
+          go test -race -tags libtiff ./cmd/dem2stars
+          go vet -tags libtiff ./cmd/dem2stars
+      - name: Build requested 3-arcsecond tiles
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          TILES: ${{ inputs.tiles }}
+        run: |
+          read -ra ids <<< "$TILES"
+          (( ${#ids[@]} > 0 && ${#ids[@]} <= 12 ))
+          go run -tags libtiff ./cmd/dem2stars -- "${ids[@]}"
+          cat build/dem/*.sha256 > resources/terrain/SOURCES.sha256
+          cd resources/terrain
+          find v1 -name '*.zst' -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: terrain-v1
+          path: resources/terrain/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
