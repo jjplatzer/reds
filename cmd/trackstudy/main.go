@@ -23,7 +23,7 @@ type report struct {
 type track struct {
 	first                     report
 	points                    []report
-	address, acid             string
+	address, acid, previous   string
 	last, drop                int64
 	anonymous, conflict, adsb bool
 	coast                     int
@@ -42,6 +42,7 @@ func read(in io.Reader) ([]*track, error) {
 	d := json.NewDecoder(in)
 	var tracks []*track
 	open := map[string]*track{}
+	dropped := map[string]int64{}
 	for {
 		var r report
 		if err := d.Decode(&r); err == io.EOF {
@@ -54,7 +55,11 @@ func read(in io.Reader) ([]*track, error) {
 		}
 		key := fmt.Sprint(r.Site, "/", r.Start, "/", r.Number)
 		g := open[key]
+		if r.Time <= dropped[key] || g != nil && r.Time < g.last {
+			continue
+		}
 		if r.Status == "drop" {
+			dropped[key] = r.Time
 			if g != nil {
 				g.drop = r.Receipt
 				g.observe(r)
@@ -62,14 +67,17 @@ func read(in io.Reader) ([]*track, error) {
 			delete(open, key)
 			continue
 		}
-		if r.Time <= 0 || r.Blocked || r.Status != "active" && r.Status != "coasting" {
+		if r.Receipt-r.Time > 30000 || r.Lat == 0 || r.Lon == 0 {
+			continue
+		}
+		if r.Blocked || r.Status != "active" && r.Status != "coasting" {
 			delete(open, key)
 			continue
 		}
-		if g != nil && r.Time < g.last {
-			continue
-		}
-		if g == nil || r.New && r.Time > g.last {
+		// Mirror the playback generation boundary without a recovery proof.
+		// Never infer an acquisition when a reused number lacks a new flag.
+		if g == nil || r.Time > g.last && (r.New || r.Receipt-g.last > 30000 || r.Address != "" && g.previous != "" && r.Address != g.previous) {
+			delete(open, key)
 			if r.Status != "active" {
 				continue
 			}
@@ -79,14 +87,12 @@ func read(in io.Reader) ([]*track, error) {
 		}
 		g.observe(r)
 		g.last = r.Time
+		g.previous = r.Address
 		if r.Status == "coasting" {
 			g.coast++
 			continue
 		}
-		if r.Lat == 0 || r.Lon == 0 {
-			g.conflict = true
-			continue
-		}
+
 		if len(g.points) == 0 || r.Time > g.end().Time {
 			g.points = append(g.points, r)
 		}
@@ -116,8 +122,8 @@ func delta(p, q report) (float64, float64) {
 }
 
 func main() {
-	if len(os.Args) != 3 {
-		log.Fatal("usage: trackstudy TEST-DATE OUTPUT-DIRECTORY < reports.jsonl")
+	if len(os.Args) != 3 && len(os.Args) != 4 {
+		log.Fatal("usage: trackstudy TEST-DATE OUTPUT-DIRECTORY [PRIOR.json] < reports.jsonl")
 	}
 	day, dir := os.Args[1], os.Args[2]
 	if _, err := time.Parse(time.DateOnly, day); err != nil {
@@ -133,7 +139,11 @@ func main() {
 	if err = associate(tracks, day); err != nil {
 		log.Fatal(err)
 	}
-	if err = review(tracks, dir); err != nil {
+	var prior string
+	if len(os.Args) == 4 {
+		prior = os.Args[3]
+	}
+	if err = review(tracks, dir, prior); err != nil {
 		log.Fatal(err)
 	}
 }

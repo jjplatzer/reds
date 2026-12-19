@@ -188,11 +188,50 @@ Open `build/study/review.html` locally. Review cases in order, use keys 1–4
 and the arrows, and export JSON before closing. Satellite links send the
 selected coordinates to Google only when opened. **Google Earth ↓ KML**
 downloads the visible tracks in separate folders with ground projections
-and UTC detection times. Hide the neighbor to export just the selected
-track. The file excludes labels and notes. Amber points belong to
-a separate number within 60 seconds with the lowest mean forward/backward
-projection error under 1 km. These suggestions never join tracks. Previous
-human labels are excluded from model fitting, clustering and ranking.
+and UTC detection times. Use Toggle context to export just the selected
+track. KML excludes labels and notes. No hypotheses join radar tracks.
+
+### Segment review
+
+The parser skips stale reports and splits on acquisition, address change
+and a receipt more than 30 s after the preceding measurement when MRT
+advances. It has no playback recovery proof. This removed 19 of the original
+166 review cases, including a reused number with a 207.596 s gap. Preserve
+the old labels separately. To display previous annotations, supply a private
+JSON array as the optional third argument after the output directory.
+Each object needs id, label, optional note and points copied from the original
+review data as ordered [latitude, longitude, MRT milliseconds] triples.
+The id is facility/MRT/number. Only exact matches carry over. Prior labels
+are excluded from model fitting, clustering and ranking.
+
+Open segments.html for the 51 cases with candidate paths. The longest
+proposals appear first. Several focal tracks can share a path (34 distinct
+first choices). Select alternatives in the dropdown and mark adjacent
+pairs Same, Different or Uncertain for a common physical source. Decisions
+are shared by ordered generation pair. Choose a revised class separately
+for the green segment. Export review saves reds-segment-review.json with
+original judgments, optional revisions, viewed paths and pair decisions.
+Selecting a path does not endorse any link.
+
+The time-ordered graph considers only anonymous, nonconflicting segments
+from the same site and sample, with distinct numbers and a positive gap
+up to 120 seconds. It permits single detections with velocity. Reject
+overlapping measurement lifetimes and reversed receipt or drop order.
+Keep explicit drops visible. Edges propose a possible common physical
+source across separate lifetimes and never extend display persistence.
+
+Require displacement ≤ 250 m/s × gap + 150 m and mean bidirectional
+projection error ≤ min(1500 m, 300 m + 20 m/s × gap). Rank paths using
+a per-edge reward minus normalized projection error, gap duration,
+acceleration and turn-rate penalties, with a logarithmic penalty for
+whole-path constant-velocity RMS residual. Expand both ways from the
+selected track with a beam of 12, at most eight segments and three
+suggestions. These are exploratory search settings, not probabilities.
+Terrain and nearest runway end are context for manual review only.
+A four-number path at A80 fit 13 detections over 171 s with 34 m RMS
+residual. A seven-number path at N90 fit 11 over 328 s with 141 m RMS.
+Neither fit proves identity. The review cases helped motivate this search
+and cannot serve as independent validation.
 
 ### Association
 
@@ -213,17 +252,17 @@ errors and vector differences using measured and finite-difference velocities.
 Neither identity nor coordinates enter the model. Ties abstain. Thresholds
 are exploratory and the score is uncalibrated. Each cut is reused with
 reported velocity, position differences alone and Gaussian noise added
-to the earlier velocity (15 m/s per component). Training has 1,711 pairs
-across 1,077 queries. Temporary models and matrices are removed after the run.
+to the earlier velocity (15 m/s per component). Training has 2,901 pairs
+across 1,803 queries. Temporary models and matrices are removed after the run.
 
 | Held-out condition | Motion correct | LightGBM correct | Motion false links without successor | LightGBM false links without successor |
 |---|---:|---:|---:|---:|
-| Clean | 281/324 | 315/324 | 0/127 | 1/127 |
-| Velocity masked | 270/324 | 313/324 | 0/127 | 1/127 |
-| Noisy | 244/324 | 315/324 | 0/127 | 1/127 |
-| Clean, ≤90 kt | 16/18 | 18/18 | 0/13 | 1/13 |
-| Clean, competing heading within 15° | 43/46 | 46/46 | 0/46 | 0/46 |
-| Observed number changes | 0/2 | 0/2 | 0/8 | 0/8 |
+| Clean | 781/856 | 828/856 | 0/350 | 0/350 |
+| Velocity masked | 770/856 | 825/856 | 0/350 | 0/350 |
+| Noisy | 675/856 | 827/856 | 0/349 | 0/349 |
+| Clean, ≤90 kt | 48/53 | 51/53 | 0/32 | 0/32 |
+| Clean, competing heading within 15° | 92/97 | 95/97 | 0/97 | 0/97 |
+| Observed number changes | — | — | 0/8 | 2/8 |
 
 Synthetic negative trials remove the matching candidate and require at
 least one decoy. The last two clean subsets overlap the first row.
@@ -233,9 +272,9 @@ successor present. Repeated variants and track generations are dependent.
 
 For observed drops, require a new number acquired after drop receipt,
 positive measurement gap up to 60 seconds, and two usable positions on
-each side. Matching address and callsign are a proxy. Of 71 drops, 61
-had no eligible candidate, eight had only other identities and two had
-a possible match. Missing coverage, genuine termination and missed
+each side. Matching address and callsign are a proxy. Of 64 drops, 56
+had no eligible candidate and eight had only other identities. No eligible
+positive remained after the generation correction. Missing coverage, genuine termination and missed
 association cannot be separated from absence alone. The transfer sample
 is too small to justify automatic association, especially for slow traffic.
 
@@ -253,24 +292,24 @@ anonymous cases. Input generations remain in memory for the study.
 Features cover log duration and detection count, coast fraction, path speed,
 reported speed disagreement, straightness, initial nonzero altitude relative
 to terrain, nearest runway end distance, other-date anonymous starts within
-500 m and the motion suggestion above. Missing clearance and absent link
-evidence use zero. Terrain was available for 162/166, but every initial
-altitude was zero, so clearance contributed no variation. Only two cases
+500 m and the original pairwise motion feature (best projection within
+60 s and 1 km, two detections on each side). Missing clearance and absent link
+evidence use zero. Terrain was available for 144/147, but every initial
+altitude was zero, so clearance contributed no variation. One case
 had a nearby start on another date.
 
 | Group | Count | Two detections | Median path speed, kt | Median duration, s | Motion candidates |
 |---|---:|---:|---:|---:|---:|
-| Ungrouped | 74 | 30 | 58 | 18.4 | 13 |
-| 1 | 34 | 33 | 70 | 12.0 | 0 |
-| 2 | 18 | 0 | 60 | 29.0 | 0 |
-| 3 | 17 | 0 | 45 | 13.8 | 0 |
-| 4 | 14 | 14 | 52 | 12.0 | 0 |
-| 5 | 9 | 2 | 53 | 13.9 | 9 |
+| Ungrouped | 85 | 49 | 67 | 12.0 | 22 |
+| 1 | 17 | 0 | 45 | 13.8 | 6 |
+| 2 | 11 | 11 | 46 | 12.0 | 4 |
+| 3 | 14 | 13 | 66 | 12.0 | 6 |
+| 4 | 12 | 0 | 58 | 24.7 | 5 |
+| 5 | 8 | 1 | 54 | 13.9 | 8 |
 
-The viewer interleaves groups including ungrouped examples, starting
-near each feature centroid. Group 3 contains 15 PCT cases and group 4
-contains 13 A80 cases. Site-specific reporting patterns may dominate.
-Group 5 reflects the motion feature itself. None of these groups establishes
-a vehicle or clutter class. Prioritize a wider natural number-change sample,
+Motion candidates count cases with graph suggestions. The full viewer
+interleaves groups including ungrouped examples, starting near each
+feature centroid. Site-specific reporting patterns may dominate.
+None of these groups establishes a vehicle or clutter class. Prioritize a wider natural number-change sample,
 additional dates and reviewed slow-aircraft negatives before considering
 a runtime model. Production visibility and lifecycle rules are unchanged.

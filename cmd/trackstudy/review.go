@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -30,8 +31,7 @@ type item struct {
 	RunwayKM, Speed, Duration, Coast float64
 	Reported                         *float64
 	Nearby                           int
-	Neighbor                         string
-	Other                            [][3]float64
+	Chains                           []chain
 	Error                            *float64
 }
 
@@ -81,7 +81,48 @@ func coords(g *track) [][3]float64 {
 	return out
 }
 
-func review(all []*track, dir string) error {
+type annotation struct {
+	ID     string       `json:"id"`
+	Label  string       `json:"label"`
+	Note   string       `json:"note,omitempty"`
+	Points [][3]float64 `json:"points,omitempty"`
+}
+
+// A track number and start time can survive a correction to its end.
+// Copy a prior judgment only for an exact sequence of reviewed detections.
+func priorLabels(filename string, items []item) (map[string]annotation, error) {
+	labels := map[string]annotation{}
+	if filename == "" {
+		return labels, nil
+	}
+	raw, err := os.ReadFile(filename)
+	if err != nil {
+		return nil, err
+	}
+	var old []annotation
+	if err = json.Unmarshal(raw, &old); err != nil {
+		return nil, err
+	}
+	byID := map[string][][3]float64{}
+	for _, c := range items {
+		byID[c.ID] = c.Points
+	}
+	for _, a := range old {
+		if len(a.Points) == 0 {
+			return nil, fmt.Errorf("missing original points for %s", a.ID)
+		}
+		if slices.Equal(a.Points, byID[a.ID]) {
+			if _, ok := labels[a.ID]; ok {
+				return nil, fmt.Errorf("duplicate prior label %s", a.ID)
+			}
+			a.Points = nil
+			labels[a.ID] = a
+		}
+	}
+	return labels, nil
+}
+
+func review(all []*track, dir, prior string) error {
 	var pop []*track
 	var input bytes.Buffer
 	for _, g := range all {
@@ -104,11 +145,12 @@ func review(all []*track, dir string) error {
 	if err != nil {
 		return err
 	}
+	gr := makeGraph(all)
 	var items []item
 	var x [][]float64
 	for _, g := range pop {
 		p := g.first
-		t := item{ID: fmt.Sprintf("%s/%d/%s", p.Site, p.Time, p.Number), Points: coords(g), Alt: p.Alt, RunwayKM: 1e6, Duration: float64(g.end().Time-p.Time) / 1000, Coast: float64(g.coast) / float64(g.coast+len(g.points))}
+		t := item{ID: g.id(), Chains: gr.paths(g), Points: coords(g), Alt: p.Alt, RunwayKM: 1e6, Duration: float64(g.end().Time-p.Time) / 1000, Coast: float64(g.coast) / float64(g.coast+len(g.points))}
 		if !scan.Scan() {
 			return fmt.Errorf("missing terrain response")
 		}
@@ -178,8 +220,6 @@ func review(all []*track, dir string) error {
 			err := compare(last, next, u, v, measured(last, u), measured(next, v)).rule
 			if err <= 1000 && (t.Error == nil || err < *t.Error) {
 				t.Error = &err
-				t.Neighbor = h.first.Number
-				t.Other = coords(h)
 			}
 		}
 		// Missing evidence is neutral. A zero TAIS altitude may be a placeholder.
@@ -234,11 +274,30 @@ func review(all []*track, dir string) error {
 		}
 		return a.Cluster < b.Cluster
 	})
-	data, err := json.Marshal(items)
+	annotations, err := priorLabels(prior, items)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "review.html"), []byte(strings.Replace(page, "__DATA__", string(data), 1)), 0600)
+	original, err := json.Marshal(annotations)
+	if err != nil {
+		return err
+	}
+	write := func(name string, rows []item) error {
+		data, err := json.Marshal(rows)
+		if err != nil {
+			return err
+		}
+		html := strings.Replace(page, "__DATA__", string(data), 1)
+		html = strings.Replace(html, "const prior={};", "const prior="+string(original)+";", 1)
+		return os.WriteFile(filepath.Join(dir, name), []byte(html), 0600)
+	}
+	if err = write("review.html", items); err != nil {
+		return err
+	}
+	segments := slices.DeleteFunc(items, func(c item) bool { return len(c.Chains) == 0 })
+	sort.SliceStable(segments, func(i, j int) bool { return len(segments[i].Chains[0].Segments) > len(segments[j].Chains[0].Segments) })
+	fmt.Println(len(segments), "cases with paths", len(annotations), "prior annotations matched")
+	return write("segments.html", segments)
 }
 
 func standardize(x [][]float64) {
