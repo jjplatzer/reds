@@ -15,6 +15,7 @@ a,b,.selected{color:#7ee9cc}.selected{border-color:currentColor}p{white-space:pr
 <main><svg viewBox="0 0 400 360" id="plot"></svg>
 <section><p id="stats"></p><a id="map" target="_blank" rel="noreferrer">Satellite view ↗</a>
 <button id="near">Toggle neighbor</button>
+<button id="earth" title="Export visible tracks separately in one file">Google Earth ↓ KML</button>
 <p>North up. Green shows active positions, with a white ring at the start. Amber shows a possible continuation under a different track number. Identity is unverified.</p></section></main>
 <p>Altitude is reported in feet MSL. Zero may be a placeholder. Use Uncertain for weak evidence. Cluster membership only determines review order.</p>
 <nav id="options"></nav>
@@ -67,10 +68,35 @@ document.onkeydown=e=>{
  if(e.key==='ArrowRight')$('next').click();
  if(e.key==='ArrowLeft')$('prev').click();
 };
-$('save').onclick=()=>{
+function download(name,type,content){
  const link=document.createElement('a');
- link.href=URL.createObjectURL(new Blob([JSON.stringify(cases.map(c=>({id:c.ID,...labels[c.ID]})),null,2)],{type:'application/json'}));
- link.download='reds-study-labels.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+ link.href=URL.createObjectURL(new Blob([content],{type}));
+ link.download=name;document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function kmlTrack(name,points,color){
+ const title=name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const coords=points.map(([lat,lon])=>lon+','+lat+',0');
+ const markers=points.map(([,,t],j)=>{
+  const label=j===0?'Start':j===points.length-1?'End':'';
+  return '<Placemark><name>'+label+'</name><description>Detection '+(j+1)+' · '+new Date(t).toISOString()+
+   '</description><Style><IconStyle><color>'+color+'</color><scale>0.5</scale></IconStyle></Style>'+
+   '<Point><coordinates>'+coords[j]+'</coordinates></Point></Placemark>';
+ });
+ return '<Folder><name>'+title+'</name><Placemark><name>'+title+'</name>'+
+  '<Style><LineStyle><color>'+color+'</color><width>3</width></LineStyle></Style>'+
+  '<LineString><tessellate>1</tessellate><altitudeMode>clampToGround</altitudeMode>'+
+  '<coordinates>'+coords.join(' ')+'</coordinates></LineString></Placemark>'+markers.join('')+'</Folder>';
+}
+$('earth').onclick=()=>{
+ const c=cases[i];
+ const kml='<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+
+  kmlTrack('Selected '+c.ID,c.Points,'ffcae375')+
+  (near&&c.Other?.length?kmlTrack('Unverified neighbor #'+c.Neighbor,c.Other,'ff74c3ff'):'')+
+  '</Document></kml>';
+ download('reds-'+c.ID.replaceAll('/','-')+'.kml','application/vnd.google-earth.kml+xml',kml);
 };
+$('save').onclick=()=>download('reds-study-labels.json','application/json',
+ JSON.stringify(cases.map(c=>({id:c.ID,...labels[c.ID]})),null,2));
 show();
 </script>

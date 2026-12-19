@@ -186,7 +186,10 @@ go run ./cmd/trackstudy 2026-12-18 build/study < build/study/input.jsonl
 
 Open `build/study/review.html` locally. Review cases in order, use keys 1–4
 and the arrows, and export JSON before closing. Satellite links send the
-selected coordinates to Google only when opened. Amber points belong to
+selected coordinates to Google only when opened. **Google Earth ↓ KML**
+downloads the visible tracks in separate folders with ground projections
+and UTC detection times. Hide the neighbor to export just the selected
+track. The file excludes labels and notes. Amber points belong to
 a separate number within 60 seconds with the lowest mean forward/backward
 projection error under 1 km. These suggestions never join tracks. Previous
 human labels are excluded from model fitting, clustering and ranking.
