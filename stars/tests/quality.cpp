@@ -1,5 +1,7 @@
 // Local, receipt-ordered audit. Keep aircraft identifiers out of the output.
 #include <QCoreApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPromise>
 #include <QTextStream>
 
@@ -21,6 +23,42 @@ struct QualityAudit {
       windows[t] = net::loadWindow({args[1], {}}, args[2], t, {}, false);
       if (!windows[t] || windows[t]->parts.isEmpty())
         throw std::runtime_error("missing window");
+    }
+    // Private offline input. Never publish track identifiers or raw positions.
+    if (args.size() == 5) {
+      QTextStream out(stdout);
+      for (const auto& w : std::as_const(windows)) {
+        for (const auto& d : w->events) {
+          if (!d.root.isEmpty() && d.root != "TATrackAndFlightPlan") continue;
+          for (const auto& r : net::parseTrackReports(d.body, d.facility)) {
+            if (r.number.isEmpty()) continue;
+            QJsonObject row{{"site", args[2]},
+                            {"start", start},
+                            {"number", r.number},
+                            {"new", r.newTrack},
+                            {"status", r.status},
+                            {"time", r.mrtMs},
+                            {"receipt", d.receivedNs / 1000000},
+                            {"address", r.address},
+                            {"beacon", r.beacon},
+                            {"plan", r.plan.has_value()},
+                            {"blocked", r.frozen || r.pseudo}};
+            if (r.plan) row["acid"] = r.plan->acid;
+            if (r.adsb) row["adsb"] = *r.adsb;
+            if (r.altitude) row["alt"] = *r.altitude;
+            if (r.location) {
+              row["lon"] = r.location->x();
+              row["lat"] = r.location->y();
+            }
+            if (r.velocity) {
+              row["east"] = r.velocity->x();
+              row["north"] = r.velocity->y();
+            }
+            out << QJsonDocument(row).toJson(QJsonDocument::Compact) << "\n";
+          }
+        }
+      }
+      return;
     }
     QPromise<Fusion::Index> work;
     auto result = work.future();
@@ -157,7 +195,7 @@ int main(int argc, char** argv) {
     }
     return 0;
   }
-  if (argc != 4) return 2;
+  if (argc != 4 && !(argc == 5 && app.arguments()[4] == "--reports")) return 2;
   try {
     stars::QualityAudit::run(app.arguments());
   } catch (const std::exception& e) {

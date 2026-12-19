@@ -161,3 +161,113 @@ alert protections. Training on the screen's own decisions would provide
 no independent evidence of vehicle identity.
 
 See the [terrain compiler and coverage study](terrain.md) for offline elevation queries.
+
+## Offline association and clustering study
+
+Use the ten cached windows above, the local CONUS terrain installation,
+the bundled NASR airport data and the LightGBM 4.5.0 CLI on PATH. Only this
+developer study needs LightGBM. Run from the repository root in the order
+shown to reproduce the seeded sampling. The reports and review page contain
+private locations and identifiers. Keep them under the ignored build directory.
+
+```sh
+set -eu
+umask 077
+mkdir -p build/study
+cmake --build build --target stars_quality
+for facility in N90 PCT MIA SCT A80; do
+  for start in 2026-12-17T15:00:00Z 2026-12-18T21:00:00Z; do
+    build/stars/stars_quality "$ROOT" "$facility" "$start" --reports
+  done
+done > build/study/input.jsonl
+go test -race ./cmd/trackstudy
+go run ./cmd/trackstudy 2026-12-18 build/study < build/study/input.jsonl
+```
+
+Open `build/study/review.html` locally. Review cases in order, use keys 1–4
+and the arrows, and export JSON before closing. Satellite links send the
+selected coordinates to Google only when opened. Amber points belong to
+a separate number within 60 seconds with the lowest mean forward/backward
+projection error under 1 km. These suggestions never join tracks. Previous
+human labels are excluded from model fitting, clustering and ranking.
+
+### Association
+
+December 17 trains the model. December 18 excludes any address seen in
+training, including decoys. Require consistent address and callsign, ADS-B
+evidence and distinct active measurement times. Exclude conflicting identities.
+Mask the middle of continuous tracks with no coast, choosing a random cut
+and a 5–50 second target gap. Require a gap at most 60 seconds and original
+intervals at most 15 seconds. Each side exposes two positions. Test other
+aircraft within five seconds of the successor and a 5 NM mean projection
+error gate. This is a conditional matching task with approximate successor
+time known. Empty synthetic pools are omitted.
+
+The motion rule accepts the lowest mean bidirectional projection error
+up to 500 m. LightGBM uses 40 trees with up to seven leaves and a score
+threshold of 0.95. Inputs are elapsed time, displacement, speeds, projection
+errors and vector differences using measured and finite-difference velocities.
+Neither identity nor coordinates enter the model. Ties abstain. Thresholds
+are exploratory and the score is uncalibrated. Each cut is reused with
+reported velocity, position differences alone and Gaussian noise added
+to the earlier velocity (15 m/s per component). Training has 1,711 pairs
+across 1,077 queries. Temporary models and matrices are removed after the run.
+
+| Held-out condition | Motion correct | LightGBM correct | Motion false links without successor | LightGBM false links without successor |
+|---|---:|---:|---:|---:|
+| Clean | 281/324 | 315/324 | 0/127 | 1/127 |
+| Velocity masked | 270/324 | 313/324 | 0/127 | 1/127 |
+| Noisy | 244/324 | 315/324 | 0/127 | 1/127 |
+| Clean, ≤90 kt | 16/18 | 18/18 | 0/13 | 1/13 |
+| Clean, competing heading within 15° | 43/46 | 46/46 | 0/46 | 0/46 |
+| Observed number changes | 0/2 | 0/2 | 0/8 | 0/8 |
+
+Synthetic negative trials remove the matching candidate and require at
+least one decoy. The last two clean subsets overlap the first row.
+Heading agreement requires both speeds above 10 m/s and does not establish
+a parallel approach. Neither method chose a wrong candidate with the true
+successor present. Repeated variants and track generations are dependent.
+
+For observed drops, require a new number acquired after drop receipt,
+positive measurement gap up to 60 seconds, and two usable positions on
+each side. Matching address and callsign are a proxy. Of 71 drops, 61
+had no eligible candidate, eight had only other identities and two had
+a possible match. Missing coverage, genuine termination and missed
+association cannot be separated from absence alone. The transfer sample
+is too small to justify automatic association, especially for slow traffic.
+
+### Anonymous track review
+
+Require explicit acquisition and drop, two distinct active detections,
+zero address, explicitly false ADS-B, no beacon or plan and no frozen or
+pseudo reports. Use the complete active sequence. HDBSCAN* uses standardized
+features clipped at three standard deviations, Euclidean mutual reachability,
+five samples including self, minimum cluster size eight and excess-of-mass
+selection excluding the root. The implementation uses linear storage for the
+spanning tree and scans pair distances offline. Limit each study to 5,000
+anonymous cases. Input generations remain in memory for the study.
+
+Features cover log duration and detection count, coast fraction, path speed,
+reported speed disagreement, straightness, initial nonzero altitude relative
+to terrain, nearest runway end distance, other-date anonymous starts within
+500 m and the motion suggestion above. Missing clearance and absent link
+evidence use zero. Terrain was available for 162/166, but every initial
+altitude was zero, so clearance contributed no variation. Only two cases
+had a nearby start on another date.
+
+| Group | Count | Two detections | Median path speed, kt | Median duration, s | Motion candidates |
+|---|---:|---:|---:|---:|---:|
+| Ungrouped | 74 | 30 | 58 | 18.4 | 13 |
+| 1 | 34 | 33 | 70 | 12.0 | 0 |
+| 2 | 18 | 0 | 60 | 29.0 | 0 |
+| 3 | 17 | 0 | 45 | 13.8 | 0 |
+| 4 | 14 | 14 | 52 | 12.0 | 0 |
+| 5 | 9 | 2 | 53 | 13.9 | 9 |
+
+The viewer interleaves groups including ungrouped examples, starting
+near each feature centroid. Group 3 contains 15 PCT cases and group 4
+contains 13 A80 cases. Site-specific reporting patterns may dominate.
+Group 5 reflects the motion feature itself. None of these groups establishes
+a vehicle or clutter class. Prioritize a wider natural number-change sample,
+additional dates and reviewed slow-aircraft negatives before considering
+a runtime model. Production visibility and lifecycle rules are unchanged.

@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REDS · Track review</title>
+<style>
+body{background:#101820;color:#eef6fa;font:16px/1.5 system-ui;max-width:950px;margin:4vh auto;padding:0 16px}
+header,nav,main{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
+main>*{flex:1;min-width:300px}svg{background:#182633;border-radius:10px}
+button,input{font:inherit;background:#243643;color:inherit;padding:9px 14px;border:1px solid #456274;border-radius:7px;cursor:pointer}
+input{box-sizing:border-box;width:100%;margin:16px 0}
+a,b,.selected{color:#7ee9cc}.selected{border-color:currentColor}p{white-space:pre-line}
+</style>
+<header><b>REDS / TRACK REVIEW</b><span id="count"></span><button id="save">Export labels ↓</button></header>
+<h3 id="title"></h3>
+<main><svg viewBox="0 0 400 360" id="plot"></svg>
+<section><p id="stats"></p><a id="map" target="_blank" rel="noreferrer">Satellite view ↗</a>
+<button id="near">Toggle neighbor</button>
+<p>North up. Green shows active positions, with a white ring at the start. Amber shows a possible continuation under a different track number. Identity is unverified.</p></section></main>
+<p>Altitude is reported in feet MSL. Zero may be a placeholder. Use Uncertain for weak evidence. Cluster membership only determines review order.</p>
+<nav id="options"></nav>
+<input id="note" placeholder="Optional evidence or reason for uncertainty">
+<nav><button id="prev">← Back</button><span id="status"></span><button id="skip">Next unlabeled</button><button id="next">Next →</button></nav>
+<script>
+const cases=__DATA__;
+const $=id=>document.getElementById(id), key='reds-study-v1-'+cases.map(c=>c.ID).join(',');
+let i=0,labels={},near=true;
+try{labels=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
+function update(field,value){
+ const id=cases[i].ID;
+ labels[id]={...labels[id],[field]:value};
+ try{localStorage.setItem(key,JSON.stringify(labels));$('status').textContent='Saved locally'}
+ catch{$('status').textContent='Export to save'}
+}
+function show(){
+ const c=cases[i], [lat,lon,t]=c.Points[0], saved=labels[c.ID]||{};
+ $('count').textContent=cases.filter(x=>labels[x.ID]?.label).length+' / '+cases.length+' labeled';
+ $('title').textContent=(i+1)+' · '+c.ID.split('/')[0]+' · #'+c.ID.split('/')[2]+' · '+new Date(t).toISOString();
+ const first=c.Other?.[0],last=c.Other?.at(-1);
+ const neighbor=first?(last[2]<t?'Earlier':'Later')+' #'+c.Neighbor+' · gap '+(Math.max(t-last[2],first[2]-c.Points.at(-1)[2])/1000).toFixed(1)+' s\nMean projection error '+Math.round(c.Error)+' m':'No motion candidate within search limits';
+ $('stats').textContent=[
+ c.Points.length+' detections over '+c.Duration.toFixed(1)+' s',
+ 'Path speed '+Math.round(c.Speed)+' kt · Reported '+(c.Reported==null?'—':Math.round(c.Reported))+' kt',
+ 'Initial altitude '+(c.Alt??'—')+' ft · Terrain '+(c.Terrain??'—')+' ft',
+ 'Nearest runway end '+c.Airport+' · '+c.RunwayKM.toFixed(1)+' km',
+ c.Nearby+' anonymous starts within 500 m on other dates',neighbor].join('\n');
+ $('near').disabled=!first;
+ $('map').href='https://www.google.com/maps/@?api=1&map_action=map&basemap=satellite&center='+lat+','+lon+'&zoom=16';
+ const project=([y,x])=>[(x-lon)*111120*Math.cos(lat*Math.PI/180),(lat-y)*111120];
+ const a=c.Points.map(project),b=near&&first?c.Other.map(project):[];
+ const scale=145/Math.max(50,...a.concat(b).flat().map(Math.abs));
+ const draw=(pts,color)=>pts.map(([x,y],j)=>'<circle cx="'+(200+x*scale)+'" cy="'+(160+y*scale)+'" r="'+(j?3:5)+'" fill="'+color+'" stroke="'+(j?'none':'white')+'"/>').join('');
+ $('plot').innerHTML=draw(b,'#ffc374')+draw(a,'#75e3ca')+'<path stroke="white" d="M16 330h80"/><text fill="white" x="105" y="335">'+Math.round(80/scale)+' m</text>';
+ $('note').value=saved.note||'';
+ $('options').replaceChildren(...['Aircraft','Vehicle','Clutter','Uncertain'].map((name,k)=>{
+ const el=document.createElement('button');el.textContent=(k+1)+' '+name;el.className=saved.label===name?'selected':'';
+ el.onclick=()=>{update('label',name);show()};return el;
+ }));
+}
+$('near').onclick=()=>{near=!near;show()};
+$('note').oninput=e=>update('note',e.target.value);
+$('next').onclick=()=>{i=Math.min(cases.length-1,i+1);show()};
+$('prev').onclick=()=>{i=Math.max(0,i-1);show()};
+$('skip').onclick=()=>{for(let k=1;k<=cases.length;k++){let j=(i+k)%cases.length;if(!labels[cases[j].ID]?.label){i=j;show();break}}};
+document.onkeydown=e=>{
+ if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey)return;
+ if(/^[1-4]$/.test(e.key))$('options').children[+e.key-1].click();
+ if(e.key==='ArrowRight')$('next').click();
+ if(e.key==='ArrowLeft')$('prev').click();
+};
+$('save').onclick=()=>{
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(cases.map(c=>({id:c.ID,...labels[c.ID]})),null,2)],{type:'application/json'}));
+ link.download='reds-study-labels.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+show();
+</script>

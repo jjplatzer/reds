@@ -1,0 +1,257 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/klauspost/compress/zstd"
+)
+
+//go:embed review.html
+var page string
+
+type item struct {
+	ID                               string
+	Cluster                          int
+	Rank                             int
+	Points                           [][3]float64
+	Terrain                          *int
+	Alt                              *float64
+	Airport                          string
+	RunwayKM, Speed, Duration, Coast float64
+	Reported                         *float64
+	Nearby                           int
+	Neighbor                         string
+	Other                            [][3]float64
+	Error                            *float64
+}
+
+func thresholds() (map[string][]report, error) {
+	f, err := os.Open("resources/geo/apt.json.zst")
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	z, err := zstd.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	defer z.Close()
+	var data struct {
+		Airports []struct {
+			ID      string `json:"faa_id"`
+			Runways []struct {
+				Ends []struct {
+					Lat float64 `json:"latitude_deg"`
+					Lon float64 `json:"longitude_deg"`
+				}
+			}
+		}
+	}
+	if err = json.NewDecoder(z).Decode(&data); err != nil {
+		return nil, err
+	}
+	out := map[string][]report{}
+	for _, a := range data.Airports {
+		for _, r := range a.Runways {
+			for _, p := range r.Ends {
+				if p.Lat != 0 && p.Lon != 0 {
+					out[a.ID] = append(out[a.ID], report{Lat: p.Lat, Lon: p.Lon})
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+func coords(g *track) [][3]float64 {
+	var out [][3]float64
+	for _, p := range g.points {
+		out = append(out, [3]float64{p.Lat, p.Lon, float64(p.Time)})
+	}
+	return out
+}
+
+func review(all []*track, dir string) error {
+	var pop []*track
+	var input bytes.Buffer
+	for _, g := range all {
+		if g.anonymous && !g.conflict && g.first.New && g.drop > 0 && len(g.points) >= 2 {
+			pop = append(pop, g)
+			fmt.Fprintln(&input, g.first.Lon, g.first.Lat)
+		}
+	}
+	if len(pop) == 0 || len(pop) > 5000 {
+		return fmt.Errorf("expected 1–5000 review tracks, got %d", len(pop))
+	}
+	cmd := exec.Command("build/stars/stars_quality", "--terrain", "resources/terrain")
+	cmd.Stdin = &input
+	terrain, err := cmd.Output()
+	if err != nil {
+		return err
+	}
+	scan := bufio.NewScanner(bytes.NewReader(terrain))
+	airports, err := thresholds()
+	if err != nil {
+		return err
+	}
+	var items []item
+	var x [][]float64
+	for _, g := range pop {
+		p := g.first
+		t := item{ID: fmt.Sprintf("%s/%d/%s", p.Site, p.Time, p.Number), Points: coords(g), Alt: p.Alt, RunwayKM: 1e6, Duration: float64(g.end().Time-p.Time) / 1000, Coast: float64(g.coast) / float64(g.coast+len(g.points))}
+		if !scan.Scan() {
+			return fmt.Errorf("missing terrain response")
+		}
+		if scan.Text() != "unknown" {
+			var h int
+			if _, err = fmt.Sscan(scan.Text(), &h); err != nil {
+				return err
+			}
+			t.Terrain = &h
+		}
+		for id, ends := range airports {
+			for _, e := range ends {
+				dx, dy := delta(p, e)
+				d := math.Hypot(dx, dy) / 1000
+				if d < t.RunwayKM || d == t.RunwayKM && id < t.Airport {
+					t.Airport = id
+					t.RunwayKM = d
+				}
+			}
+		}
+		var path, speeds float64
+		var n int
+		for j, q := range g.points {
+			if j > 0 {
+				dx, dy := delta(g.points[j-1], q)
+				path += math.Hypot(dx, dy)
+			}
+			if q.East != nil && q.North != nil {
+				speeds += math.Hypot(*q.East, *q.North)
+				n++
+			}
+		}
+		t.Speed = path / t.Duration / knot
+		gap := 0.0
+		if n > 0 {
+			avg := speeds / float64(n)
+			t.Reported = &avg
+			gap = math.Abs(avg - t.Speed)
+		}
+		dx, dy := delta(p, g.end())
+		for _, h := range all {
+			if h.conflict || len(h.points) < 2 {
+				continue
+			}
+			if h.day() != g.day() && h.anonymous {
+				a, b := delta(p, h.first)
+				if math.Hypot(a, b) < 500 {
+					t.Nearby++
+				}
+			}
+			if !g.sameWindow(h) || h.first.Number == p.Number {
+				continue
+			}
+			a, b := g, h
+			if h.end().Time < p.Time {
+				a, b = h, g
+			}
+			last, next := a.end(), b.first
+			if next.Time <= last.Time || next.Time-last.Time > 60000 {
+				continue
+			}
+			prev, after := a.points[len(a.points)-2], b.points[1]
+			if !clean(prev, last) || !clean(next, after) {
+				continue
+			}
+			u, v := velocity(prev, last), velocity(next, after)
+			err := compare(last, next, u, v, measured(last, u), measured(next, v)).rule
+			if err <= 1000 && (t.Error == nil || err < *t.Error) {
+				t.Error = &err
+				t.Neighbor = h.first.Number
+				t.Other = coords(h)
+			}
+		}
+		// Missing evidence is neutral. A zero TAIS altitude may be a placeholder.
+		clearance, link := 0., 0.
+		if p.Alt != nil && *p.Alt != 0 && t.Terrain != nil {
+			clearance = (*p.Alt - float64(*t.Terrain)) / 1000
+		}
+		if t.Error != nil {
+			link = 1 - *t.Error/1000
+		}
+		x = append(x, []float64{math.Log1p(t.Duration), math.Log1p(float64(len(g.points))), t.Coast, t.Speed, gap, math.Hypot(dx, dy) / max(1, path), clearance, math.Log1p(t.RunwayKM), math.Log1p(float64(t.Nearby)), link})
+		items = append(items, t)
+	}
+	standardize(x)
+	labels := cluster(x)
+	count := map[int]int{}
+	centers := map[int][]float64{}
+	for i, k := range labels {
+		items[i].Cluster = k
+		count[k]++
+		if centers[k] == nil {
+			centers[k] = make([]float64, len(x[i]))
+		}
+		for j, v := range x[i] {
+			centers[k][j] += v
+		}
+	}
+	// Alternate clusters, starting with their most central examples.
+	ranks := make([][]int, len(centers)+1)
+	dist := make([]float64, len(x))
+	for i, k := range labels {
+		ranks[k] = append(ranks[k], i)
+		for j, v := range x[i] {
+			d := v - centers[k][j]/float64(count[k])
+			dist[i] += d * d
+		}
+	}
+	for k, indices := range ranks {
+		if len(indices) == 0 {
+			continue
+		}
+		fmt.Println("cluster", k, "tracks", len(indices))
+		sort.SliceStable(indices, func(a, b int) bool { return dist[indices[a]] < dist[indices[b]] })
+		for r, i := range indices {
+			items[i].Rank = r
+		}
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		if a.Rank != b.Rank {
+			return a.Rank < b.Rank
+		}
+		return a.Cluster < b.Cluster
+	})
+	data, err := json.Marshal(items)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "review.html"), []byte(strings.Replace(page, "__DATA__", string(data), 1)), 0600)
+}
+
+func standardize(x [][]float64) {
+	for j := range x[0] {
+		var sum, sq float64
+		for _, row := range x {
+			sum += row[j]
+			sq += row[j] * row[j]
+		}
+		avg := sum / float64(len(x))
+		std := math.Sqrt(max(1e-10, sq/float64(len(x))-avg*avg))
+		for _, row := range x {
+			row[j] = max(-3, min(3, (row[j]-avg)/std))
+		}
+	}
+}
