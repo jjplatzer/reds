@@ -12,6 +12,7 @@ add_library(stars_scope STATIC
     videomap.cpp
     ../aviation/cifp.cpp
     ../aviation/finals.cpp
+    ../aviation/terrain.cpp ../aviation/terrain.h
     tools.cpp
     lists.cpp
     font.cpp font.h
@@ -20,7 +21,7 @@ add_library(stars_scope STATIC
 target_compile_features(stars_scope PUBLIC cxx_std_20)
 set_target_properties(stars_scope PROPERTIES CXX_EXTENSIONS OFF)
 target_include_directories(stars_scope PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(stars_scope PRIVATE Qt6::Gui ZLIB::ZLIB PUBLIC stars_net stars_renderer stars_resources stars_radar)
+target_link_libraries(stars_scope PRIVATE Qt6::Gui ZLIB::ZLIB stars_zstd PUBLIC stars_net stars_renderer stars_resources stars_radar)
 
 if(BUILD_TESTING)
     # Give clang-tidy a compile command for the standalone RNAV reader.
@@ -45,6 +46,12 @@ if(BUILD_TESTING)
     set_target_properties(stars_fusion_tests PROPERTIES AUTOMOC ON)
     target_link_libraries(stars_fusion_tests PRIVATE stars_scope Qt6::Test stars_zstd ZLIB::ZLIB)
     add_test(NAME stars_fusion COMMAND stars_fusion_tests)
+    qt_add_executable(stars_terrain_tests tests/terrain.cpp)
+    set_target_properties(stars_terrain_tests PROPERTIES AUTOMOC ON)
+    target_link_libraries(stars_terrain_tests PRIVATE stars_scope Qt6::Test stars_zstd)
+    add_test(NAME stars_terrain COMMAND stars_terrain_tests)
+    qt_add_executable(stars_quality EXCLUDE_FROM_ALL tests/quality.cpp)
+    target_link_libraries(stars_quality PRIVATE stars_scope)
     qt_add_executable(stars_continuity EXCLUDE_FROM_ALL tests/continuity.cpp)
     target_link_libraries(stars_continuity PRIVATE stars_scope)
 

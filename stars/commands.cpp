@@ -1,6 +1,7 @@
 #include <QRegularExpression>
 
 #include "../aviation/cifp.h"
+#include "../aviation/terrain.h"
 #include "datablock.h"
 #include "stars.h"
 
@@ -117,7 +118,10 @@ QString STARSPane::preview() const {
   if (mode_ == Mode::Weather) return response_ + "\nWX\n" + input_;
   if (mode_ == Mode::Maps) return response_ + "\nMAPS\n" + input_;
   if (mode_ == Mode::Multi)
-    return response_ + "\nF" + input_.left(1) + '\n' +
+    return response_ +
+           (repeatTerrain_ && QStringLiteral("ZT").startsWith(input_) ? "\nMF"
+                                                                      : "\nF") +
+           input_.left(1) + '\n' +
            input_.mid(1).simplified().replace(' ', '\n');
   if (input_.isEmpty() && response_.isEmpty()) return {};
   return response_ + '\n' + input_.simplified().replace(' ', '\n');
@@ -146,6 +150,10 @@ QString STARSPane::closestTrack(QPointF mouse, QSizeF size) const {
     const auto delta = screen(it->location, size) - mouse;
     const double distance = std::hypot(delta.x(), delta.y());
     if (distance < closest) {
+      if (trackQuality_) {
+        const auto t = traffic_.tracks().constFind(it.key());
+        if (t != traffic_.tracks().cend() && filtered(*t)) continue;
+      }
       closest = distance;
       key = it.key();
     }
@@ -154,6 +162,25 @@ QString STARSPane::closestTrack(QPointF mouse, QSizeF size) const {
 }
 void STARSPane::slew(QPointF mouse, QSizeF size) {
   readoutPlans_.clear();
+  // TI 6191.409 §6.23 selects the cursor position even over a target.
+  // REDS has USGS ground elevations, not the site's adapted MSAW mosaic.
+  if (mode_ == Mode::Multi && input_ == "ZT") {
+    const auto cell =
+        aviation::Terrain::installed().lookup(geographic(mouse, size));
+    response_ = cell ? QStringLiteral(
+                           "TERRAIN TILE INFORMATION:\nROW %1 COL %2 INDEX "
+                           "%3\nALTITUDE %4")
+                           .arg(cell->row + 1)
+                           .arg(cell->column + 1)
+                           .arg(cell->index, 7, 10, QLatin1Char('0'))
+                           .arg(cell->mean)
+                     : QStringLiteral("ILL RANGE");
+    if (!repeatTerrain_) {
+      input_.clear();
+      mode_ = Mode::None;
+    }
+    return;
+  }
   if (mode_ == Mode::Multi && input_ == "D") {
     selectFlightPlan({}, closestTrack(mouse, size));
     return;
@@ -312,6 +339,7 @@ bool STARSPane::key(const QString& key) {
     return true;
   }
   if (key == "End" || key == "F7" || key == "Ctrl+F8" || key == "F11") {
+    repeatTerrain_ = key == "F7" && mode_ == Mode::None && input_ == "M";
     dcb_.cancelCommand();
     input_.clear();
     response_.clear();

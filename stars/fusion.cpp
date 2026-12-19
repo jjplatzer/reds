@@ -217,22 +217,50 @@ const Surveillance* Fusion::context(const QString& number) const {
   return it == trails_.cend() ? nullptr : &it->context;
 }
 
+// Only explicit primary-like reports qualify. Zero altitude alone is ambiguous.
+bool anonymousReturn(const net::TrackReport& r) {
+  return r.location && r.address == "000000" && r.beacon.isEmpty() &&
+         r.adsb == false && r.altitude == 0 && !r.plan && !r.frozen &&
+         !r.pseudo &&
+         (r.status == "active" || r.status == "coasting" || r.status == "drop");
+}
+
+bool Fusion::transient(const net::RadarTrack& track, qint64 ms) const {
+  if (mode_ == ReconstructionMode::Original || track.specialCoast ||
+      !anonymousReturn(track.report))
+    return false;
+  const auto it =
+      index_.transients.constFind({track.report.number, track.firstMrtMs});
+  return it != index_.transients.cend() && it->start <= ms && ms < it->end;
+}
+
 void Fusion::index(QPromise<Index>& work,
                    const net::TaisCache::Snapshots& snapshots,
                    QMap<qint64, Parsed> previous) {
+  constexpr qint64 lifetimeMs = net::Traffic::coastSeconds * 1000;
   Index result;
   struct State {
     qint64 lastMrt{}, dropped{};
     QString address;
     bool continuous = false, mayDrop = false;
+    const Measurement* candidate{};
+    const Measurement* coast{};
   };
   QMap<QString, State> states;
+  constexpr qint64 toleranceMs = 2000;
+  QMultiHash<qint64, const Measurement*> candidates;
   for (auto window = snapshots.cbegin(); window != snapshots.cend(); ++window) {
     if (work.isCanceled()) return;
+    if (window != snapshots.cbegin() &&
+        window.key() - std::prev(window).key() != net::windowSeconds)
+      for (auto& state : states) state.candidate = nullptr;
     if (!window.value() || window.value()->parts.isEmpty()) {
       // Retain the observation-time watermark so a late duplicate on the other
       // side of an archive gap cannot be mistaken for a newer generation.
-      for (auto& state : states) state.continuous = state.mayDrop = false;
+      for (auto& state : states) {
+        state.continuous = state.mayDrop = false;
+        state.candidate = nullptr;
+      }
       continue;
     }
     auto parsed = previous.value(window.key());
@@ -241,7 +269,12 @@ void Fusion::index(QPromise<Index>& work,
       for (const auto& d : window.value()->events) {
         if (work.isCanceled()) return;
         if (!d.root.isEmpty() && d.root != "TATrackAndFlightPlan") continue;
-        for (const auto& r : net::parseTrackReports(d.body, d.facility)) {
+        const auto reports = net::parseTrackReports(d.body, d.facility);
+        // An unreadable track delivery can conceal a second detection.
+        // Preserve the gap in the cached rows without adding a radar point.
+        if (reports.isEmpty() && d.root == "TATrackAndFlightPlan")
+          rows->append(Measurement{});
+        for (const auto& r : reports) {
           if (r.number.isEmpty()) continue;
           rows->append({r.number,
                         r.address,
@@ -252,7 +285,8 @@ void Fusion::index(QPromise<Index>& work,
                         r.status == "drop",
                         r.newTrack,
                         r.status.startsWith("coast"),
-                        r.frozen});
+                        r.frozen,
+                        anonymousReturn(r)});
         }
       }
       parsed = {window.value(), rows};
@@ -260,8 +294,41 @@ void Fusion::index(QPromise<Index>& work,
     result.windows.insert(window.key(), parsed);
     for (const auto& m : *parsed.measurements) {
       if (work.isCanceled()) return;
+      if (m.number.isEmpty()) {
+        for (auto& pending : states) pending.candidate = nullptr;
+        continue;
+      }
       auto& state = states[m.number];
       const auto time = m.anchor.timeMs, receipt = m.receiptNs / 1000000;
+      // Classify before interpolation deduplication. Even a repeated active
+      // report or a plan-only revision invalidates the one-return hypothesis.
+      if (m.acquisition) {
+        state.candidate =
+            m.anonymous && m.usable && !m.drop &&
+                    time > std::max(state.dropped, state.lastMrt) &&
+                    receipt >= time && receipt - time <= lifetimeMs
+                ? &m
+                : nullptr;
+        state.coast = nullptr;
+      } else if (const auto* first = state.candidate) {
+        const auto* prior = state.coast ? state.coast : first;
+        const auto start = first->receiptNs / 1000000;
+        if (!m.anonymous || !(m.coast || m.drop) ||
+            m.anchor.position != first->anchor.position ||
+            time < prior->anchor.timeMs || m.receiptNs < prior->receiptNs ||
+            receipt < time || receipt - time > lifetimeMs ||
+            time - first->anchor.timeMs > lifetimeMs ||
+            receipt - start > lifetimeMs) {
+          state.candidate = nullptr;
+        } else if (m.coast) {
+          state.coast = &m;
+        } else if (state.coast && time > first->anchor.timeMs &&
+                   receipt > start) {
+          candidates.insert(first->anchor.timeMs / toleranceMs, first);
+          result.transients.insert({m.number, first->anchor.timeMs},
+                                   {start, receipt});
+        }
+      }
       if (time <= 0) {
         state.mayDrop = false;
         state.continuous = false;
@@ -332,6 +399,28 @@ void Fusion::index(QPromise<Index>& work,
       state.continuous = state.mayDrop = true;
     }
   }
+  // Veto ambiguous returns across track numbers. Index only the rare
+  // candidates by time bucket. Never link tracks or transfer ownership.
+  if (!candidates.empty()) {
+    for (const auto& w : std::as_const(result.windows)) {
+      for (const auto& m : *w.measurements) {
+        if (work.isCanceled()) return;
+        if (!m.usable || m.drop || m.address.isEmpty() || m.address == "000000")
+          continue;
+        const auto bucket = m.anchor.timeMs / toleranceMs;
+        for (auto b = bucket - 1; b <= bucket + 1; ++b) {
+          auto it = candidates.constFind(b);
+          for (; it != candidates.cend() && it.key() == b; ++it) {
+            const auto& a = (*it)->anchor;
+            if (std::abs(a.timeMs - m.anchor.timeMs) <= toleranceMs &&
+                radar::distanceNM(a.position, m.anchor.position) <= .25 &&
+                result.transients.remove({(*it)->number, a.timeMs}))
+              ++result.nearbyReturns;
+          }
+        }
+      }
+    }
+  }
   work.addResult(std::move(result));
 }
 
@@ -364,6 +453,8 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     bool overlap = false, gap = false;
     for (auto it = index_.windows.cbegin(); it != index_.windows.cend(); ++it) {
       const auto source = snapshots.value(it.key());
+      // A replacement may contain an intervening association.
+      if (source != it->source) index_.transients.clear();
       if (source && !source->parts.isEmpty())
         overlap = true;
       else if (!snapshots.isEmpty() && it.key() >= snapshots.firstKey() &&

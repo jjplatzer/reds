@@ -291,6 +291,22 @@ bool STARSPane::spcAudioWanted(QSizeF size) const {
   return false;
 }
 
+bool STARSPane::filtered(const net::RadarTrack& track) const {
+  if (!trackQuality_ || !archiveAvailable_ ||
+      !fusion_.transient(track, trafficMs_) ||
+      alertSite_->lowAltitude.contains(track.report.number))
+    return false;
+  const auto graphics = atpa_.display(track, prefs_);
+  if (graphics.ring || graphics.manualCone || graphics.cone != AtpaStatus::None)
+    return false;
+  const auto& conflicts = conflictPlayback_.events();
+  for (auto it = conflicts.cbegin(); it != conflicts.cend(); ++it)
+    if (it.key().first == track.report.number ||
+        it.key().second == track.report.number)
+      return false;
+  return true;
+}
+
 void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
                             QSizeF size, float dpi) const {
   if (traffic_.tracks().isEmpty()) return;
@@ -319,6 +335,7 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
   constexpr PointVertex directions[] = {{0, -1}, {u, -u}, {1, 0},  {u, u},
                                         {0, 1},  {-u, u}, {-1, 0}, {-u, -u}};
   for (const auto& target : traffic_.tracks()) {
+    if (filtered(target)) continue;
     const auto& r = target.report;
     const auto position = displayPosition(target);
     const auto c = screen(position);

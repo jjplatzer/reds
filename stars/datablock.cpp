@@ -2,6 +2,9 @@
 
 #include <cmath>
 
+#include "aviation/terrain.h"
+#include "fusion.h"
+
 namespace stars {
 QString specialCondition(const QString& beacon) {
   static const QMap<QString, QString> codes{{"7400", "LL"},
@@ -12,6 +15,14 @@ QString specialCondition(const QString& beacon) {
   return codes.value(beacon);
 }
 namespace {
+// TAIS does not identify primary-only plots explicitly. Treat a zero as a
+// placeholder only over positive terrain, at the reported radar position.
+bool primaryOnly(const net::TrackReport& r) {
+  if (r.status == "drop" || !anonymousReturn(r)) return false;
+  const auto elevation = aviation::Terrain::installed().lookup(*r.location);
+  return elevation && elevation->mean > 0;
+}
+
 QString digits(int n, int width) {
   return QString::number(n).rightJustified(width, '0');
 }
@@ -97,15 +108,18 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   d.showLeader = level > 0;
   const auto& limits =
       p ? prefs.associatedAltitude : prefs.unassociatedAltitude;
+  // A primary-only LDB has no numeric Mode C to altitude-filter (Fig. 2-23).
+  const bool radarOnly = primaryOnly(r);
   d.visible = (!p || !p->suspended || beaconReadout) &&
               (full || slew.conflict || beaconReadout || slew.temporaryBeacon ||
-               !spc.isEmpty() || !r.altitude ||
+               !spc.isEmpty() || radarOnly || !r.altitude ||
                (*r.altitude >= limits[0] && *r.altitude <= limits[1]));
   if (!d.visible || !level) return d;
 
   const auto altitude =
       r.frozen                                           ? QString("ZZ")
       : (t.specialCoast || r.status.startsWith("coast")) ? QString("CST")
+      : radarOnly                                        ? QString("RDR")
       : !r.altitude                                      ? QString("   ")
       : *r.altitude < 0
           ? "N" + digits(int(std::round(-double(*r.altitude) / 100)), 2)

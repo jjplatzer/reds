@@ -381,6 +381,123 @@ class RadarTest : public QObject {
       }
     }
   }
+  void singleReturnDisplay() {
+    constexpr qint64 start = 1800000000;
+    const auto stamp = [](int offset) {
+      return QDateTime::fromSecsSinceEpoch(start + offset, QTimeZone::utc())
+          .toString("yyyy-MM-ddTHH:mm:ss'Z'");
+    };
+    QByteArray rows;
+    for (int offset : {0, 6, 15}) {
+      const auto body =
+          QString(
+              "<TATrackAndFlightPlan><src>N90</src><record><track>"
+              "<trackNum>7</trackNum><mrtTime>%1</mrtTime><new>%2</new>"
+              "<lat>40</lat><lon>-74</lon><status>%3</status>"
+              "<acAddress>000000</acAddress><reportedAltitude>0</"
+              "reportedAltitude>"
+              "<adsb>0</adsb></track></record></TATrackAndFlightPlan>")
+              .arg(stamp(offset))
+              .arg(int(offset == 0))
+              .arg(offset == 0   ? "active"
+                   : offset == 6 ? "coasting"
+                                 : "drop");
+      rows += QJsonDocument(QJsonObject{{"facility", "N90"},
+                                        {"version", 1},
+                                        {"writer", "test"},
+                                        {"sequence", offset},
+                                        {"receivedAt", stamp(offset + 1)},
+                                        {"queue", "N90"},
+                                        {"root", "TATrackAndFlightPlan"},
+                                        {"encoding", "text"},
+                                        {"body", body}})
+                  .toJson(QJsonDocument::Compact) +
+              '\n';
+    }
+    QTemporaryDir dir;
+    net::test::part(dir, start, 1, rows);
+    net::TaisCache cache("N90", {dir.path(), {}});
+    cache.prepare(start + 3, net::Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY(cache.ready());
+    STARSPane pane(configuration(), "position", "2A");
+    pane.setReconstructionMode(ReconstructionMode::Hz2);
+    Fonts fonts;
+    fonts.trackTexture = 42;
+    auto painted = [&] {
+      pane.updateTraffic(cache, (start + 3) * 1000);
+      renderer::CmdBuffer frame;
+      pane.draw(frame, fonts, 1600, 1000, 1600, 1000, 0);
+      return std::ranges::any_of(frame.commands(), [](const auto& cmd) {
+        return cmd.op == renderer::Op::FontTriangles && cmd.texture == 42;
+      });
+    };
+    QVERIFY(pane.trackQuality());
+    QTRY_VERIFY(!painted() && pane.trafficCurrent());
+    pane.setReconstructionMode(ReconstructionMode::Hz1);
+    QTRY_VERIFY(!painted() && pane.trafficCurrent());
+    pane.setTrackQuality(false);
+    QVERIFY(painted());
+    pane.setTrackQuality(true);
+    pane.setReconstructionMode(ReconstructionMode::Original);
+    QVERIFY(painted());
+  }
+
+  void primaryOnlyRecording() {
+    const auto root = qEnvironmentVariable("STARS_TEST_RDR");
+    if (root.isEmpty())
+      QSKIP("Requires the N90 December 17 recording and terrain");
+    const auto ms = QDateTime::fromString("2026-12-17T15:02:56Z", Qt::ISODate)
+                        .toMSecsSinceEpoch();
+    net::TaisCache cache("N90", {root, {}});
+    cache.prepare(ms / 1000, net::Traffic::ownershipLookbehindSeconds);
+    QTRY_VERIFY_WITH_TIMEOUT(cache.ready(), 60000);
+    auto config = configuration();
+    auto stars = config["starsConfiguration"].toObject();
+    auto area = stars["areas"].toArray().first().toObject();
+    area["visibilityCenter"] =
+        QJsonObject{{"lon", -73.54339}, {"lat", 42.83764}};
+    stars["areas"] = QJsonArray{area};
+    config["starsConfiguration"] = stars;
+    STARSPane pane(config, "position", "2A");
+    pane.setReconstructionMode(ReconstructionMode::Hz2);
+    QVERIFY(pane.trackQuality());
+    pane.preferences().leaderLength = 1;
+    net::Traffic reference;
+    QTRY_VERIFY((reference.advance(cache, ms), pane.updateTraffic(cache, ms),
+                 reference.tracks().contains("56") && pane.trafficCurrent()));
+    const auto track = reference.tracks().value("56");
+    const auto block = pane.trackDatablock(track);
+    QVERIFY(block.visible);
+    QCOMPARE(block.rows[2], "RDR 04");
+    QCOMPARE(block.direction, 0);
+    const Fonts fonts;
+    const auto& font = fonts.sizes[pane.preferences().charSize.datablocks];
+    renderer::CmdBuffer frame;
+    pane.draw(frame, fonts, 1600, 1000, 1600, 1000, 0);
+    const auto center = pane.screen(pane.displayPosition(track), {1600, 1000});
+    QVERIFY(QRectF(0, 0, 1600, 1000).contains(center));
+    for (int i = 0; i < 3; ++i) {
+      const auto* glyph = font.glyph(block.rows[2][i].unicode());
+      const auto x = center.x() + 3 + i * font.charSize().x + glyph->offsetX;
+      const auto y =
+          center.y() - 17 - 1.5 - .5 * font.lineHeight + glyph->offsetY;
+      QVERIFY(std::ranges::any_of(frame.fontPoints(), [&](const auto& v) {
+        return std::abs(v.x - x) < .001 && std::abs(v.y - y) < .001 &&
+               std::abs(v.u * font.atlasWidth - glyph->x) < .001 &&
+               std::abs(v.v * font.atlasHeight - glyph->y) < .001;
+      }));
+    }
+    pane.key("F7");
+    pane.key("Z");
+    pane.key("T");
+    const auto location = pane.screen(*track.report.location, {1600, 1000});
+    pane.press(location, {1600, 1000});
+    pane.release(location, {1600, 1000});
+    QCOMPARE(
+        pane.preview().trimmed(),
+        "TERRAIN TILE INFORMATION:\nROW 75 COL 68 INDEX 0008947\nALTITUDE 388");
+  }
+
   void fusionPlaybackSlew() {
     const qint64 start = 1800000000;
     const auto stamp = [&](int delta) {

@@ -154,8 +154,9 @@ void STARSPane::release(QPointF mouse, QSizeF size) {
              input_.startsWith('B') || input_ == "G" || input_ == "R" ||
              input_ == "RA" || input_ == "RAI" || input_ == "RAE" ||
              input_ == "Q" || input_ == "V" || input_ == "D" ||
-             input_.startsWith("D*") || input_ == "N" || input_ == "N*" ||
-             prefs_.lists.contains(input_) || input_.startsWith('P'))
+             input_ == "ZT" || input_.startsWith("D*") || input_ == "N" ||
+             input_ == "N*" || prefs_.lists.contains(input_) ||
+             input_.startsWith('P'))
           : mode_ == Mode::Restriction || mode_ == Mode::Min ||
                 mode_ == Mode::None &&
                     ((input_.size() == 1 && input_.front().isDigit()) ||
