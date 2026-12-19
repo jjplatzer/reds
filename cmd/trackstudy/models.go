@@ -178,7 +178,7 @@ func (r results) String() string {
 	return fmt.Sprintf("AUC %.3f Brier %.3f missed %d/%d false-air %d/%d below .1 aircraft/clutter %d/%d", r.wins/r.pairs, r.loss/float64(r.air+r.clutter), r.miss, r.air, r.falseAir, r.clutter, r.lowAir, r.lowClutter)
 }
 
-func evaluate(data, refs []example) error {
+func evaluate(data, refs []example, series map[string]sequence) error {
 	for _, by := range []string{"date", "site"} {
 		key := func(s example) string {
 			if by == "date" {
@@ -196,7 +196,26 @@ func evaluate(data, refs []example) error {
 		if len(folds) < 2 {
 			return fmt.Errorf("need at least two %ss", by)
 		}
-		for _, mode := range []string{"fragment", "path", "context"} {
+		modes := []string{"fragment", "path", "context"}
+		codes := map[string]embeddings{}
+		if series != nil {
+			modes = append([]string{"path"}, encoderModes...)
+			for _, fold := range folds {
+				exclude := fold
+				if by == "date" {
+					exclude = ""
+				}
+				if codes[exclude] == nil {
+					z, err := encode(series, refs, data, exclude)
+					if err != nil {
+						return err
+					}
+					codes[exclude] = z
+				}
+				codes[fold] = codes[exclude]
+			}
+		}
+		for _, mode := range modes {
 			var lr, gb, isolatedLR, isolatedGB results
 			for _, fold := range folds {
 				var train, test, pool []example
@@ -208,7 +227,10 @@ func evaluate(data, refs []example) error {
 				if mode == "context" && len(pool) == 0 {
 					return fmt.Errorf("no reference outside %s", fold)
 				}
-				for _, s := range data {
+				for i, s := range data {
+					if z := codes[fold][mode]; z != nil {
+						s.x = append(slices.Clone(s.x), z[i]...)
+					}
 					switch mode {
 					case "fragment":
 						s.x = s.x[:fragmentSize]

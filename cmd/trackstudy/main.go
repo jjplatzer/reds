@@ -122,11 +122,11 @@ func delta(p, q report) (float64, float64) {
 }
 
 func main() {
-	if len(os.Args) > 1 && (os.Args[1] == "classify" || os.Args[1] == "pu") {
+	if len(os.Args) > 1 && (os.Args[1] == "classify" || os.Args[1] == "pu" || os.Args[1] == "tcn") {
 		if len(os.Args) != 4 {
-			log.Fatal("usage: trackstudy (classify|pu) PRIOR.json SEGMENT-REVIEW.json < reports.jsonl")
+			log.Fatal("usage: trackstudy (classify|pu|tcn) PRIOR.json SEGMENT-REVIEW.json < reports.jsonl")
 		}
-		if err := classify(os.Stdin, os.Args[2], os.Args[3], os.Args[1] == "pu"); err != nil {
+		if err := classify(os.Stdin, os.Args[2], os.Args[3], os.Args[1]); err != nil {
 			log.Fatal(err)
 		}
 		return

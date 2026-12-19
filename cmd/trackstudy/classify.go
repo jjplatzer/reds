@@ -82,7 +82,12 @@ func (j judgments) labeled(samples []example, prior map[string]annotation) ([]ex
 	return out, nil
 }
 
-func classify(in io.Reader, priorFile, reviewFile string, pu bool) error {
+func classify(in io.Reader, priorFile, reviewFile, mode string) error {
+	pu := mode == "pu"
+	var series map[string]sequence
+	if mode == "tcn" {
+		series = make(map[string]sequence)
+	}
 	raw, err := os.ReadFile(reviewFile)
 	if err != nil {
 		return err
@@ -120,6 +125,9 @@ func classify(in io.Reader, priorFile, reviewFile string, pu bool) error {
 			}
 			if !g.anonymous || g.conflict || len(g.points) < 2 {
 				continue
+			}
+			if series != nil {
+				series[g.id()] = observations(g)
 			}
 			if a, ok := lookup[g.id()]; ok {
 				if !g.first.New || g.drop == 0 || !slices.Equal(a.Points, coords(g)) {
@@ -166,5 +174,5 @@ func classify(in io.Reader, priorFile, reviewFile string, pu bool) error {
 	if pu {
 		return evaluatePU(data, refs, positives, first, short)
 	}
-	return evaluate(data, refs)
+	return evaluate(data, refs, series)
 }

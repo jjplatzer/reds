@@ -468,3 +468,70 @@ count and rounded Brier as the trajectory baseline. This exploratory
 comparison reuses the same review set and inherits the graph-review
 bias described above. Keep PU offline. The observed change does not
 justify a new ranking or suppression policy.
+
+## Self-supervised temporal encoder
+
+Run from the repository root with the PU study's inputs and ordering.
+Only this optional experiment needs Python and PyTorch. The local run
+used Python 3.11, PyTorch 2.12.0, two CPU threads and deterministic
+algorithms. Go retains responsibility for sampling, grouping, evaluation
+and the downstream classifiers. No checkpoints or embeddings are saved.
+
+```sh
+python3 -B cmd/trackstudy/test_tcn.py
+go test -race ./cmd/trackstudy
+go build -o build/study/trackstudy ./cmd/trackstudy
+cat build/study/input.jsonl earlier.jsonl |
+  build/study/trackstudy tcn prior.json reds-segment-review.json
+```
+
+Pretrain on the 4,931 earlier anonymous fragments only. Refit without
+the test facility for each site fold. The date folds share a frozen
+encoder because both dates follow pretraining. The 82 reviewed groups
+supply downstream labels only. The encoder sees at most the first 16
+active detections of each fragment. Inputs are finite-difference and
+reported east/north velocities (asinh of m/s divided by 30), log elapsed
+time, availability and a mask flag. Absolute position, identifiers,
+human annotations and graph links stay out of pretraining.
+
+A 16-channel temporal convolutional network uses three residual blocks
+with kernel width three and dilations 1, 2 and 4. Mask padding after
+each block. Average eight projected channels over valid observations
+and append them to the trajectory features. The encoder and temporary
+reconstruction head have 2,652 parameters together. Train eight epochs
+with AdamW, learning rate .003 and batches of 256.
+
+- Mask one randomly chosen observation's velocity channels. Use smooth
+  L1 loss only for available components at that observation.
+- For joint training, add a symmetric contrastive loss between two
+  views with independent Gaussian noise (standard deviation .04 in
+  transformed units). Use normalized embeddings, temperature .2 and
+  weight .1 on the mean of both directions.
+- Compare untrained and jointly trained encoders at seeds 17, 29 and
+  43. Masking alone uses seed 17 as an exploratory control. Report
+  means of the printed per-seed metrics, without selecting a best run.
+
+Of the pretraining fragments, 2,335 had only two detections and 906 had
+three. The model often has just one measured displacement to work with.
+Two distinct fragments from the same physical source may also appear
+as negatives within a contrastive batch. These limitations and the small,
+graph-informed review sample constrain interpretation.
+
+| Classifier | Added features | Date AUC | Date Brier | Site AUC | Site Brier | Site misses / 36 | Site false aircraft / 46 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Logistic | None | .921 | .132 | .931 | .112 | 7 | 2 |
+| Logistic | Random | .833 | .156 | .942 | .125 | 7.3 | 5.3 |
+| Logistic | Masked | .813 | .167 | .934 | .129 | 8 | 7 |
+| Logistic | Joint | .804 | .176 | .940 | .128 | 7.7 | 6 |
+| LightGBM | None | .740 | .213 | .934 | .124 | 7 | 5 |
+| LightGBM | Random | .789 | .195 | .941 | .124 | 7.3 | 3.3 |
+| LightGBM | Masked | .756 | .203 | .941 | .123 | 8 | 5 |
+| LightGBM | Joint | .692 | .228 | .929 | .131 | 8.7 | 5 |
+
+On the forward December 17 to 18 split alone, joint training changed
+logistic AUC from .812 to .797 and LightGBM from .793 to .825. Both
+still missed three of eight aircraft. Random features reached .832
+with LightGBM on that split. The joint encoder did not consistently
+outperform its random control or improve the trajectory baseline.
+Retain the simpler trajectory features for review. No embedding or
+decision threshold is enabled in the application.
