@@ -125,7 +125,8 @@ contains RDEM, uint16 version 1, uint16 arc seconds, int32 south and int32
 west. The grid has 360 / arcseconds cells per side, north to south and west
 to east. Each record contains three signed int16 values in feet. Convert
 each source sample to the nearest foot before computing rounded mean,
-minimum and maximum. If any input is missing, all three values are -32768.
+minimum and maximum. If any input is missing (including NaN values observed
+in n42w079), all three values are -32768.
 
 ## Resolution comparison
 

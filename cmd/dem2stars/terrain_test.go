@@ -101,6 +101,7 @@ func fixture(pad int) []byte {
 	le.PutUint32(b[i:], math.Float32bits(30.48))
 	le.PutUint32(b[i+4:], math.Float32bits(-999999))
 	le.PutUint32(b[i+8:], math.Float32bits(-3.048))
+	le.PutUint32(b[i+12:], math.Float32bits(float32(math.NaN())))
 	return b
 }
 
@@ -124,8 +125,8 @@ func TestSource(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if src[0] != 100 || src[1] != missing || src[2] != -10 {
-			t.Fatal(src[:3])
+		if src[0] != 100 || src[1] != missing || src[2] != -10 || src[3] != missing {
+			t.Fatal(src[:4])
 		}
 		if _, _, err = acquire(client, dir, target, true); err != nil {
 			t.Fatal(err)

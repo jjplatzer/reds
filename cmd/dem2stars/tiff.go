@@ -97,7 +97,8 @@ func readDEM(path string, t tile) ([]int16, error) {
 				for i := max(pad, x); i < min(x+size, degree+pad); i++ {
 					m := float64(buf[(j-y)*size+i-x])
 					var h int16 = missing
-					if m != -999999 {
+					// Some USGS rasters (e.g. n42w079) also contain untagged NaNs.
+					if m != -999999 && !math.IsNaN(m) {
 						ft := math.Round(m / .3048)
 						if !(ft > missing && ft <= 32767) {
 							return nil, fmt.Errorf("invalid elevation %g", m)
