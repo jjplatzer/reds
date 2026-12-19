@@ -313,3 +313,94 @@ feature centroid. Site-specific reporting patterns may dominate.
 None of these groups establishes a vehicle or clutter class. Prioritize a wider natural number-change sample,
 additional dates and reviewed slow-aircraft negatives before considering
 a runtime model. Production visibility and lifecycle rules are unchanged.
+
+## Aircraft and clutter classification
+
+Run the offline comparison with the same ten review windows followed by
+earlier unlabeled reports. Supply the original point-verified annotation
+array and the separate segment review export. Keep these private. Each
+ten-minute export must be contiguous in the input stream. The reader
+rejects overlapping windows, processes one window at a time and retains
+compact examples. No classifier, labels or report files ship with REDS.
+
+```sh
+go build -o build/study/trackstudy ./cmd/trackstudy
+cat build/study/input.jsonl earlier.jsonl |
+  build/study/trackstudy classify prior.json reds-segment-review.json
+```
+
+Generate earlier.jsonl with the same stars_quality --reports invocation
+as above. Use the following non-overlapping UTC starts in December 2026
+(all combinations within each row).
+
+| Facilities | Days | Start times |
+|---|---|---|
+| A80 PCT SCT MIA N90 | 13–16 | 0300 1300 1900 |
+| A90 | 14 | 2105 |
+| CVG | 15 | 1605 |
+| C90 MIA | 11 | 2200 |
+| C90 MIA | 12 | 1600 |
+| N90 | 11–12 | 2230 2240 2250 |
+| N90 C90 MIA | 13 | 2000 2010 2020 |
+
+Reproduction requires retained local archives. The 81 earlier windows
+yielded 4,931 anonymous fragments with at least two active positions,
+including partial tracks. The counts were A80 1,884, A90 24, C90 396,
+CVG 11, MIA 89, N90 815, PCT 1,531 and SCT 181.
+
+Of 147 reviewed fragments, 52 were labeled Aircraft, 46 Clutter,
+44 Uncertain and five Vehicle after revisions. Exclude the last two
+classes. Take the earliest reviewed binary fragment per connected
+component of Same decisions, including indirect links through unreviewed
+segments. This leaves 36 aircraft and 46 clutter examples. Reject
+conflicting judgments. Neither notes, manual associations, reviewer path
+choices nor identifiers enter the feature vector.
+
+1. Fragment features measure detection count, duration, coast fraction,
+   speed, straightness, velocity disagreement, velocity change, constant
+   velocity residual and distance. Missing velocity falls back to the
+   corresponding observed displacement rate.
+2. Path features add the automatic graph's first hypothesis, using extra
+   segment count, duration ratio, path fit residual, speed difference and
+   number of candidate edges. Unconfirmed paths remain hypotheses.
+3. Context adds four label-free features from dates before both labeled
+   samples. Use nearest starting position (capped at 10 km), starts within
+   2 km, velocity disagreement percentile among similarly sized and paced
+   fragments, and tenth-neighbor distance in fragment feature space.
+   No pseudo-labels are assigned.
+
+Fit logistic regression with training-fold normalization and L2 penalty
+0.1, or LightGBM with 35 trees, four leaves, minimum leaf size five and
+L2 penalty 2. Compare leave-one-date-out and leave-one-facility-out
+separately. Exclude the held-out facility from the reference pool in the
+latter. Only A80, PCT, N90 and SCT have binary review examples.
+AUC weights within-fold aircraft/clutter pairs equally. Brier score and
+misses at 0.5 pool held-out predictions. Smaller Brier scores are better.
+
+| Inputs | Model | Date AUC | Brier | Aircraft missed / 36 | Site AUC | Brier | Aircraft missed / 36 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Fragment | Logistic | .630 | .247 | 19 | .691 | .218 | 16 |
+| Fragment | LightGBM | .683 | .238 | 13 | .738 | .208 | 16 |
+| + Path | Logistic | .921 | .132 | 11 | .931 | .112 | 7 |
+| + Path | LightGBM | .740 | .213 | 14 | .934 | .124 | 7 |
+| + Path and context | Logistic | .904 | .163 | 19 | .941 | .115 | 11 |
+| + Path and context | LightGBM | .733 | .258 | 28 | .954 | .117 | 8 |
+
+The two date folds include a reverse-time comparison. Training on
+December 17 and testing on December 18 alone gave path logistic AUC .812
+and Brier .145. Adding context gave .828 and .147. Both missed three of
+eight aircraft at 0.5 and scored one aircraft and five clutter examples
+below 0.1. These small samples cannot establish a safe suppression rule.
+
+Reviewers saw graph suggestions. Of 24 binary groups with suggestions,
+23 were labeled Aircraft. Among the other 58, only 13 were labeled
+Aircraft. On this latter subset the same date-fold path logistic model
+scored .809 AUC and missed eight of 13 aircraft. Selection and review
+bias may explain much of the apparent path advantage. Agreement with
+these labels cannot establish physical identity or vehicle accuracy.
+
+The local macOS run over 1,565,192 reports took 16.6 s with 70.7 MiB
+maximum RSS reported by time -l, excluding archive extraction. Keep
+path logistic as a review-ranking baseline. Earlier unlabeled context
+improved site ranking but did not consistently improve date transfer.
+No threshold or learned decision is enabled in playback.

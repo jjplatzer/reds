@@ -122,6 +122,15 @@ func delta(p, q report) (float64, float64) {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "classify" {
+		if len(os.Args) != 4 {
+			log.Fatal("usage: trackstudy classify PRIOR.json SEGMENT-REVIEW.json < reports.jsonl")
+		}
+		if err := classify(os.Stdin, os.Args[2], os.Args[3]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) != 3 && len(os.Args) != 4 {
 		log.Fatal("usage: trackstudy TEST-DATE OUTPUT-DIRECTORY [PRIOR.json] < reports.jsonl")
 	}

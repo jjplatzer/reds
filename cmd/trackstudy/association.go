@@ -1,13 +1,9 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"math"
 	"math/rand/v2"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"sort"
 )
 
@@ -169,74 +165,33 @@ func makeQueries(tracks []*track, day string) (train, test []query) {
 
 func associate(tracks []*track, day string) error {
 	train, test := makeQueries(tracks, day)
-	dir, err := os.MkdirTemp("", "trackstudy")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(dir)
-	run := func(args ...string) error {
-		c := exec.Command("lightgbm", append(args, "num_threads=2", "verbosity=-1")...)
-		c.Dir = dir
-		if out, err := c.CombinedOutput(); err != nil {
-			return fmt.Errorf("lightgbm: %w %s", err, out)
-		}
-		return nil
-	}
-	for name, set := range map[string][]query{"train": train, "test": test} {
-		f, err := os.Create(filepath.Join(dir, name))
-		if err != nil {
-			return err
-		}
-		w := bufio.NewWriter(f)
-		pos, n := 0, 0
-		for _, t := range set {
-			for _, p := range t.pairs {
-				n++
-				y := 0
+	var sets [2][]example
+	for i, set := range [][]query{train, test} {
+		pos := 0
+		for _, q := range set {
+			for _, p := range q.pairs {
+				row := example{x: p.features}
 				if p.match {
+					row.label = 1
 					pos++
-					y = 1
 				}
-				if name == "train" {
-					fmt.Fprint(w, y, "\t")
-				}
-				for i, x := range p.features {
-					if i > 0 {
-						fmt.Fprint(w, "\t")
-					}
-					fmt.Fprint(w, x)
-				}
-				fmt.Fprintln(w)
+				sets[i] = append(sets[i], row)
 			}
 		}
-		if err = w.Flush(); err != nil {
-			return err
-		}
-		if err = f.Close(); err != nil {
-			return err
-		}
-		fmt.Println(name, len(set), "queries", n, "pairs", pos, "matches")
-		if pos == 0 || pos == n {
+		name := []string{"train", "test"}[i]
+		fmt.Println(name, len(set), "queries", len(sets[i]), "pairs", pos, "matches")
+		if pos == 0 || pos == len(sets[i]) {
 			return fmt.Errorf("insufficient %s pairs", name)
 		}
 	}
-	if err = run("task=train", "data=train", "objective=binary", "num_iterations=40", "num_leaves=7", "min_data_in_leaf=30", "output_model=model"); err != nil {
-		return err
-	}
-	if err = run("task=predict", "data=test", "input_model=model", "output_result=scores"); err != nil {
-		return err
-	}
-	f, err := os.Open(filepath.Join(dir, "scores"))
+	scores, err := boosted(sets[0], sets[1], "num_iterations=40", "num_leaves=7", "min_data_in_leaf=30")
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	scores := bufio.NewReader(f)
-	for _, t := range test {
-		for _, p := range t.pairs {
-			if _, err = fmt.Fscan(scores, &p.ml); err != nil {
-				return err
-			}
+	for _, q := range test {
+		for _, p := range q.pairs {
+			p.ml = scores[0]
+			scores = scores[1:]
 		}
 	}
 	for _, kind := range []string{"clean", "masked", "noisy", "slow-clean", "parallel-clean", "observed"} {
