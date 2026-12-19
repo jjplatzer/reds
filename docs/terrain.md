@@ -1,6 +1,6 @@
 # Terrain for track-quality research
 
-REDS can compile selected one-degree tiles from the public USGS 3D Elevation
+REDS can compile the contiguous US or selected one-degree tiles from the public USGS 3D Elevation
 Program (3DEP) one-arcsecond product. The desktop reader works offline.
 The generated files are external research inputs and are excluded from Git
 and the application bundle. No track visibility or altitude indication
@@ -58,6 +58,49 @@ decoded payloads with a 1 KiB charge per cached miss. Qt container overhead
 is additional. Cold lookups perform disk I/O. Recreate the instance when
 replacing the tileset.
 
+## Contiguous US build
+
+Run locally on macOS or Linux using the binary above. Plan for about 50 GB
+of downloads on a first run and several GB of compressed output. Use a
+dedicated output directory if the default filesystem is short on space.
+
+```sh
+build/dem2stars -conus
+build/dem2stars -verify
+```
+
+The embedded [CONUS inventory](../cmd/dem2stars/conus.txt) covers the 48
+contiguous states and DC, excluding Alaska, Hawaii and territories.
+The 949 IDs are the one-degree cells intersecting the
+[2024 Census state polygons at 1:500,000](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip)
+within that footprint. The boundary archive SHA-256 was
+`3e81cbb6cf5f60d9b01ef3e730afa14d61ce5f784252a0b33a696135e71447bc`.
+The selection includes cells crossed by polygon edges and cells with
+centers inside polygons, using even-odd ring parity. All were listed in
+the USGS current inventory. Whole cells are retained at borders. Ocean and
+unavailable samples can still be unknown.
+
+The build uses four workers at the default 3 arcseconds. Each worker
+checks existing local sources first. Newly downloaded TIFFs are temporary
+and their SHA-256 pins remain in the cache. Existing cached TIFFs stay in
+place. The dispatcher stops scheduling work below 3 GiB of available
+space on either filesystem. Already dispatched work can still finish.
+
+Rerun the same command after interruption. A region counts as complete
+only after all 100 compressed files and a completion record have been
+written. Resumption checks the files against that record and skips verified
+regions. A failed region leaves the command with a nonzero exit status.
+The offline `-verify` command checks all 94,900 files without contacting
+USGS. Both commands honor `-out`. For a new source revision use a fresh
+cache and output directory to avoid mixing revisions.
+
+Each `v1/3/sources/ID.sha256` records the SHA-256 of the concatenated
+lowercase hex file digests (northwest to southeast in row order, no
+separators), the source SHA-256 and the original TIFF name. This protects
+against accidental corruption. It does not authenticate the dataset or
+guarantee uniform source dates. The manual Actions artifact remains
+limited to regional batches to avoid multi-GB CI artifacts.
+
 ## Format and limitations
 
 Input must be north-up, NAD83, PixelIsArea, tiled Float32 with one sample
@@ -65,7 +108,7 @@ per pixel, metre elevations and -999999 NoData. The compiler checks scale
 and tie point and crops symmetric overlap (two and six pixels observed).
 It rejects incompatible grids, including other horizontal sampling rates.
 Only northern hemisphere IDs are supported. Coverage depends on source
-availability. No complete nationwide distribution has been built.
+availability. The CONUS build intentionally excludes other regions.
 
 The [USGS datum guide](https://www.usgs.gov/faqs/what-projection-horizontal-datum-vertical-datum-and-resolution-a-usgs-digital-elevation-model)
 describes the vertical datum, typically NAVD88 in the contiguous US.

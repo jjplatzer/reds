@@ -119,7 +119,7 @@ func TestSource(t *testing.T) {
 		path := filepath.Join(dir, "USGS_1_n39w078.tif")
 		data := fixture(pad)
 		client := &http.Client{Transport: response(data)}
-		src, _, err := acquire(client, dir, target)
+		src, _, err := acquire(client, dir, target, true)
 		client.Transport = response(nil)
 		if err != nil {
 			t.Fatal(err)
@@ -127,7 +127,7 @@ func TestSource(t *testing.T) {
 		if src[0] != 100 || src[1] != missing || src[2] != -10 {
 			t.Fatal(src[:3])
 		}
-		if _, _, err = acquire(client, dir, target); err != nil {
+		if _, _, err = acquire(client, dir, target, true); err != nil {
 			t.Fatal(err)
 		}
 		wrong, _ := parseTile("n40w078")
@@ -137,7 +137,7 @@ func TestSource(t *testing.T) {
 		if err = os.WriteFile(path, []byte("broken"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err = acquire(client, dir, target); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+		if _, _, err = acquire(client, dir, target, true); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
 			t.Fatal(err)
 		}
 	}
@@ -147,7 +147,7 @@ func TestInvalidDownload(t *testing.T) {
 	dir := t.TempDir()
 	target, _ := parseTile("n39w078")
 	client := &http.Client{Transport: response(fixture(6)[:128])}
-	if _, _, err := acquire(client, dir, target); err == nil {
+	if _, _, err := acquire(client, dir, target, true); err == nil {
 		t.Fatal("truncated input accepted")
 	}
 	entries, err := os.ReadDir(dir)

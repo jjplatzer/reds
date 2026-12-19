@@ -121,6 +121,10 @@ func encode(src []int16, stride, south, west, step int, stats *metrics) []byte {
 	return data
 }
 
+func tilePath(out string, step, south, west int) string {
+	return filepath.Join(out, fmt.Sprintf("v1/%d/%d/%d.zst", step, south, west))
+}
+
 func compile(out string, t tile, src []int16, step int, enc *zstd.Encoder, stats *metrics) (int64, error) {
 	var total int64
 	for y := range 10 {
@@ -129,7 +133,7 @@ func compile(out string, t tile, src []int16, step int, enc *zstd.Encoder, stats
 			raw := encode(src[(y*degree+x)*block:], degree, south, west, step, stats)
 			packed := enc.EncodeAll(raw, nil)
 			total += int64(len(packed))
-			name := filepath.Join(out, fmt.Sprintf("v1/%d/%d/%d.zst", step, south, west))
+			name := tilePath(out, step, south, west)
 			if err := atomicWrite(name, packed); err != nil {
 				return 0, err
 			}

@@ -19,7 +19,7 @@ import (
 const source = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/"
 const maxFile = 100 << 20
 
-func acquire(client *http.Client, dir string, t tile) ([]int16, string, error) {
+func acquire(client *http.Client, dir string, t tile, keep bool) ([]int16, string, error) {
 	name := "USGS_1_" + t.name + ".tif"
 	path := filepath.Join(dir, name)
 	if info, err := os.Stat(path); err == nil {
@@ -59,6 +59,9 @@ func acquire(client *http.Client, dir string, t tile) ([]int16, string, error) {
 	src, hash, err := validate(f.Name(), path, t)
 	if err != nil {
 		return nil, "", err
+	}
+	if !keep {
+		return src, hash, nil
 	}
 	if err = os.Rename(f.Name(), path); err != nil {
 		return nil, "", err
@@ -109,7 +112,15 @@ func run() error {
 	out := flag.String("out", "resources/terrain", "output directory")
 	step := flag.Int("seconds", 3, "cell size in arc seconds (1, 3 or 6)")
 	compare := flag.Bool("compare", false, "build and measure all three resolutions")
+	conus := flag.Bool("conus", false, "resume a 3-arcsecond contiguous US build")
+	verify := flag.Bool("verify", false, "verify the entire CONUS set offline")
 	flag.Parse()
+	if *conus || *verify {
+		if flag.NArg() != 0 || *compare || *step != 3 || (*verify && *conus) {
+			return fmt.Errorf("choose either -conus or -verify without IDs or resolution overrides")
+		}
+		return country(*cache, *out, *verify)
+	}
 	if flag.NArg() == 0 || (*step != 1 && *step != 3 && *step != 6) {
 		return fmt.Errorf("usage: dem2stars [-seconds 1|3|6] [-compare] n39w078 ...")
 	}
@@ -133,7 +144,7 @@ func run() error {
 		steps = []int{1, 3, 6}
 	}
 	for _, t := range tiles {
-		src, hash, err := acquire(client, *cache, t)
+		src, hash, err := acquire(client, *cache, t, true)
 		if err != nil {
 			return err
 		}
