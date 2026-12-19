@@ -10,12 +10,12 @@ from torch.nn import functional as F
 class Encoder(nn.Module):
     def __init__(self):
         super().__init__()
-        self.stem = nn.Conv1d(7, 16, 1)
+        self.stem = nn.Conv1d(14, 16, 1)
         self.blocks = nn.ModuleList(
             nn.Conv1d(16, 16, 3, dilation=d, padding=d) for d in (1, 2, 4)
         )
-        self.project = nn.Conv1d(16, 8, 1)
-        self.decode = nn.Conv1d(8, 4, 1)
+        self.project = nn.Conv1d(16, 2, 1)
+        self.decode = nn.Conv1d(2, 6, 1)
 
     def forward(self, x, valid):
         # Mask after every layer so padding cannot feed back into short tracks.
@@ -23,7 +23,9 @@ class Encoder(nn.Module):
         for block in self.blocks:
             h = (h + F.silu(block(h))) * valid
         z = self.project(h) * valid
-        return z.sum(2) / valid.sum(2), self.decode(z)
+        mean = z.sum(2) / valid.sum(2)
+        peak = z.masked_fill(~valid, -torch.inf).amax(2)
+        return torch.cat((mean, peak), 1), self.decode(z)
 
 
 def batch(rows):
@@ -36,22 +38,24 @@ def batch(rows):
 
 def objective(model, x, valid, contrast):
     # Hide one observation, preserving elapsed time and the missing-data flag.
-    index = (torch.rand(len(x), 1) * valid.sum(2)).long()
-    mask = torch.zeros_like(valid).scatter_(2, index.unsqueeze(1), True)
+    known = x[:, 6:12].bool()
+    # Do not select an empty first row when reported speed is missing.
+    candidates = valid & known.any(1, keepdim=True)
+    mask = torch.rand_like(x[:, :1]).masked_fill(~candidates, -1)
+    index = mask.argmax(2, keepdim=True)
+    mask = torch.zeros_like(valid).scatter_(2, index, True)
     view = x.clone()
-    view[:, :4].masked_fill_(mask, 0)
-    view[:, 6:] = mask
+    view[:, :6].masked_fill_(mask, 0)
+    view[:, 13:] = mask
     _, pred = model(view, valid)
-    # First observation has no incoming displacement. Some reports lack velocity.
-    known = torch.cat((x[:, 4:5] > 0, x[:, 5:6] > 0), 1).repeat_interleave(2, 1)
     selected = known & mask
-    loss = F.smooth_l1_loss(pred, x[:, :4], reduction="none")
+    loss = F.smooth_l1_loss(pred, x[:, :6], reduction="none")
     reconstruction = (loss * selected).sum() / selected.sum().clamp_min(1)
     if not contrast:
         return reconstruction
     # Two independent noisy views of the same fragment form a positive pair.
     views = x.repeat(2, 1, 1)
-    views[:, :4] += .04 * torch.randn_like(views[:, :4]) * known.repeat(2, 1, 1)
+    views[:, :6] += .04 * torch.randn_like(views[:, :6]) * known.repeat(2, 1, 1)
     z, _ = model(views, valid.repeat(2, 1, 1))
     a, b = F.normalize(z, dim=1).chunk(2)
     logits = a @ b.T / .2

@@ -316,6 +316,12 @@ a runtime model. Production visibility and lifecycle rules are unchanged.
 
 ## Aircraft and clutter classification
 
+The classification, PU and encoder tables below describe commit
+`896e810`. See [Feature audit](#feature-audit) for the current inputs
+and reruns on the same groups. The commands still apply. For `classify`,
+build `stars_quality` first and supply the terrain and airport resources
+used by the review tool.
+
 Run the offline comparison with the same ten review windows followed by
 earlier unlabeled reports. Supply the original point-verified annotation
 array and the separate segment review export. Keep these private. Each
@@ -535,3 +541,89 @@ with LightGBM on that split. The joint encoder did not consistently
 outperform its random control or improve the trajectory baseline.
 Retain the simpler trajectory features for review. No embedding or
 decision threshold is enabled in the application.
+
+## Feature audit
+
+Repeat the three commands above with the same folds, inputs and seeds.
+All 147 reviewed and 4,931 earlier anonymous fragments had complete
+reported velocity vectors and an explicit initial altitude of zero.
+The sample cannot establish a benefit from handling missing velocities,
+terrain clearance or climb rates. Graph suggestions, terrain and maps
+were visible during review. Even with manual links restricted to grouping
+and no label-derived predictors, these results may reflect review selection.
+
+- Fragment includes fractions of complete velocity vectors and complete
+  adjacent pairs. Compare displacement velocity with the mean of available
+  endpoint reports. Velocity change requires both reports. Set two-point
+  fit errors to zero exactly to avoid splits on roundoff.
+- Path adds a presence flag. Without a path, duration ratio, residual
+  and speed difference are undefined. Impute missing features for both
+  classifiers using observed training-fold means, or zero for an entirely
+  missing training column. Keep zero counts as actual counts.
+- Shape adds speed standard deviation, peak vector acceleration,
+  mean and peak absolute turn rates, turn availability and reversals,
+  interval variance, fraction of intervals over 15 s and peak linear
+  residual. Compare velocities at interval midpoints. Speeds below
+  1 m/s break heading continuity. Ignore turns up to 1° for reversals.
+- Domain adds initial altitude, terrain, clearance in feet, endpoint
+  climb rate in ft/min, missing and zero indicators, nearest runway
+  end distance and absolute cosine of chord versus runway axis. Exclude
+  zero altitudes from clearance and rate calculations.
+- Context adds historical counts within 200 and 500 m alongside 2 km.
+  Standardize fragment dimensions on each training fold before measuring
+  tenth-neighbor distance. Exclude missing velocity errors from percentiles.
+
+Each addition below starts from path. Combined uses all three additions.
+Misses count aircraft below the 0.5 threshold out of 36.
+
+| Inputs | Model | Date AUC | Brier | Misses | Site AUC | Brier | Misses |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Fragment | Logistic | .630 | .247 | 19 | .691 | .218 | 16 |
+| Path | Logistic | .790 | .179 | 16 | .947 | .114 | 7 |
+| Shape | Logistic | .709 | .212 | 18 | .936 | .125 | 7 |
+| Domain | Logistic | .810 | .177 | 17 | .962 | .109 | 7 |
+| Context | Logistic | .800 | .204 | 21 | .960 | .112 | 10 |
+| Combined | Logistic | .787 | .194 | 16 | .964 | .118 | 10 |
+| Fragment | LightGBM | .643 | .248 | 17 | .724 | .220 | 17 |
+| Path | LightGBM | .773 | .201 | 17 | .919 | .124 | 7 |
+| Shape | LightGBM | .747 | .213 | 16 | .918 | .125 | 7 |
+| Domain | LightGBM | .855 | .183 | 23 | .936 | .129 | 8 |
+| Context | LightGBM | .833 | .232 | 26 | .946 | .118 | 8 |
+| Combined | LightGBM | .852 | .229 | 27 | .935 | .112 | 8 |
+
+The forward December 17 to 18 split favored combined logistic over
+path (.922 vs .820 AUC, two vs three misses among eight aircraft).
+Both called one of 16 clutter groups aircraft. Across both date folds,
+combined improved misses among aircraft without paths from 7/13 to
+4/13 but missed three more linked aircraft. The corrected path model
+itself dropped from .921 to .790 date AUC despite improving site AUC
+from .931 to .947. Treat this as a sensitivity check on the same small
+development sample. Higher ranking scores alone cannot justify hiding
+tracks.
+
+Adding PU scores at prior .3 to the logistic path model yielded site
+AUC .944 without matching and .946 with matching, compared with .947
+for the supervised path alone.
+
+The revised TCN uses reported and derived speed, signed tangential
+acceleration, signed turn rate, and reported minus derived speed and
+heading errors. Each has an availability flag. Keep elapsed time and
+the mask token. Pool the mean and maximum of two projected channels
+over valid steps only, giving four features. This changes inputs,
+pooling and width together. The same seed controls as above assess
+their joint effect.
+
+| Encoder | Classifier | Date AUC | Brier | Site AUC | Brier |
+|---|---|---:|---:|---:|---:|
+| Random | Logistic | .737 | .195 | .951 | .113 |
+| Masked | Logistic | .762 | .182 | .952 | .115 |
+| Joint | Logistic | .778 | .183 | .942 | .116 |
+| Random | LightGBM | .653 | .241 | .926 | .123 |
+| Masked | LightGBM | .602 | .255 | .922 | .138 |
+| Joint | LightGBM | .677 | .243 | .922 | .131 |
+
+Joint training fell short of the random encoder on site AUC and the
+plain path baseline on date AUC for both classifiers. Keep the path
+model as a review baseline and test geographic features next on
+independently reviewed dates, especially unlinked aircraft. No runtime
+classifier or suppression policy follows from these results.

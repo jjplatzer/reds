@@ -57,7 +57,7 @@ func TestMotionAndContext(t *testing.T) {
 	if math.Abs(math.Expm1(e.x[3])-10) > 1e-6 || e.linked {
 		t.Fatal(e)
 	}
-	extra := contextFeatures(e, []example{e})
+	extra := contextFor([]example{e}, []example{e})(e)
 	if extra[0] != 0 || extra[3] != 0 {
 		t.Fatal(extra)
 	}

@@ -10,19 +10,21 @@ class EncoderTest(unittest.TestCase):
     def setUp(self):
         torch.manual_seed(7)
         torch.set_num_threads(2)
-        self.short = [[0, 0, .3, .4, 0, 1, 0], [.2, .4, 0, 0, .7, 0, 0]]
+        self.short = [[.3, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+                      [0, .4, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, .7, 0]]
         self.train = batch([self.short, self.short * 3, self.short * 2])
 
     def test_padding_independence(self):
         model = Encoder()
         alone, _ = model(*batch([self.short]))
         together, _ = model(*self.train)
+        self.assertEqual(alone.shape, (1, 4))
         torch.testing.assert_close(alone[0], together[0])
 
     def test_missing_velocity(self):
         x, valid = self.train
-        x[:, 2:4] = 0
-        x[:, 5] = 0
+        x[:, 0] = 0
+        x[:, 6] = 0
         model = Encoder()
         loss = objective(model, x, valid, True)
         loss.backward()

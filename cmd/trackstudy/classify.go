@@ -112,6 +112,7 @@ func classify(in io.Reader, priorFile, reviewFile, mode string) error {
 		lookup[a.ID] = a
 	}
 	var samples, refs, positives []example
+	var reviewed []*track
 	short := map[string]example{}
 	n := 0
 	err = windows(in, func(tracks []*track) error {
@@ -134,6 +135,7 @@ func classify(in io.Reader, priorFile, reviewFile, mode string) error {
 					return fmt.Errorf("changed generation %s", g.id())
 				}
 				samples = append(samples, features(g, gr))
+				reviewed = append(reviewed, g)
 				if pu {
 					short[g.id()] = motion(g)
 				}
@@ -150,6 +152,15 @@ func classify(in io.Reader, priorFile, reviewFile, mode string) error {
 	}
 	if len(samples) == 0 || len(samples) != len(prior) {
 		return fmt.Errorf("matched %d of %d priors", len(samples), len(prior))
+	}
+	if mode == "classify" {
+		geo, err := locations(reviewed)
+		if err != nil {
+			return err
+		}
+		for i, g := range reviewed {
+			samples[i].domain = domainFeatures(g, geo[i])
+		}
 	}
 	data, err := review.labeled(samples, lookup)
 	if err != nil {

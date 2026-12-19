@@ -105,6 +105,16 @@ func makeGraph(all []*track) graph {
 // Least squares in local metres against actual measurement times. The fit
 // describes agreement with uniform motion, not independent position accuracy.
 func fit(nodes []*track) (float64, float64) {
+	f := lineFit(nodes)
+	return f.rms, f.speed / knot
+}
+
+type motionFit struct {
+	rms, speed, meanTime float64
+	slope, center        vector
+}
+
+func lineFit(nodes []*track) motionFit {
 	origin := nodes[0].first
 	var n, t, x, y, tt, tx, ty, rr float64
 	for _, g := range nodes {
@@ -123,10 +133,14 @@ func fit(nodes []*track) (float64, float64) {
 	}
 	den := tt - t*t/n
 	if den <= 0 {
-		return 0, 0
+		return motionFit{}
 	}
-	speed := math.Hypot(tx-t*x/n, ty-t*y/n) / den
-	return math.Sqrt(max(0, (rr-(x*x+y*y)/n-den*speed*speed)/n)), speed / knot
+	a, b := tx-t*x/n, ty-t*y/n
+	speed := math.Hypot(a, b) / den
+	return motionFit{
+		rms:   math.Sqrt(max(0, (rr-(x*x+y*y)/n-den*speed*speed)/n)),
+		speed: speed, meanTime: t / n, slope: vector{a / den, b / den}, center: vector{x / n, y / n},
+	}
 }
 
 type path struct {

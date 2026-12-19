@@ -25,7 +25,7 @@ func TestEncoderObservations(t *testing.T) {
 	q := report{Lat: 40 + 120./111120, Lon: -73, Time: 5000}
 	g := &track{points: []report{p, q}}
 	rows := observations(g)
-	if len(rows) != 2 || rows[0][5] != 1 || rows[1][5] != 0 || rows[0][4] != 0 || rows[1][4] != math.Log1p(4)/3 || math.Abs(rows[1][1]-math.Asinh(1)) > 1e-8 {
+	if len(rows) != 2 || rows[0][6] != 1 || rows[1][6] != 0 || rows[0][12] != 0 || rows[1][12] != math.Log1p(4)/3 || math.Abs(rows[1][1]-math.Asinh(1)) > 1e-8 {
 		t.Fatal(rows)
 	}
 	for i := range 20 {
@@ -34,5 +34,19 @@ func TestEncoderObservations(t *testing.T) {
 	}
 	if len(observations(g)) != 16 {
 		t.Fatal("unbounded input")
+	}
+}
+
+func TestRotationInvariant(t *testing.T) {
+	a, b := &track{}, &track{}
+	for i, d := range []float64{0, 30, 90} {
+		east, north := 1., 2.
+		x, y := -north, east
+		t := int64(1000 + i*3000)
+		a.points = append(a.points, report{Time: t, Lat: d / 111120, North: &north, East: &east})
+		b.points = append(b.points, report{Time: t, Lon: -d / 111120, North: &y, East: &x})
+	}
+	if !reflect.DeepEqual(observations(a), observations(b)) {
+		t.Fatal(observations(a), observations(b))
 	}
 }

@@ -9,24 +9,43 @@ import (
 	"os/exec"
 )
 
-// Each row contains incoming and reported east/north motion, elapsed
-// time, velocity availability and a channel reserved for masking.
-type sequence [][7]float64
+// Six rotation-invariant motion channels, six availability flags,
+// elapsed time and a mask token. Never encode a missing reading as a stop.
+type sequence [][14]float64
 
 func observations(g *track) sequence {
 	points := g.points[:min(len(g.points), 16)]
 	rows := make(sequence, len(points))
-	compress := func(v float64) float64 { return math.Asinh(v / 30) }
+	var last vector
+	var prevDT float64
 	for i, p := range points {
-		if i > 0 {
-			v := velocity(points[i-1], p)
-			rows[i][0], rows[i][1] = compress(v.x), compress(v.y)
-			rows[i][4] = math.Log1p(float64(p.Time-points[i-1].Time)/1000) / 3
+		r := &rows[i]
+		w, ok := reported(p)
+		if ok {
+			r[0], r[6] = math.Asinh(w.speed()/30), 1
 		}
-		if p.East != nil && p.North != nil {
-			rows[i][2], rows[i][3] = compress(*p.East*knot), compress(*p.North*knot)
-			rows[i][5] = 1
+		if i == 0 {
+			continue
 		}
+		q := points[i-1]
+		dt := float64(p.Time-q.Time) / 1000
+		v := velocity(q, p)
+		r[12] = math.Log1p(dt) / 3
+		r[1], r[7] = math.Asinh(v.speed()/30), 1
+		if i > 1 {
+			mid := (prevDT + dt) / 2
+			r[2], r[8] = math.Asinh((v.speed()-last.speed())/mid), 1
+			if min(v.speed(), last.speed()) >= 1 {
+				r[3], r[9] = math.Asinh(turn(last, v)/3/mid), 1
+			}
+		}
+		if ok {
+			r[4], r[10] = math.Asinh((w.speed()-v.speed())/10), 1
+			if min(w.speed(), v.speed()) >= 1 {
+				r[5], r[11] = turn(v, w)/180, 1
+			}
+		}
+		last, prevDT = v, dt
 	}
 	return rows
 }
@@ -82,7 +101,7 @@ func encode(series map[string]sequence, refs, data []example, exclude string) (e
 			return nil, fmt.Errorf("invalid encoder row count for %s", name)
 		}
 		for _, v := range out[name] {
-			if len(v) != 8 {
+			if len(v) != 4 {
 				return nil, fmt.Errorf("invalid embedding width")
 			}
 		}

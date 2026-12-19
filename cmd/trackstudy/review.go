@@ -35,7 +35,12 @@ type item struct {
 	Error                            *float64
 }
 
-func thresholds() (map[string][]report, error) {
+type runwayEnd struct {
+	point report
+	axis  vector
+}
+
+func thresholds() (map[string][]runwayEnd, error) {
 	f, err := os.Open("resources/geo/apt.json.zst")
 	if err != nil {
 		return nil, err
@@ -60,12 +65,19 @@ func thresholds() (map[string][]report, error) {
 	if err = json.NewDecoder(z).Decode(&data); err != nil {
 		return nil, err
 	}
-	out := map[string][]report{}
+	out := map[string][]runwayEnd{}
 	for _, a := range data.Airports {
 		for _, r := range a.Runways {
-			for _, p := range r.Ends {
+			for i, p := range r.Ends {
 				if p.Lat != 0 && p.Lon != 0 {
-					out[a.ID] = append(out[a.ID], report{Lat: p.Lat, Lon: p.Lon})
+					end := runwayEnd{point: report{Lat: p.Lat, Lon: p.Lon}}
+					if len(r.Ends) == 2 {
+						q := r.Ends[1-i]
+						if q.Lat != 0 && q.Lon != 0 {
+							end.axis.x, end.axis.y = delta(end.point, report{Lat: q.Lat, Lon: q.Lon})
+						}
+					}
+					out[a.ID] = append(out[a.ID], end)
 				}
 			}
 		}
@@ -124,53 +136,24 @@ func priorLabels(filename string, items []item) (map[string]annotation, error) {
 
 func review(all []*track, dir, prior string) error {
 	var pop []*track
-	var input bytes.Buffer
 	for _, g := range all {
 		if g.anonymous && !g.conflict && g.first.New && g.drop > 0 && len(g.points) >= 2 {
 			pop = append(pop, g)
-			fmt.Fprintln(&input, g.first.Lon, g.first.Lat)
 		}
 	}
 	if len(pop) == 0 || len(pop) > 5000 {
 		return fmt.Errorf("expected 1–5000 review tracks, got %d", len(pop))
 	}
-	cmd := exec.Command("build/stars/stars_quality", "--terrain", "resources/terrain")
-	cmd.Stdin = &input
-	terrain, err := cmd.Output()
-	if err != nil {
-		return err
-	}
-	scan := bufio.NewScanner(bytes.NewReader(terrain))
-	airports, err := thresholds()
+	geo, err := locations(pop)
 	if err != nil {
 		return err
 	}
 	gr := makeGraph(all)
 	var items []item
 	var x [][]float64
-	for _, g := range pop {
+	for i, g := range pop {
 		p := g.first
-		t := item{ID: g.id(), Chains: gr.paths(g), Points: coords(g), Alt: p.Alt, RunwayKM: 1e6, Duration: float64(g.end().Time-p.Time) / 1000, Coast: float64(g.coast) / float64(g.coast+len(g.points))}
-		if !scan.Scan() {
-			return fmt.Errorf("missing terrain response")
-		}
-		if scan.Text() != "unknown" {
-			var h int
-			if _, err = fmt.Sscan(scan.Text(), &h); err != nil {
-				return err
-			}
-			t.Terrain = &h
-		}
-		for id, ends := range airports {
-			for _, e := range ends {
-				dx, dy := delta(p, e)
-				d := math.Hypot(dx, dy) / 1000
-				if d < t.RunwayKM || d == t.RunwayKM && id < t.Airport {
-					t.Airport = id
-					t.RunwayKM = d
-				}
-			}
-		}
+		t := item{ID: g.id(), Chains: gr.paths(g), Points: coords(g), Alt: p.Alt, Airport: geo[i].Airport, Terrain: geo[i].Terrain, RunwayKM: geo[i].RunwayKM, Duration: float64(g.end().Time-p.Time) / 1000, Coast: float64(g.coast) / float64(g.coast+len(g.points))}
 		var path, speeds float64
 		var n int
 		for j, q := range g.points {
@@ -313,4 +296,67 @@ func standardize(x [][]float64) {
 			row[j] = max(-3, min(3, (row[j]-avg)/std))
 		}
 	}
+}
+
+type geography struct {
+	Terrain             *int
+	Airport             string
+	RunwayKM, alignment float64
+}
+
+func locations(pop []*track) ([]geography, error) {
+	var input bytes.Buffer
+	for _, g := range pop {
+		fmt.Fprintln(&input, g.first.Lon, g.first.Lat)
+	}
+	cmd := exec.Command("build/stars/stars_quality", "--terrain", "resources/terrain")
+	cmd.Stdin = &input
+	terrain, err := cmd.Output()
+	if err != nil {
+		return nil, err
+	}
+	scan := bufio.NewScanner(bytes.NewReader(terrain))
+	airports, err := thresholds()
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]geography, len(pop))
+	for i, g := range pop {
+		t := &out[i]
+		p := g.first
+		t.RunwayKM = math.Inf(1)
+		t.alignment = math.NaN()
+		x, y := delta(p, g.end())
+		heading := vector{x, y}
+		if !scan.Scan() {
+			return nil, fmt.Errorf("missing terrain response")
+		}
+		if scan.Text() != "unknown" {
+			var h int
+			if _, err = fmt.Sscan(scan.Text(), &h); err != nil {
+				return nil, err
+			}
+			t.Terrain = &h
+		}
+		for id, ends := range airports {
+			for _, e := range ends {
+				dx, dy := delta(p, e.point)
+				d := math.Hypot(dx, dy) / 1000
+				if d < t.RunwayKM || d == t.RunwayKM && id < t.Airport {
+					t.Airport = id
+					t.RunwayKM = d
+					t.alignment = math.NaN()
+					if heading.speed() > 1 && e.axis.speed() > 1 {
+						t.alignment = math.Abs((x*e.axis.x + y*e.axis.y) / (heading.speed() * e.axis.speed()))
+					}
+				}
+			}
+		}
+
+		if math.IsInf(t.RunwayKM, 1) {
+			return nil, fmt.Errorf("no runway data")
+		}
+	}
+	return out, nil
 }

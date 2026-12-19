@@ -18,32 +18,43 @@ func sigmoid(x, w []float64) float64 {
 	return 1 / (1 + math.Exp(-v))
 }
 
-// Fit normalization and L2-regularized logistic regression inside each
-// training fold. Keep the intercept unpenalized.
-func normalizer(train []example) func(example) []float64 {
+// Compute statistics from available training values only.
+func moments(train []example) ([]float64, []float64) {
 	d := len(train[0].x)
 	mean, sd := make([]float64, d), make([]float64, d)
+	count := make([]float64, d)
 	for _, s := range train {
 		for j, v := range s.x {
+			if math.IsNaN(v) {
+				continue
+			}
+			count[j]++
 			mean[j] += v
 			sd[j] += v * v
 		}
 	}
-	n := float64(len(train))
 	for j := range mean {
+		n := max(1, count[j])
 		mean[j] /= n
 		sd[j] = math.Sqrt(max(0, sd[j]/n-mean[j]*mean[j]))
 	}
+	return mean, sd
+}
+
+func normalizer(train []example) func(example) []float64 {
+	mean, sd := moments(train)
 	return func(s example) []float64 {
-		x := make([]float64, d)
+		x := make([]float64, len(mean))
 		for j, v := range s.x {
-			if sd[j] > 1e-6 {
+			if !math.IsNaN(v) && sd[j] > 1e-6 {
 				x[j] = max(-4, min(4, (v-mean[j])/sd[j]))
 			}
 		}
 		return x
 	}
 }
+
+// L2 regularization excludes the intercept.
 func logistic(train, test []example) []float64 {
 	scale := normalizer(train)
 	d, n := len(train[0].x), float64(len(train))
@@ -196,7 +207,7 @@ func evaluate(data, refs []example, series map[string]sequence) error {
 		if len(folds) < 2 {
 			return fmt.Errorf("need at least two %ss", by)
 		}
-		modes := []string{"fragment", "path", "context"}
+		modes := []string{"fragment", "path", "shape", "domain", "context", "combined"}
 		codes := map[string]embeddings{}
 		if series != nil {
 			modes = append([]string{"path"}, encoderModes...)
@@ -224,8 +235,18 @@ func evaluate(data, refs []example, series map[string]sequence) error {
 						pool = append(pool, r)
 					}
 				}
-				if mode == "context" && len(pool) == 0 {
+				if (mode == "context" || mode == "combined") && len(pool) == 0 {
 					return fmt.Errorf("no reference outside %s", fold)
+				}
+				var context func(example) []float64
+				if mode == "context" || mode == "combined" {
+					var fit []example
+					for _, e := range data {
+						if key(e) != fold {
+							fit = append(fit, e)
+						}
+					}
+					context = contextFor(fit, pool)
 				}
 				for i, s := range data {
 					if z := codes[fold][mode]; z != nil {
@@ -234,8 +255,16 @@ func evaluate(data, refs []example, series map[string]sequence) error {
 					switch mode {
 					case "fragment":
 						s.x = s.x[:fragmentSize]
-					case "context":
-						s.x = append(slices.Clone(s.x), contextFeatures(s, pool)...)
+					case "shape":
+						s.x = append(slices.Clone(s.x), s.shape...)
+					case "domain":
+						s.x = append(slices.Clone(s.x), s.domain...)
+					case "context", "combined":
+						s.x = append(slices.Clone(s.x), context(s)...)
+						if mode == "combined" {
+							s.x = append(s.x, s.shape...)
+							s.x = append(s.x, s.domain...)
+						}
 					}
 					if key(s) == fold {
 						test = append(test, s)
@@ -246,6 +275,7 @@ func evaluate(data, refs []example, series map[string]sequence) error {
 				if !slices.ContainsFunc(train, func(s example) bool { return s.label == 0 }) || !slices.ContainsFunc(train, func(s example) bool { return s.label == 1 }) {
 					return fmt.Errorf("single-class training fold %s", fold)
 				}
+				impute(train, test)
 				scores, err := boosted(train, test, "num_iterations=35", "num_leaves=4", "min_data_in_leaf=5", "lambda_l2=2")
 				if err != nil {
 					return err
@@ -279,4 +309,21 @@ func evaluate(data, refs []example, series map[string]sequence) error {
 		}
 	}
 	return nil
+}
+
+// Fold-local neutral values for both downstream classifiers. Never mutate
+// shared features because each held-out split has different statistics.
+func impute(train, test []example) {
+	mean, _ := moments(train)
+	for _, set := range [][]example{train, test} {
+		for i := range set {
+			x := slices.Clone(set[i].x)
+			for j, v := range x {
+				if math.IsNaN(v) {
+					x[j] = mean[j]
+				}
+			}
+			set[i].x = x
+		}
+	}
 }
