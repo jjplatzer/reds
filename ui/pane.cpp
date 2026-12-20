@@ -165,6 +165,7 @@ struct Pane::Impl {
   Playback playback;
   net::TaisCache tais;
   std::unique_ptr<Weather> weather;
+  Weather::Display weatherDisplay;
   QString itwsSiteId;
   std::unique_ptr<ItwsArchive> itws;
   SaveMenuSetting saveMenu;
@@ -188,6 +189,7 @@ struct Pane::Impl {
     else
       itws = std::make_unique<ItwsArchive>(itwsSiteId);
     scope->resetWeather();
+    weatherDisplay = {};
     dirty = true;
   }
   std::unique_ptr<MetarArchive> metars;
@@ -241,6 +243,7 @@ struct Pane::Impl {
                                      lastRecordingMinute(now)),
                           now);
           scope->beginPlayback(playback.position(now));
+          weatherDisplay = {};
           tais.prepare(playback.position(now),
                        net::Traffic::ownershipLookbehindSeconds);
           dirty = true;
@@ -768,6 +771,7 @@ struct Pane::Impl {
             scope->seekTfr();
             scope->resetTraffic();
             scope->resetWeather();
+            weatherDisplay = {};
             emit owner->seekRequested(seconds);
           }
         }
@@ -956,7 +960,8 @@ struct Pane::Impl {
       const auto sample =
           itws ? itws->sample(playbackMs)
                : weather->sample(position, weatherBounds, playback.playing());
-      scope->setWeather(sample.pictures);
+      if (weatherDisplay.shouldReplace(sample, playbackMs, weatherBounds))
+        scope->setWeather(sample.pictures);
       if (playback.loading() && sample.ready &&
           (!tais.configured() || scope->trafficInitialized()))
         playback.dataReady();

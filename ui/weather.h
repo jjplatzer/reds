@@ -23,6 +23,16 @@ class Weather : public QObject {
     WeatherPictures pictures{};
     bool ready =
         false;  // A completed archive lookup can also confirm there is no scan.
+    qint64 expiresMs{};  // Exclusive validity limit of the current picture.
+  };
+  // The pane already owns the pictures. Keep only their validity bounds.
+  class Display {
+   public:
+    bool shouldReplace(const Sample& sample, qint64 ms, QRectF visible);
+
+   private:
+    qint64 from_{}, until_{};
+    QRectF coverage_;
   };
   Sample sample(qint64 second, QRectF visible, bool playing);
 

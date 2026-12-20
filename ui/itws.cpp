@@ -65,6 +65,10 @@ struct ItwsArchive::State {
         if (slot == 0) {
           if (entry.grid->expires <= now) continue;
           result.until = std::min(result.until, entry.grid->expires);
+          // A refresh deadline is not a product expiry. For a composite,
+          // stop holding the old picture as soon as any visible layer expires.
+          if (!result.expiresMs || entry.grid->expires < result.expiresMs)
+            result.expiresMs = entry.grid->expires;
         }
         if (!entry.frame) entry.frame = entry.grid->render();
         layers[slot].append(entry.frame);
@@ -117,7 +121,7 @@ Weather::Sample ItwsArchive::sample(qint64 ms) {
   }
   const bool valid = current_.from <= ms && ms < current_.until;
   if (valid && current_.revision == archive_.revision())
-    return {current_.pictures, true};
+    return {current_.pictures, true, current_.expiresMs};
   if (!pending_) {
     const auto events = archive_.between(
         std::max<qint64>(0, sec - 300) * 1000000000, (sec + 61) * 1000000000);
@@ -130,6 +134,6 @@ Weather::Sample ItwsArchive::sample(qint64 ms) {
     }
   }
   return {valid ? current_.pictures : WeatherPictures{},
-          valid || !archive_.error().isEmpty()};
+          valid || !archive_.error().isEmpty(), current_.expiresMs};
 }
 }  // namespace stars::ui
