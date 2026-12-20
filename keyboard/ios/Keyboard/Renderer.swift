@@ -65,7 +65,7 @@ final class Renderer {
       objects.append(
         Instance(
           key.position, key.size, colors[key.material] ?? 0x888888, 3, index: i,
-          region: Quad(key.crown.size.x, key.crown.size.y, key.crown.radius, 0)))
+          region: Quad(key.crown.size.x, key.crown.size.y, key.crown.radius, key.crown.bow)))
     }
     caps = start..<objects.count
     for (i, key) in layout.keys.enumerated() {

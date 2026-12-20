@@ -19,7 +19,7 @@
     ]
   },
   "crowns": {
-    "standard": { "size": [0.650, 0.625], "radius": 0.111 },
+    "standard": { "size": [0.684, 0.656], "radius": 0.092, "bow": 0.021 },
     "wide": { "size": [1.169, 0.641], "radius": 0.105 },
     "backspace": { "size": [0.624, 0.651], "radius": 0.072 },
     "space": { "size": [5.602, 0.657], "radius": 0.065 }

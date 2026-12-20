@@ -10,14 +10,16 @@ import (
 type profile struct {
 	Size   [2]float64 `json:"size"`
 	Radius float64    `json:"radius"`
+	Bow    float64    `json:"bow"`
 }
 
 const margin = .01 // pitch units beyond the end of the bevel
 
-// Same rounded-box distance as Metal, in absolute distances from center.
+// Match Metal's bowed sides. Each edge recedes quadratically from its midpoint.
 func (p profile) contains(x, y float64) bool {
-	dx := x - p.Size[0]/2 + p.Radius
-	dy := y - p.Size[1]/2 + p.Radius
+	u, v := 2*x/p.Size[0], 2*y/p.Size[1]
+	dx := x + p.Bow*v*v - p.Size[0]/2 + p.Radius
+	dy := y + p.Bow*u*u - p.Size[1]/2 + p.Radius
 	return math.Hypot(max(dx, 0), max(dy, 0))+min(max(dx, dy), 0) <= p.Radius-margin
 }
 

@@ -45,6 +45,26 @@ The Go generator resolves each key’s crown profile from the same board file an
 
 ### Crown calibration
 
+The 80 standard keys use F13, near the optical axis of the 2000 × 2000
+reference. Its switch cell spans about 141 px between gaps. At the visible
+rim, the face measures 96.4 × 92.4 px, centered at (912, 1047.5).
+This gives a width of .684 and height of .656 pitches, with shoulders
+of .158 and .172 pitches per side. The fitted corner radius parameter is
+.092 pitches. Each side recedes quadratically from its midpoint, by .021
+pitches times the squared fraction of the perpendicular half-extent.
+Metal and the Go ink fitter apply this displacement before rounding
+the corners. The key base and touch area stay fixed.
+
+The fit sampled 160 rays around F13, averaging green-channel contrast
+across five tangential pixels. At 2, 3 and 4 px sampling depths the fitted
+half-extents varied by less than .4 px, radius ranged from 12 to 14.4 px
+and bow from 2.7 to 3.5 px. Median absolute contour residual was about
+.4 px. This measures agreement with the visible rim in one photograph.
+Lighting, perspective and the raised face introduce additional uncertainty.
+
+The four command keys retain separate measurements from the wider bank.
+The pooled standard-key row below is a cross-check on F13.
+
 The reference is the 2000 × 2000 STARS photograph. I rectified the lower 10 × 6 switch bank to 150 pixels per pitch using its four corners (87,261), (529,260), (530,526), (86,526) in a 624-square reference frame. The sample covers columns 3–8 of the first four lower rows, close to the optical axis with all four rims visible, plus the four command keys. The raised faces have a different apparent pitch from the switch bases. Median pairwise slopes between aligned crown centers gave 152.27 px horizontally and 153.70 vertically. These scales remove residual magnification at face height.
 
 I located each straight rim by maximizing clipped luminance contrast and highlight response along the side, excluding corners, then fitted a common quarter-circle radius across its four corners. I repeated the fit at 2, 3 and 4 pixel sampling distances and pooled the medians by cap size. The diagnostic overlay projects the pooled boundaries at the detected centers back through the homography.
@@ -53,7 +73,7 @@ All measurements below use standard key pitches. Bevel is the projected run per 
 
 | Profile | Keys | Width × height | Radius | Bevel X / Y | Spread W / H / R | Residual center X / Y |
 |---|---:|---|---:|---|---|---|
-| Standard | 24 | .650 × .625 | .111 | .175 / .188 | .013 / .020 / .013 | −.015 / −.015 |
+| Standard (pooled reference) | 24 | .650 × .625 | .111 | .175 / .188 | .013 / .020 / .013 | −.015 / −.015 |
 | CLEAR and ENTER | 2 | 1.169 × .641 | .105 | .166 / .180 | .007 / .016 / .007 | −.016 / +.013 |
 | BACK SPACE | 1 | .624 × .651 | .072 | .188 / .175 | .007 / .013 / .007 | −.047 / +.018 |
 | SPACE | 1 | 5.602 × .657 | .065 | .199 / .172 | <.007 / .013 / <.007 | −.001 / +.034 |

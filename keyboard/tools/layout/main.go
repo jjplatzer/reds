@@ -100,7 +100,7 @@ func build(l *Layout, a asset.Atlas) error {
 		}
 		k.Crown = l.Crowns[k.Profile]
 		for d, length := range k.Crown.Size {
-			if k.Crown.Radius <= 0 || length < 2*k.Crown.Radius || length >= k.Size[d] {
+			if k.Crown.Radius <= 0 || k.Crown.Bow < 0 || length < 2*(k.Crown.Radius+k.Crown.Bow) || length >= k.Size[d] {
 				return fmt.Errorf("%s: invalid crown %q", k.ID, k.Profile)
 			}
 		}
