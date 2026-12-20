@@ -19,6 +19,7 @@ struct ControllerPosition {
   QString tcp;
   QString name;
   QString callsign;
+  QString frequencyMHz;
   System system;
   bool starred;
 };

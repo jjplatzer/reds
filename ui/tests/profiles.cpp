@@ -1041,7 +1041,7 @@ class ProfileUiTest : public QObject {
                        Qt::LeftButton);
     QTRY_COMPARE(window.findChildren<Pane*>().size(), 1);
     auto* pane = window.findChild<Pane*>();
-    QCOMPARE(pane->title(), QString("New York - 2A @ ZNY/N90"));
+    QCOMPARE(pane->title(), QString("New York - 2A @ N90/ZNY (132.40)"));
     QTest::qWait(100);
     auto image = pane->snapshot();
     QVERIFY(!image.isNull());
@@ -1425,8 +1425,8 @@ class ProfileUiTest : public QObject {
             "starsConfiguration":{"tcps":[{"id":"tcp-a","subset":2,"sectorId":"A"},{"id":"tcp-w","subset":2,"sectorId":"W"}]},
             "positions":[
               {"facility":"N90","position":{"id":"app","name":"Final Approach","callsign":"JFK_A_APP","starsConfiguration":{"tcpId":"tcp-a","colorSet":"Tdw"}}},
-              {"facility":"N90","position":{"id":"dep","name":"Departure","callsign":"JFK_DEP","starsConfiguration":{"tcpId":"tcp-a"}}},
-              {"facility":"JFK","position":{"id":"tower","name":"Local","callsign":"JFK_TWR","starsConfiguration":{"tcpId":"tcp-w","colorSet":"Tcw"}}},
+              {"facility":"N90","position":{"id":"dep","name":"Departure","frequency":124525000,"callsign":"JFK_DEP","starsConfiguration":{"tcpId":"tcp-a"}}},
+              {"facility":"JFK","position":{"id":"tower","name":"Local","frequency":127950000,"callsign":"JFK_TWR","starsConfiguration":{"tcpId":"tcp-w","colorSet":"Tcw"}}},
               {"facility":"JFK","position":{"id":"ground","name":"Ground","callsign":"JFK_GND","starsConfiguration":{"tcpId":"tcp-w"}}},
               {"facility":"JFK","position":{"id":"delivery","name":"Delivery","callsign":"JFK_DEL","starsConfiguration":{"tcpId":"tcp-w"}}},
               {"facility":"N90","position":{"id":"guard","name":"Guard","callsign":"JFK_G_APP","starsConfiguration":{}}}]})")
@@ -1439,6 +1439,11 @@ class ProfileUiTest : public QObject {
     QCOMPARE(catalog.positions(System::Tcw, "ZNY", "N90").size(), 2);
     QCOMPARE(labelFor(catalog.positions(System::Tcw, "ZNY", "N90"), "N90/app"),
              "2A (Final Approach)");
+    QCOMPARE(labelFor(catalog.positions(System::Tcw, "ZNY", "N90"), "N90/dep"),
+             "2A (Departure, 124.525)");
+    QCOMPARE(
+        labelFor(catalog.positions(System::Tdw, "ZNY", "JFK"), "N90/tower"),
+        "2W (Local, 127.95)");
     QCOMPARE(catalog.facilities(System::Tdw, "ZNY").size(), 1);
     QCOMPARE(labelFor(catalog.facilities(System::Tdw, "ZNY"), "JFK"),
              "JFK (John F Kennedy Intl)");
@@ -1456,8 +1461,11 @@ class ProfileUiTest : public QObject {
              "N90 (New York TRACON)");
     const auto options = catalog.positions(System::Tcw, "ZNY", "N90");
     QVERIFY(std::any_of(options.begin(), options.end(), [](const auto& option) {
-      return option.label == "2A (Kennedy Final Vector)";
+      return option.label == "2A (Kennedy Final Vector, 132.40)";
     }));
+    QCOMPARE(labelFor(catalog.positions(System::Tcw, "ZOA", "NCT"),
+                      "NCT/01GEARYX3C80MW4VQFB5TG1YMK"),
+             "2W (Area B Woodside, 135.65)");
     QVERIFY(hasId(catalog.facilities(System::Tdw, "ZNY"), "JFK"));
     for (const auto& position : catalog.controllerPositions()) {
       QVERIFY(!position.tcp.isEmpty());

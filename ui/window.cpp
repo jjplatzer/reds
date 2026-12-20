@@ -56,13 +56,21 @@ class ProfileAction final : public QPushButton {
   QColor hoverColor_;
 };
 
-QString positionCode(const Profile& profile, const ProfileCatalog& catalog) {
-  if (!profile.tcp.isEmpty()) return profile.tcp;
+struct PositionLabel {
+  QString tcp, frequencyMHz;
+};
+
+PositionLabel positionLabel(const Profile& profile,
+                            const ProfileCatalog& catalog) {
+  // Several radio positions can share a TCP. Resolve by the saved position ID.
   for (const auto& position : catalog.controllerPositions()) {
     if (position.adaptation + "/" + position.id == profile.position)
-      return position.tcp;
+      return {profile.tcp.isEmpty() ? position.tcp : profile.tcp,
+              position.frequencyMHz};
   }
-  return QStringLiteral("Unknown Position");
+  return {
+      profile.tcp.isEmpty() ? QStringLiteral("Unknown Position") : profile.tcp,
+      {}};
 }
 
 void addProfile(QListWidget* list, const Profile& profile,
@@ -91,13 +99,14 @@ void addProfile(QListWidget* list, const Profile& profile,
 
   auto* title = new QLabel(profile.name, row);
   title->setObjectName(QStringLiteral("profileName"));
-  auto* detail = new QLabel(
-      QStringLiteral("%1 @ %2/%3; %4")
-          .arg(positionCode(profile, catalog), profile.artcc, profile.facility,
-               profile.createdDate.isValid()
-                   ? profile.createdDate.toString(Qt::ISODate)
-                   : QStringLiteral("Unknown Date")),
-      row);
+  auto* detail =
+      new QLabel(QStringLiteral("%1 @ %2/%3; %4")
+                     .arg(positionLabel(profile, catalog).tcp, profile.artcc,
+                          profile.facility,
+                          profile.createdDate.isValid()
+                              ? profile.createdDate.toString(Qt::ISODate)
+                              : QStringLiteral("Unknown Date")),
+                 row);
   detail->setObjectName(QStringLiteral("profileDetail"));
   layout->addWidget(title);
   layout->addWidget(detail);
@@ -191,11 +200,12 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
                   pane->raise();
                   return;
                 }
-              const auto tcp = positionCode(profile, catalog_);
+              const auto [tcp, frequency] = positionLabel(profile, catalog_);
+              auto suffix = QStringLiteral(" - %1 @ %2/%3")
+                                .arg(tcp, profile.facility, profile.artcc);
+              if (!frequency.isEmpty()) suffix += " (" + frequency + ")";
               auto* pane =
-                  new Pane(profile.name, this, profile.position, tcp,
-                           QStringLiteral(" - %1 @ %2/%3")
-                               .arg(tcp, profile.artcc, profile.facility));
+                  new Pane(profile.name, this, profile.position, tcp, suffix);
               connect(pane, &Pane::switchProfileRequested, this,
                       [this, pages, home, profiles] {
                         pages->setCurrentWidget(home);
@@ -404,7 +414,7 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
                           artcc->selectedId(),
                           facility->selectedId(),
                           position->selectedId()};
-          profile.tcp = positionCode(profile, catalog_);
+          profile.tcp = positionLabel(profile, catalog_).tcp;
           if (editingId_.isEmpty())
             store_.create(profile);
           else
