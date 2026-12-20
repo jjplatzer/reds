@@ -63,6 +63,14 @@ QString displayName(const QString& name) {
   return result;
 }
 
+QString frequencyMHz(const QJsonValue& value) {
+  const auto hz = value.toInteger();
+  if (hz <= 0 || hz % 1000 != 0) return {};
+  auto mhz = QString::number(hz / 1000000., 'f', 3);
+  if (mhz.endsWith('0')) mhz.chop(1);
+  return mhz;
+}
+
 std::optional<System> positionSystem(const QString& callsign) {
   // ColorSet is a palette, not a role: CRC has APP/Tdw and TWR/Tcw entries.
   const auto role = callsign.section('_', -1).toUpper();
@@ -135,7 +143,8 @@ ProfileCatalog::ProfileCatalog(const QJsonObject& metadata,
       positions_.append({position.value("id").toString(), artcc,
                          entry.value("facility").toString(), adaptation,
                          tcpCodes.value(tcpId),
-                         position.value("name").toString(), callsign, *system,
+                         position.value("name").toString(), callsign,
+                         frequencyMHz(position.value("frequency")), *system,
                          position.value("starred").toBool()});
     }
   }
@@ -194,8 +203,13 @@ QList<SelectionOption> ProfileCatalog::positions(
     if (position.system != system || position.artcc != artcc ||
         position.facility != facility)
       continue;
+    auto label = position.name;
+    if (!position.frequencyMHz.isEmpty()) {
+      if (!label.isEmpty()) label += ", ";
+      label += position.frequencyMHz;
+    }
     result.append({position.adaptation + "/" + position.id,
-                   position.tcp + " (" + position.name + ")", position.callsign,
+                   position.tcp + " (" + label + ")", position.callsign,
                    position.starred});
   }
   return sorted(result);
