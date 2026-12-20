@@ -8,8 +8,10 @@ previously saved `trackQuality` value without deleting it.
 ## Primary-only indication
 
 STARS 6191.409 rev. 30, pp. 2-63 and 2-70 (Figure 2-23), places
-`RDR` in field 3 of a primary-only limited datablock. Field 5 keeps
-ground speed. The TAIS reports used here lack a definitive primary-only
+`RDR` in field 3 of a primary-only limited datablock. A bare left-click
+adds ground speed in field 5 for five seconds (§6.13.2, Figure 6-9).
+Field 1 stays empty when there is no reported beacon code.
+The TAIS reports used here lack a definitive primary-only
 flag. REDS infers it for an active, unassociated, non-pseudo return with
 explicit ADS-B false, address `000000`, no beacon, reported altitude
 exactly zero and a positive [terrain](terrain.md) cell mean in feet at

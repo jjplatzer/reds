@@ -160,7 +160,9 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
         slew.beacon.value_or(prefs.ldbBeaconCodes) || slew.conflict ||
         !spc.isEmpty())
       d.rows[1] = r.beacon;
-    d.rows[2] = altitude + " " + speed;
+    // TI 6191.409 Fig. 6-9 adds speed only for the five-second slew readout.
+    d.rows[2] = altitude;
+    if (slew.temporaryBeacon) d.rows[2] += " " + speed;
     if (beaconReadout || slew.temporaryBeacon) d.rows[3] = slew.readoutIdentity;
     return d;
   }

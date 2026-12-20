@@ -468,7 +468,7 @@ class RadarTest : public QObject {
     const auto track = reference.tracks().value("56");
     const auto block = pane.trackDatablock(track);
     QVERIFY(block.visible);
-    QCOMPARE(block.rows[2], "RDR 04");
+    QCOMPARE(block.rows[2], "RDR");
     QCOMPARE(block.direction, 0);
     const Fonts fonts;
     const auto& font = fonts.sizes[pane.preferences().charSize.datablocks];
@@ -487,6 +487,12 @@ class RadarTest : public QObject {
                std::abs(v.v * font.atlasHeight - glyph->y) < .001;
       }));
     }
+    pane.press(center, {1600, 1000});
+    pane.release(center, {1600, 1000});
+    const auto selected = pane.trackDatablock(track);
+    QVERIFY(selected.rows[1].isEmpty());
+    QCOMPARE(selected.rows[2], "RDR 04");
+    QTRY_COMPARE_WITH_TIMEOUT(pane.trackDatablock(track).rows[2], "RDR", 6000);
     pane.key("F7");
     pane.key("Z");
     pane.key("T");
@@ -1957,7 +1963,7 @@ class RadarTest : public QObject {
     };
     auto d = block(500);
     QCOMPARE(d.rows[1], "1200");
-    QCOMPARE(d.rows[2], "028 17");
+    QCOMPARE(d.rows[2], "028");
     QCOMPARE(d.symbol, "V");
     prefs.selectedBeacons = {"43"};
     r.beacon = "4321";
@@ -1969,6 +1975,7 @@ class RadarTest : public QObject {
     QVERIFY(!block(500).visible);
     QVERIFY(block(500, true).visible);
     QCOMPARE(block(500, true).rows[1], "4321");
+    QCOMPARE(block(500, true).rows[2], "600");
     SlewDisplay designation;
     designation.temporaryBeacon = true;
     designation.readoutIdentity = "N123AB";
@@ -1976,6 +1983,7 @@ class RadarTest : public QObject {
                                true, 500, {}, designation);
     QVERIFY(temporary.visible);
     QCOMPARE(temporary.rows[1], "4321");
+    QCOMPARE(temporary.rows[2], "600 17");
     QCOMPARE(temporary.rows[3], "N123AB");
     designation.temporaryBeacon = false;
     QCOMPARE(datablock(t, "2A", locals, prefs, colors::tcw, true, true, true,
@@ -1988,7 +1996,7 @@ class RadarTest : public QObject {
     d = block(500);
     QCOMPARE(d.rows[0], "MI");
     QCOMPARE(d.rows[1], "7777");
-    QCOMPARE(d.rows[2], "N02 17");
+    QCOMPARE(d.rows[2], "N02");
     QCOMPARE(d.alertColor.g, .8f);
     QVERIFY(block(1000).rows[0].isEmpty());
     r.beacon = "4321";
