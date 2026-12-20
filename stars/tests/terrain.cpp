@@ -106,16 +106,16 @@ class TerrainTest : public QObject {
                        0);
     };
     QVERIFY(block().visible);
-    QCOMPARE(block().rows[2], "RDR 09");
+    QCOMPARE(block().rows[2], "RDR");
     r.status = "coasting";
-    QCOMPARE(block().rows[2], "CST 09");
+    QCOMPARE(block().rows[2], "CST");
     r.status = "active";
     r.location = QPointF(-78, 38.09999);
     QVERIFY(!block().visible);
     prefs.unassociatedAltitude[0] = 0;
     for (double lon : {-78., -77.9165, -77.8}) {
       r.location = QPointF(lon, 38.09999);
-      QCOMPARE(block().rows[2], "000 09");
+      QCOMPARE(block().rows[2], "000");
     }
     r.location = QPointF(-77.91, 38.09999);
     const auto original = r;
@@ -134,7 +134,7 @@ class TerrainTest : public QObject {
     reject([](auto& p) { p.altitude.reset(); });
     reject([](auto& p) { p.pseudo = true; });
     reject([](auto& p) { p.frozen = true; });
-    QCOMPARE(block().rows[2], "ZZ 09");
+    QCOMPARE(block().rows[2], "ZZ");
   }
   void edges() {
     QTemporaryDir d;
