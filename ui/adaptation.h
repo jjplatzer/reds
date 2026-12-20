@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "../stars/ca.h"
+#include "../stars/nexrad.h"
 #include "palette.h"
 
 class QDialog;
@@ -49,7 +50,7 @@ class Adaptation {
   }
   void configureSymbols(QStringList codes, QStringList selected,
                         std::function<void(const QStringList&)> save);
-  void configureStipple(bool enabled, std::function<void(bool)> change);
+  void configureStipple(WxStipple mode, std::function<void(WxStipple)> change);
   void configureFont(bool setB, std::function<void(bool)> change);
   void open();
 
@@ -70,8 +71,8 @@ class Adaptation {
   std::function<void(bool)> saveVfrSymbol_;
   QStringList codes_, subsetSymbols_;
   std::function<void(const QStringList&)> saveSymbols_;
-  bool faaStipple_ = false;
-  std::function<void(bool)> changeStipple_;
+  WxStipple stipple_ = WxStipple::Standard;
+  std::function<void(WxStipple)> changeStipple_;
   bool setB_ = true;
   std::function<void(bool)> changeFont_;
   QList<PaletteColor> defaults_;

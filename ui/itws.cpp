@@ -87,7 +87,8 @@ struct ItwsArchive::State {
       for (int level = 0; level < 6; ++level) {
         for (auto member :
              {&NexradFrame::Level::fill, &NexradFrame::Level::stipple,
-              &NexradFrame::Level::faaStipple}) {
+              &NexradFrame::Level::faaStipple,
+              &NexradFrame::Level::experimentalStipple}) {
           auto cb = std::make_shared<renderer::CmdBuffer>();
           for (const auto& layer : layers[slot]) {
             merged->observed = std::max(merged->observed, layer->observed);

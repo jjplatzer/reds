@@ -69,10 +69,15 @@ void STARSPane::drawWeather(renderer::CmdBuffer& cb, QSizeF size) const {
     if (!prefs_.displayWeatherLevel[i] || !level.fill) continue;
     cb.setRGB(colors::brightness(palette_.WX[i], prefs_.brightness.weather));
     cb.call(level.fill);
-    const auto& stipple = faaStipple_ ? level.faaStipple : level.stipple;
+    const bool experimental = stipple_ == WxStipple::Experimental;
+    const auto& stipple = experimental ? level.experimentalStipple
+                          : stipple_ == WxStipple::Faa ? level.faaStipple
+                                                       : level.stipple;
     if (stipple) {
-      cb.setRGB(
-          colors::brightness(palette_.WXPattern, prefs_.brightness.wxContrast));
+      cb.setRGB(experimental
+                    ? colors::black
+                    : colors::brightness(palette_.WXPattern,
+                                         prefs_.brightness.wxContrast));
       cb.call(stipple);
     }
   }

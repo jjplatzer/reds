@@ -45,6 +45,7 @@
 #include "window.h"
 
 using namespace stars::ui;
+using stars::WxStipple;
 #ifdef __APPLE__
 void postNativeShift(SDL_Window*, bool right);
 void postNativeKey(SDL_Window*, SDL_Keycode, bool shortcut = false,
@@ -1814,7 +1815,7 @@ class ProfileUiTest : public QObject {
         mappings, [&](const QJsonObject& updated) { mappings = updated; });
     bool vfr = false;
     editor.configureVfrSymbol(false, [&](bool enabled) { vfr = enabled; });
-    bool faa = false;
+    auto stipple = WxStipple::Standard;
     QStringList subset;
     editor.configureSymbols(
         {"2A", "2B", "2C", "2D", "2E"}, {},
@@ -1829,7 +1830,8 @@ class ProfileUiTest : public QObject {
     int lookahead = 15;
     editor.configureCaLookahead(lookahead,
                                 [&](int seconds) { lookahead = seconds; });
-    editor.configureStipple(false, [&](bool selected) { faa = selected; });
+    editor.configureStipple(stipple,
+                            [&](WxStipple selected) { stipple = selected; });
     editor.open();
     QDialog* dialog = nullptr;
     for (auto* widget : QApplication::topLevelWidgets())
@@ -1838,7 +1840,12 @@ class ProfileUiTest : public QObject {
     QVERIFY(dialog);
     QVERIFY(dialog->findChild<QPushButton*>("wxStippleStandard")->isChecked());
     dialog->findChild<QPushButton*>("wxStippleFAA-HF-STD-010A")->click();
-    QVERIFY(faa);
+    QCOMPARE(stipple, WxStipple::Faa);
+    auto* experimental =
+        dialog->findChild<QPushButton*>("wxStippleHF-STD-010 (Experimental)");
+    QVERIFY(experimental);
+    experimental->click();
+    QCOMPARE(stipple, WxStipple::Experimental);
     const auto screenshot = qEnvironmentVariable("STARS_PANE_SCREENSHOT");
     if (!screenshot.isEmpty()) QVERIFY(dialog->grab().save(screenshot));
     QCOMPARE(dialog->findChildren<QScrollArea*>().size(), 1);
@@ -1911,6 +1918,10 @@ class ProfileUiTest : public QObject {
     QVERIFY(visibleLabel("WX Stipple"));
     QVERIFY(!visibleLabel("Color Palette"));
     QVERIFY(!field->isVisible());
+    search->setText("Experimental");
+    QVERIFY(experimental->isVisible() && experimental->isChecked());
+    QTRY_VERIFY(experimental->parentWidget()->minimumSizeHint().width() <=
+                dialog->findChild<QScrollArea*>()->viewport()->width() - 12);
     search->setText("Font Set");
     QVERIFY(visibleLabel("Font Set"));
     QVERIFY(dialog->findChild<QPushButton*>("fontSetB")->isVisible());
@@ -1983,14 +1994,15 @@ class ProfileUiTest : public QObject {
         "{\"version\":1,\"profiles\":[{\"id\":\"legacy\",\"name\":\"Original\","
         "\"system\":\"TCW\","
         "\"artcc\":\"ZNY\",\"facility\":\"N90\",\"position\":\"N90/"
-        "position-id\",\"bkc_ceiling\":\"#28323c\"}]}");
+        "position-id\",\"faa_wx_stipple\":true,\"bkc_ceiling\":\"#28323c\"}]}");
     legacy.close();
     ProfileStore store(path);
     QCOMPARE(store.load().first().colors.value("BackgroundCeiling"),
              QColor(40, 50, 60));
     store.create({{}, "Second", "TCW", "ZNY", "N90", "N90/position-id"});
     QVERIFY(store.load().first().fontSetB);
-    QVERIFY(!store.load().first().faaStipple);
+    QCOMPARE(store.load().first().stipple, WxStipple::Faa);
+    QCOMPARE(store.load().last().stipple, WxStipple::Standard);
     const QJsonObject sets{
         {"1", QJsonObject{{"name", "WEST"},
                           {"display", QJsonObject{{"range", 65}}}}}};
@@ -2035,7 +2047,7 @@ class ProfileUiTest : public QObject {
     store.setVfrSymbol("legacy", std::nullopt);
     QVERIFY(!store.load().first().vfrSymbol.has_value());
     store.setSubsetSymbols("legacy", {"2A"});
-    store.setFaaStipple("legacy", true);
+    store.setStipple("legacy", WxStipple::Experimental);
     store.setFontSetB("legacy", false);
     store.setColors("legacy", {{"BackgroundCeiling", QColor(80, 40, 20)},
                                {"WX6", Qt::magenta}});
@@ -2046,7 +2058,8 @@ class ProfileUiTest : public QObject {
     QVERIFY(saved.last().subsetSymbols.isEmpty());
     QCOMPARE(saved.first().prefSets, sets);
     QVERIFY(saved.last().prefSets.isEmpty());
-    QVERIFY(saved.first().faaStipple && !saved.last().faaStipple);
+    QCOMPARE(saved.first().stipple, WxStipple::Experimental);
+    QCOMPARE(saved.last().stipple, WxStipple::Standard);
     QCOMPARE(saved.first().colors.value("BackgroundCeiling"),
              QColor(80, 40, 20));
     QCOMPARE(saved.first().colors.value("WX6"), QColor(Qt::magenta));

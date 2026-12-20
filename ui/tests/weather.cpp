@@ -97,7 +97,8 @@ class WeatherTest : public QObject {
     QTRY_VERIFY((sample = archive.sample(received)).pictures[0]);
     auto frame = sample.pictures[0];
     QVERIFY(frame->levels[0].fill && frame->levels[1].fill &&
-            frame->levels[1].faaStipple);
+            frame->levels[1].faaStipple &&
+            frame->levels[1].experimentalStipple);
     QVERIFY(!frame->levels[2].fill);
     const auto point = frame->levels[0].fill->points().front();
     QVERIFY(point.x > -88 && point.x < -84 && point.y > 36 && point.y < 40);

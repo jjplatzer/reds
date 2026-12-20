@@ -145,10 +145,13 @@ void buildWeatherLevels(
     auto& level = frame.levels[i];
     if (patterns[i] != DrawMode::Solid) level.stipple = commands(patterns[i]);
     // REDS uses the sparse legacy mask on even levels for FAA-HF-STD-010A.
-    if (i % 2 == 1)
+    if (i % 2 == 1) {
       level.faaStipple = patterns[i] == DrawMode::StippleLight
                              ? level.stipple
                              : commands(DrawMode::StippleLight);
+      // DOT/FAA/AM-20/08, p. 7 specifies black stippling on levels 2, 4 and 6.
+      level.experimentalStipple = commands(DrawMode::StippleFAAHFSTD010A);
+    }
   }
 }
 

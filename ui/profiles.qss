@@ -132,12 +132,13 @@ QLineEdit#inlineProfileName {
     selection-background-color: #5C5F74;
 }
 
-QPushButton[segment="first"], QPushButton[segment="last"] {
+QPushButton[segment="first"], QPushButton[segment="middle"], QPushButton[segment="last"] {
     background: #262630;
     border: 1px solid #686870;
     padding: 4px 12px;
 }
 QPushButton[segment="first"] { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+QPushButton[segment="middle"] { border-radius: 0; border-left-width: 0; }
 QPushButton[segment="last"] { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; }
-QPushButton[segment="first"]:checked, QPushButton[segment="last"]:checked { background: #5C5F74; color: white; }
-QPushButton[segment="first"]:focus, QPushButton[segment="last"]:focus { border-color: #A9A9C0; }
+QPushButton[segment="first"]:checked, QPushButton[segment="middle"]:checked, QPushButton[segment="last"]:checked { background: #5C5F74; color: white; }
+QPushButton[segment="first"]:focus, QPushButton[segment="middle"]:focus, QPushButton[segment="last"]:focus { border-color: #A9A9C0; }

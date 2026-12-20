@@ -87,7 +87,12 @@ QList<Profile> ProfileStore::load() const {
     profile.beaconSymbols = object.value("beacon_symbols").toObject();
     if (object.value("vfr_symbol").isBool())
       profile.vfrSymbol = object.value("vfr_symbol").toBool();
-    profile.faaStipple = object.value("faa_wx_stipple").toBool(false);
+    const auto stipple = object.value("wx_stipple");
+    if (stipple == "experimental")
+      profile.stipple = WxStipple::Experimental;
+    else if (stipple == "faa" ||
+             (stipple.isUndefined() && object.value("faa_wx_stipple").toBool()))
+      profile.stipple = WxStipple::Faa;
     for (const auto& code : object.value("subset_symbols").toArray())
       if (code.isString()) profile.subsetSymbols.append(code.toString());
     validate(profile);
@@ -229,11 +234,11 @@ void ProfileStore::setSubsetSymbols(const QString& id,
   });
 }
 
-void ProfileStore::setFaaStipple(const QString& id, bool enabled) const {
+void ProfileStore::setStipple(const QString& id, WxStipple mode) const {
   update([&](QList<Profile>& profiles) {
     for (auto& profile : profiles)
       if (profile.id == id) {
-        profile.faaStipple = enabled;
+        profile.stipple = mode;
         return;
       }
     throw std::runtime_error("Profile no longer exists");
@@ -316,7 +321,9 @@ QList<Profile> ProfileStore::update(
         {"tcp", entry.tcp},
         {"font_set", entry.fontSetB ? "B" : "A"},
         {"colors", colors},
-        {"faa_wx_stipple", entry.faaStipple},
+        {"wx_stipple", entry.stipple == WxStipple::Experimental ? "experimental"
+                       : entry.stipple == WxStipple::Faa        ? "faa"
+                                                                : "standard"},
         {"pref_sets", entry.prefSets}});
   }
   const auto data =
