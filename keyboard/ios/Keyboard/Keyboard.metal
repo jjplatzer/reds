@@ -7,7 +7,7 @@ struct Instance {
 struct Vertex {
   float4 position [[position]];
   float3 normal;
-  float3 crown [[flat]];
+  float4 crown [[flat]];
   float2 board;
   float2 local, size, uv;
   float4 color;
@@ -19,8 +19,12 @@ float rounded(float2 p, float2 size, float radius) {
   return length(max(d, 0.f)) + min(max(d.x, d.y), 0.f) - radius;
 }
 
-float crownDistance(float2 p, float2 size, float3 crown) {
-  return rounded(p - (size - crown.xy) * .5f, crown.xy, crown.z);
+float crownDistance(float2 p, float2 size, float4 crown) {
+  float2 extent = crown.xy * .5f;
+  float2 q = abs(p - size * .5f);
+  float2 t = q.yx / extent.yx;
+  float2 d = q + crown.w * t * t - extent + crown.z;
+  return length(max(d, 0.f)) + min(max(d.x, d.y), 0.f) - crown.z;
 }
 
 // Interpolate between the skirt and the measured face, including unequal bevels.
@@ -29,7 +33,7 @@ float shoulder(float depth, float distanceToFace) {
   return rise / max(rise + max(distanceToFace, 0.f), .0001f);
 }
 
-float capHeight(float2 p, float2 size, float press, float3 crown) {
+float capHeight(float2 p, float2 size, float press, float4 crown) {
   float2 q = p / size - .5;
   float2 shift = q * .065;
   float t = shoulder(-rounded(p, size, .085), crownDistance(p, size, crown));
@@ -57,17 +61,17 @@ vertex Vertex keyboardVertex(uint v [[vertex_id]], uint i [[instance_id]],
   if (kind == 3) {
     // Keep bevels the same width on a space bar and on a unit key.
     p.x += (size.x - 1.f) * (smoothstep(.2f, .8f, st.x) - st.x);
-    z = capHeight(p, size, press, item.region.xyz);
+    z = capHeight(p, size, press, item.region);
     float2 h = float2(.023, 0);
-    float dx = capHeight(p + h, size, press, item.region.xyz) - capHeight(p - h, size, press, item.region.xyz);
-    float dy = capHeight(p + h.yx, size, press, item.region.xyz) - capHeight(p - h.yx, size, press, item.region.xyz);
+    float dx = capHeight(p + h, size, press, item.region) - capHeight(p - h, size, press, item.region);
+    float dy = capHeight(p + h.yx, size, press, item.region) - capHeight(p - h.yx, size, press, item.region);
     normal = normalize(float3(-dx, -dy, 2 * h.x));
   }
   float2 xy = item.rect.xy + p;
   if (kind >= 3) xy.y += press * .036;
   Vertex out;
   out.normal = normal;
-  out.crown = item.region.xyz;
+  out.crown = item.region;
   out.board = xy;
   out.local = p;
   out.size = size;
@@ -140,7 +144,9 @@ fragment float4 plastic(Vertex in [[stage_in]],
   float edge = smoothstep(0.f, 1.f, shoulder(d, rim));
   float shade = (.46 + .61 * diffuse) * (.81 + .19 * edge) * (1 - .14 * in.pressed);
   float texture = .048 * grain + .016 * noise(floor(in.board * 74));
-  float lip = exp(-abs(rim) * 55);
-  return float4(base * shade + .031 * spec + .035 * lip + texture,
+  // Keep the narrow shoulder highlight independent of mesh subdivision.
+  float lip = exp(-abs(rim) * 140);
+  float face = 1 - smoothstep(-.008f, .008f, rim);
+  return float4(base * shade + .031 * spec + .10 * lip + .055 * face + texture,
                 smoothstep(.008f, .008f + aa, d));
 }

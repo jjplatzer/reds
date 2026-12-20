@@ -10,7 +10,7 @@ struct Layout: Decodable {
   }
   struct Crown: Decodable {
     let size: Point
-    let radius: Float
+    let radius, bow: Float
   }
   struct Key: Decodable {
     let crown: Crown
