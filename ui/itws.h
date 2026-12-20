@@ -15,6 +15,7 @@ class ItwsArchive {
     WeatherPictures pictures{};
     qint64 from = -1, until = -1;
     quint64 revision{};
+    qint64 expiresMs{};
   };
   std::shared_ptr<State> state_;
   net::TaisCache archive_;

@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTemporaryDir>
+#include <QTimeZone>
 #include <QtTest>
 
 #include "../../stars/itws.h"
@@ -65,22 +66,30 @@ class WeatherTest : public QObject {
     });
     qputenv("STARS_ITWS_DIR", dir.path().toUtf8());
     const auto received = grid->generated + 250;
-    const auto stamp = QDateTime::fromMSecsSinceEpoch(received, Qt::UTC)
-                           .toString(Qt::ISODateWithMs);
+    const auto stamp = QDateTime::fromMSecsSinceEpoch(received, QTimeZone::UTC);
     const QJsonObject record{
         {"version", 1},
         {"sequence", 1},
         {"writer", "test"},
         {"queue", "sample"},
         {"sites", QJsonArray{"SDF"}},
-        {"receivedAt", stamp},
+        {"receivedAt", stamp.toString(Qt::ISODateWithMs)},
         {"encoding", "base64"},
         {"body", QString::fromLatin1(compressed.toBase64())}};
     const auto second = received / 1000;
+    const auto next = received + 10000;
+    auto replacement = record;
+    replacement["sequence"] = 2;
+    replacement["receivedAt"] = stamp.addSecs(10).toString(Qt::ISODateWithMs);
+    auto updated = stars::inflateWeatherGzip(compressed);
+    updated.replace(QByteArray::number(grid->generated / 1000),
+                    QByteArray::number(grid->generated / 1000 + 10));
+    replacement["body"] = QString::fromLatin1(updated.toBase64());
     stars::net::test::part(
         dir, second - second % 300, 1,
-        QJsonDocument(record).toJson(QJsonDocument::Compact) + '\n', false,
-        "itws/v1/SDF");
+        QJsonDocument(record).toJson(QJsonDocument::Compact) + '\n' +
+            QJsonDocument(replacement).toJson(QJsonDocument::Compact) + '\n',
+        false, "itws/v1/SDF");
     ItwsArchive archive("SDF");
     Weather::Sample sample;
     QTRY_VERIFY((sample = archive.sample(received - 1)).ready);
@@ -92,6 +101,22 @@ class WeatherTest : public QObject {
     QVERIFY(!frame->levels[2].fill);
     const auto point = frame->levels[0].fill->points().front();
     QVERIFY(point.x > -88 && point.x < -84 && point.y > 36 && point.y < 40);
+    Weather::Display display;
+    QVERIFY(display.shouldReplace(sample, received, {}));
+    QCOMPARE(sample.expiresMs, grid->expires);
+    // The first poll at the receipt boundary only launches the worker.
+    sample = archive.sample(next);
+    QVERIFY(!sample.ready && !sample.pictures[0]);
+    QVERIFY(!display.shouldReplace(sample, next, {}));
+    QTRY_VERIFY((sample = archive.sample(next)).ready);
+    QVERIFY(display.shouldReplace(sample, next, {}));
+    QVERIFY(sample.pictures[0]);
+    QCOMPARE(sample.pictures[0]->observed, frame->observed + 10);
+    QCOMPARE(sample.pictures[1], frame);
+    QVERIFY(
+        !display.shouldReplace(archive.sample(next + 60000), next + 60000, {}));
+    QVERIFY(display.shouldReplace(archive.sample(grid->expires), grid->expires,
+                                  {}));
     QTRY_VERIFY((sample = archive.sample(grid->expires)).ready);
     QVERIFY(!sample.pictures[0]);
     QTRY_VERIFY((sample = archive.sample(received)).pictures[0]);
@@ -179,6 +204,18 @@ class WeatherTest : public QObject {
     QCOMPARE(cached.pictures[0], frame);
     QCOMPARE(cached.pictures[1]->observed, stamp - 120);
     QVERIFY(!cached.pictures[2]);
+    Weather::Display display;
+    QVERIFY(display.shouldReplace(cached, stamp * 1000, view));
+    const auto pending = archive.sample(stamp + 120, view, false);
+    QVERIFY(!pending.ready && !pending.pictures[0]);
+    QVERIFY(!display.shouldReplace(pending, (stamp + 120) * 1000, view));
+    auto moved = display;
+    QVERIFY(moved.shouldReplace(pending, (stamp + 120) * 1000, {20, 20, 1, 1}));
+    auto rewind = display;
+    QVERIFY(rewind.shouldReplace(pending, stamp * 1000 - 1, view));
+    auto empty = display;
+    QVERIFY(empty.shouldReplace({{}, true}, stamp * 1000, view));
+    QVERIFY(display.shouldReplace(pending, (stamp + 601) * 1000, view));
     Weather::Sample history;
     QTRY_VERIFY((history = archive.sample(stamp + 132, view, false)).ready);
     for (int i = 0; i < 3; ++i) {

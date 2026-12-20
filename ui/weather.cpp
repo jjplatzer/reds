@@ -208,12 +208,28 @@ bool Weather::picture(qint64 second, QRectF visible, Frame& result) {
   return bool(result);
 }
 
+bool Weather::Display::shouldReplace(const Sample& sample, qint64 ms,
+                                     QRectF visible) {
+  const auto& frame = sample.pictures[0];
+  // An asynchronous refresh can be pending even while the old scan is valid.
+  // A completed empty lookup, on the other hand, must clear the display.
+  if (!sample.ready && !frame && from_ <= ms && ms < until_ &&
+      (coverage_.isNull() || coverage_.contains(visible)))
+    return false;
+  from_ = ms;
+  until_ = frame ? sample.expiresMs : ms;
+  coverage_ = frame ? frame->coverage : QRectF{};
+  return true;
+}
+
 Weather::Sample Weather::sample(qint64 second, QRectF visible, bool playing) {
   Sample sample;
   auto time = second;
   for (auto& frame : sample.pictures) {
     if (!picture(time, visible, frame)) return sample;
     if (!frame) break;
+    if (!sample.expiresMs)
+      sample.expiresMs = (frame->observed + maxAge + 1) * 1000;
     time = frame->observed - 1;
   }
   sample.ready = true;
