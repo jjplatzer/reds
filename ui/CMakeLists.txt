@@ -125,6 +125,6 @@ if(BUILD_TESTING)
         --unset=STARS_TEST_PANE --unset=STARS_TEST_N90_TARGETS --unset=STARS_TEST_NCT_WEATHER
         $<TARGET_FILE:stars_ui_tests> -platform offscreen)
     add_test(NAME stars_ui_native COMMAND stars_ui_tests referenceDisplay cursorTransitions itwsMenu displayControls
-        targetRecording weatherRecording openRadarPane)
+        targetRecording weatherRecording switchProfileHover openRadarPane)
     set_tests_properties(stars_ui stars_ui_native PROPERTIES ENVIRONMENT "STARS_RESOURCES=${stars_resource_dir}")
 endif()

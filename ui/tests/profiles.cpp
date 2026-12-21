@@ -5,6 +5,7 @@
 #include <QCheckBox>
 #include <QColorSpace>
 #include <QComboBox>
+#include <QCursor>
 #include <QDateTimeEdit>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -1010,6 +1011,55 @@ class ProfileUiTest : public QObject {
     QCOMPARE(weatherPixels(), 0);
   }
 
+  void switchProfileHover() {
+    if (!qEnvironmentVariableIsSet("STARS_TEST_PANE"))
+      QSKIP("Requires native SDL GPU access");
+    QTemporaryDir directory;
+    const auto path = directory.filePath("profiles.json");
+    ProfileStore store(path);
+    for (int i = 0; i < 5; ++i)
+      store.create({{},
+                    QString("Profile %1").arg(i),
+                    "TCW",
+                    "ZNY",
+                    "N90",
+                    "N90/01GAPSKE7VB3ZEB57HJRA0VH8D",
+                    {},
+                    "2A"});
+    ProfileWindow window(nullptr, path);
+    window.show();
+    auto* list = window.findChild<QListWidget*>("profiles");
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    list->itemDoubleClicked(list->item(0));
+    QVERIFY(window.findChild<Pane*>());
+    int count = 0;
+    auto** open = SDL_GetWindows(&count);
+    const auto id = count == 1 ? SDL_GetWindowID(open[0]) : 0;
+    SDL_free(open);
+    QVERIFY(id);
+    QTest::qWait(100);
+    // Simulate missed leave events while the SDL window owns the pointer.
+    auto* penultimate = list->itemWidget(list->item(3));
+    auto* last = list->itemWidget(list->item(4));
+    auto* edit = penultimate->findChild<QPushButton*>("renameProfile");
+    for (auto* widget : {penultimate, last, static_cast<QWidget*>(edit)})
+      widget->setAttribute(Qt::WA_UnderMouse);
+#ifdef __APPLE__
+    postNativeKey(SDL_GetWindowFromID(id), SDLK_P, true);
+#else
+    SDL_Event event{};
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.windowID = id;
+    event.key.key = SDLK_P;
+    event.key.mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT;
+    QVERIFY(SDL_PushEvent(&event));
+#endif
+    QTRY_VERIFY(!window.findChild<Pane*>());
+    QVERIFY(list->isVisible());
+    QVERIFY(!(penultimate->underMouse() && last->underMouse()));
+    QVERIFY(!edit->underMouse() ||
+            edit->rect().contains(edit->mapFromGlobal(QCursor::pos())));
+  }
   void openRadarPane() {
     if (!qEnvironmentVariableIsSet("STARS_TEST_PANE"))
       QSKIP("Requires native SDL GPU access");

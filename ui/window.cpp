@@ -1,6 +1,7 @@
 #include "window.h"
 
 #include <QAbstractItemView>
+#include <QCursor>
 #include <QFrame>
 #include <QKeyEvent>
 #include <QLabel>
@@ -55,6 +56,20 @@ class ProfileAction final : public QPushButton {
   QChar symbol_;
   QColor hoverColor_;
 };
+
+void clearStaleHover(QListWidget* profiles) {
+  // The Qt list stays open behind the SDL radar window and can miss leave
+  // events. Keep only the hover chain at the current pointer position.
+  auto* viewport = profiles->viewport();
+  auto* hit = viewport->childAt(viewport->mapFromGlobal(QCursor::pos()));
+  for (auto* widget : viewport->findChildren<QWidget*>()) {
+    if (!widget->underMouse() || widget == hit ||
+        (hit && widget->isAncestorOf(hit)))
+      continue;
+    widget->setAttribute(Qt::WA_UnderMouse, false);
+    widget->update();
+  }
+}
 
 struct PositionLabel {
   QString tcp, frequencyMHz;
@@ -214,6 +229,7 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
                         raise();
                         activateWindow();
                         profiles->setFocus();
+                        clearStaleHover(profiles);
                       });
               pane->configureMenu(
                   profile.menuSettings,
