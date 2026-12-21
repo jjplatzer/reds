@@ -19,6 +19,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QNetworkProxy>
+#include <QPlainTextEdit>
 #include <QScopeGuard>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -647,7 +648,7 @@ class ProfileUiTest : public QObject {
     auto* save = settings()->findChild<QDialogButtonBox*>()->button(
         QDialogButtonBox::Save);
     field->setText("256, 0, 0");
-    QVERIFY(!save->isEnabled());
+    QVERIFY(save->isEnabled());
     field->setText("80, 40, 20");
     QVERIFY(save->isEnabled());
     // RANGE, the sampled leftmost button, is disabled while BRITE is open.
@@ -1785,6 +1786,160 @@ class ProfileUiTest : public QObject {
     QVERIFY(!save->isEnabled());
   }
 
+  void colorEdits() {
+    Adaptation editor;
+    bool saved = false;
+    editor.configure(paletteColors(stars::colors::tdw), {},
+                     [&](auto, auto) { saved = true; });
+    editor.configureStipple(WxStipple::Custom, {});
+    editor.open();
+    QDialog* dialog = nullptr;
+    for (auto* w : QApplication::topLevelWidgets())
+      if (w->objectName() == "adaptationSettings" && w->isVisible())
+        dialog = qobject_cast<QDialog*>(w);
+    QVERIFY(dialog);
+    auto* save =
+        dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Save);
+    auto* search = dialog->findChild<QLineEdit*>("adaptationSearch");
+    auto* palette = dialog->findChild<QLineEdit*>("rgbATPAWarning");
+    QVERIFY(palette);
+    QCoreApplication::processEvents();
+    for (const auto& [name, label] :
+         QList<QPair<QString, QString>>{{"rgbATPAWarning", "ATPA Warning"},
+                                        {"wxRGB", "Stipple Color"},
+                                        {"wxTextRGB", "Text Color"}}) {
+      auto* edit = dialog->findChild<QLineEdit*>(name);
+      auto* swatch = dialog->findChild<QPushButton*>(name + "Swatch");
+      QVERIFY(edit && swatch);
+      QCOMPARE(edit->mapTo(dialog, QPoint()).x(),
+               palette->mapTo(dialog, QPoint()).x());
+      QCOMPARE(edit->width(), palette->width());
+      edit->setText("1,24,25");
+      edit->setCursorPosition(1);
+      QTest::keyClick(edit, Qt::Key_Backspace);
+      QCOMPARE(edit->text(), ",24,25");
+      const auto image = swatch->grab().toImage();
+      QCOMPARE(image.pixelColor(4, 4), QColor(Qt::white));
+      QCOMPARE(image.pixelColor(image.width() / 2, image.height() / 2),
+               QColor(Qt::red));
+      if (edit == palette) search->setText("Custom");
+      QVERIFY(save->isEnabled());
+      QString message;
+      QTimer::singleShot(0, [&] {
+        if (auto* box =
+                qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+          message = box->text();
+          box->accept();
+        }
+      });
+      save->click();
+      QCOMPARE(message, "Invalid Color rgb(,24,25) in " + label);
+      QVERIFY(!saved && dialog->isVisible() && edit->isVisible());
+      edit->setCursorPosition(0);
+      QTest::keyClicks(edit, "255");
+      QCOMPARE(edit->text(), "255,24,25");
+      const auto solid = swatch->grab().toImage();
+      for (int y = 0; y < solid.height(); ++y)
+        for (int x = 0; x < solid.width(); ++x)
+          QCOMPARE(solid.pixelColor(x, y), QColor(255, 24, 25));
+    }
+    save->click();
+    QVERIFY(saved);
+    QVERIFY(!dialog->isVisible());
+  }
+
+  void customWeather() {
+    const stars::Fonts a(false), b(true);
+    Adaptation editor;
+    editor.setPreviewFont(b.sizes[1]);
+    stars::CustomStipple saved;
+    editor.configure(paletteColors(stars::colors::tdw), {}, [](auto, auto) {});
+    editor.configureCustomStipple(saved,
+                                  [&](const auto& next) { saved = next; });
+    editor.configureStipple(WxStipple::Standard, {});
+    for (bool save : {false, true}) {
+      editor.open();
+      QDialog* dialog = nullptr;
+      for (auto* w : QApplication::topLevelWidgets())
+        if (w->objectName() == "adaptationSettings" && w->isVisible())
+          dialog = qobject_cast<QDialog*>(w);
+      QVERIFY(dialog);
+      dialog->findChild<QLineEdit*>("adaptationSearch")->setText("Custom");
+      auto* custom = dialog->findChild<QWidget*>("wxEditor");
+      auto* choose = dialog->findChild<QPushButton*>("wxStippleCustom");
+      QVERIFY(custom && choose);
+      dialog->findChild<QPushButton*>("wxStippleStandard")->click();
+      QVERIFY(!custom->isVisible());
+      choose->click();
+      QVERIFY(custom->isVisible());
+      auto* rows = custom->findChild<QPlainTextEdit*>("wxRows");
+      auto* grid = custom->findChild<QWidget*>("wxGrid");
+      QVERIFY(rows && grid);
+      QCOMPARE(rows->toPlainText().left(8), "C0000000");
+      for (int width : {490, 845, 490}) {
+        dialog->resize(width, 900);
+        QCoreApplication::processEvents();
+        QTRY_COMPARE(grid->width(), grid->height());
+        QCOMPARE(rows->height(), grid->height());
+        QVERIFY(std::abs(grid->width() - 3 * rows->width()) <= 2);
+        const auto corner = grid->rect().bottomRight() - QPoint(2, 2);
+        QTest::mouseClick(grid, Qt::LeftButton, {}, corner);
+        QVERIFY(rows->toPlainText().endsWith("00000001"));
+        QTest::mouseClick(grid, Qt::RightButton, {}, corner);
+        QVERIFY(rows->toPlainText().endsWith("00000000"));
+      }
+      custom->findChild<QPushButton*>("wxClear")->click();
+      QTest::mouseClick(grid, Qt::LeftButton, {}, QPoint(2, 2));
+      QCOMPARE(rows->toPlainText().left(8), "80000000");
+      custom->findChild<QPushButton*>("wxRotate")->click();
+      QCOMPARE(rows->toPlainText().left(8), "00000001");
+      custom->findChild<QPushButton*>("wxMirror")->click();
+      QCOMPARE(rows->toPlainText().left(8), "80000000");
+      rows->setPlainText("BAD");
+      QVERIFY(custom->findChild<QLabel*>("wxError")->isVisible());
+      rows->setPlainText(QString("11223344\n").repeated(32));
+      auto* rgb = custom->findChild<QLineEdit*>("wxRGB");
+      auto* textRgb = custom->findChild<QLineEdit*>("wxTextRGB");
+      QCOMPARE(rgb->text(), "255, 255, 255");
+      QCOMPARE(textRgb->text(), "255, 255, 255");
+      rgb->setText("240, 128, 16");
+      textRgb->setText("255, 170, 250");
+      auto* preview = custom->findChild<QWidget*>("wxPreview");
+      for (const auto* fonts : {&a, &b})
+        for (const auto& font : fonts->sizes) {
+          editor.setPreviewFont(font);
+          QImage image(preview->size(), QImage::Format_RGB32);
+          preview->render(&image);
+          int expected = 0, actual = 0;
+          for (int i = 1; i <= 6; ++i) {
+            const auto* glyph = font.glyph('0' + i);
+            for (unsigned y = 0; y < glyph->height; ++y)
+              for (unsigned x = 0; x < glyph->width; ++x)
+                expected += font.pixels[(glyph->y + y) * font.atlasWidth +
+                                        glyph->x + x] != 0;
+          }
+          for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+              actual += image.pixel(x, y) == qRgb(255, 170, 250);
+          QCOMPARE(actual, expected);
+        }
+      custom->findChild<QComboBox*>("wxLevel1")->setCurrentIndex(1);
+      QCoreApplication::processEvents();
+      auto screenshot = qEnvironmentVariable("STARS_CUSTOM_SCREENSHOT");
+      if (!screenshot.isEmpty()) QVERIFY(dialog->grab().save(screenshot));
+      QVERIFY(custom->minimumSizeHint().width() <=
+              dialog->findChild<QScrollArea*>()->viewport()->width() - 12);
+      dialog->findChild<QDialogButtonBox*>()
+          ->button(save ? QDialogButtonBox::Save : QDialogButtonBox::Cancel)
+          ->click();
+      QVERIFY(!dialog->isVisible());
+      if (!save) QVERIFY(saved == stars::CustomStipple{});
+    }
+    QCOMPARE(saved.masks[0][0], 0x11223344u);
+    QCOMPARE(saved.colors[0], 0xf08010u);
+    QCOMPARE(saved.textColor, 0xffaafau);
+    QCOMPARE(saved.levels[0], 1u);
+  }
   void colorPaletteEditor() {
     const auto defaults = paletteColors(stars::colors::tdw);
     ColorOverrides edited;
@@ -2064,6 +2219,17 @@ class ProfileUiTest : public QObject {
              QColor(80, 40, 20));
     QCOMPARE(saved.first().colors.value("WX6"), QColor(Qt::magenta));
     QVERIFY(saved.last().colors.isEmpty());
+    stars::CustomStipple custom;
+    custom.levels[0] = 6;
+    custom.textColor = 0x123456;
+    custom.colors[5] = 0xdead00;
+    custom.masks[5][31] = 0xffffffff;
+    store.setCustomStipple("legacy", custom);
+    store.setStipple("legacy", WxStipple::Custom);
+    const auto loaded = store.load();
+    QVERIFY(loaded.first().customStipple == custom);
+    QCOMPARE(loaded.first().stipple, WxStipple::Custom);
+    QVERIFY(loaded.last().customStipple == stars::CustomStipple{});
     store.setColors("legacy", {{"WX6", QColor{}}});
     const auto restored = store.load().first();
     QVERIFY(!restored.colors.contains("WX6"));

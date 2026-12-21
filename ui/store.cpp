@@ -14,6 +14,42 @@
 
 namespace stars::ui {
 namespace {
+QJsonValue saveMasks(const CustomStipple& custom) {
+  if (custom == CustomStipple{}) return QJsonValue::Undefined;
+  QJsonArray rows;
+  for (size_t i = 0; i < custom.masks.size(); ++i) {
+    QString bits;
+    for (auto row : custom.masks[i])
+      bits += QStringLiteral("%1").arg(row, 8, 16, QLatin1Char('0'));
+    rows.append(QJsonObject{{"bits", bits},
+                            {"rgb", int(custom.colors[i])},
+                            {"slot", int(custom.levels[i])}});
+  }
+  return rows;
+}
+
+CustomStipple loadMasks(const QJsonArray& rows) {
+  CustomStipple result;
+  if (rows.size() != 6) return {};
+  for (int i = 0; i < 6; ++i) {
+    const auto item = rows[i].toObject();
+    const auto bits = item.value("bits").toString();
+    const auto color = item.value("rgb").toInt(-1);
+    const auto slot = item.value("slot").toInt(-1);
+    if (bits.size() != 256 || color < 0 || color > 0xffffff || slot < 0 ||
+        slot > 6)
+      return {};
+    result.colors[i] = color;
+    result.levels[i] = slot;
+    for (int y = 0; y < 32; ++y) {
+      bool ok;
+      result.masks[i][y] = QStringView(bits).mid(y * 8, 8).toUInt(&ok, 16);
+      if (!ok) return {};
+    }
+  }
+  return result;
+}
+
 void validate(const Profile& profile) {
   if (profile.id.isEmpty() || profile.name.trimmed().isEmpty() ||
       (profile.system != "TCW" && profile.system != "TDW") ||
@@ -88,7 +124,13 @@ QList<Profile> ProfileStore::load() const {
     if (object.value("vfr_symbol").isBool())
       profile.vfrSymbol = object.value("vfr_symbol").toBool();
     const auto stipple = object.value("wx_stipple");
-    if (stipple == "experimental")
+    profile.customStipple = loadMasks(object.value("wx_masks").toArray());
+    const int textColor = object.value("wx_text_rgb").toInt(0xffffff);
+    if (textColor >= 0 && textColor <= 0xffffff)
+      profile.customStipple.textColor = textColor;
+    if (stipple == "custom")
+      profile.stipple = WxStipple::Custom;
+    else if (stipple == "experimental")
       profile.stipple = WxStipple::Experimental;
     else if (stipple == "faa" ||
              (stipple.isUndefined() && object.value("faa_wx_stipple").toBool()))
@@ -234,6 +276,18 @@ void ProfileStore::setSubsetSymbols(const QString& id,
   });
 }
 
+void ProfileStore::setCustomStipple(const QString& id,
+                                    const CustomStipple& custom) const {
+  update([&](QList<Profile>& profiles) {
+    for (auto& profile : profiles)
+      if (profile.id == id) {
+        profile.customStipple = custom;
+        return;
+      }
+    throw std::runtime_error("Profile no longer exists");
+  });
+}
+
 void ProfileStore::setStipple(const QString& id, WxStipple mode) const {
   update([&](QList<Profile>& profiles) {
     for (auto& profile : profiles)
@@ -321,9 +375,13 @@ QList<Profile> ProfileStore::update(
         {"tcp", entry.tcp},
         {"font_set", entry.fontSetB ? "B" : "A"},
         {"colors", colors},
-        {"wx_stipple", entry.stipple == WxStipple::Experimental ? "experimental"
-                       : entry.stipple == WxStipple::Faa        ? "faa"
-                                                                : "standard"},
+        {"wx_masks", saveMasks(entry.customStipple)},
+        {"wx_text_rgb", int(entry.customStipple.textColor)},
+        {"wx_stipple", entry.stipple == WxStipple::Custom ? "custom"
+                       : entry.stipple == WxStipple::Experimental
+                           ? "experimental"
+                       : entry.stipple == WxStipple::Faa ? "faa"
+                                                         : "standard"},
         {"pref_sets", entry.prefSets}});
   }
   const auto data =

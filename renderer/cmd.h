@@ -8,6 +8,7 @@
 
 #include "matrix.h"
 #include "rgb.h"
+#include "stipple.h"
 
 namespace stars::renderer {
 
@@ -69,6 +70,7 @@ struct Command {
   TextureID texture{};
   std::uint32_t vertexOffset{}, vertexCount{}, indexOffset{}, indexCount{};
   DrawMode mode = DrawMode::Solid;
+  unsigned mask{};  // One-based index for a masked call.
   std::shared_ptr<const CmdBuffer> called;
 };
 
@@ -110,7 +112,9 @@ class CmdBuffer {
   void drawFontTriangles(TextureID texture,
                          std::span<const FontVertex> vertices,
                          std::span<const std::uint32_t> indices);
-  void call(std::shared_ptr<const CmdBuffer> other);
+  void call(std::shared_ptr<const CmdBuffer> other,
+            const StippleMask* mask = nullptr);
+  const auto& masks() const { return masks_; }
 
   std::span<const Command> commands() const { return commands_; }
   std::span<const PointVertex> points() const { return points_; }
@@ -125,6 +129,7 @@ class CmdBuffer {
   void draw(Command command, std::vector<V>& destination,
             std::span<const V> vertices, std::span<const std::uint32_t> indices,
             unsigned primitiveSize);
+  std::vector<StippleMask> masks_;
   std::vector<Command> commands_;
   std::vector<PointVertex> points_;
   std::vector<ColoredVertex> colored_;

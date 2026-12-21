@@ -318,6 +318,35 @@ class DisplayTest : public QObject {
                  mode != WxStipple::Standard ? i % 2 == 1 : i % 3 != 0);
       }
     }
+    CustomStipple custom;
+    custom.levels = {1, 0, 2, 1, 2, 0};
+    custom.colors[0] = 0xff0000;
+    custom.colors[1] = 0x00ff00;
+    for (int y = 0; y < 32; ++y) {
+      custom.masks[0][y] = 1u << y;
+      custom.masks[1][y] = 0x55555555;
+    }
+    pane.setCustomStipple(custom);
+    pane.setStipple(WxStipple::Custom);
+    for (int scale : {1, 2}) {
+      const auto image = native.render(pane, scale);
+      for (int i = 0; i < 6; ++i) {
+        const auto center =
+            pane.screen({-.20 + .10 * i, 0}, {1600, 1000}).toPoint() * scale;
+        const auto fill = i < 3 ? qRgb(38, 77, 77) : qRgb(100, 100, 51);
+        for (int dx = -14; dx < 14; ++dx)
+          for (int dy = -14; dy < 14; ++dy) {
+            const auto pt = center + QPoint(dx, dy);
+            const auto row = (image.height() - 1 - pt.y()) % 32;
+            const auto bit = 31 - pt.x() % 32;
+            const auto slot = custom.levels[i];
+            const auto expected = slot == 1 && bit == row     ? qRgb(204, 0, 0)
+                                  : slot == 2 && bit % 2 == 0 ? qRgb(0, 204, 0)
+                                                              : fill;
+            QCOMPARE(image.pixel(pt), expected);
+          }
+      }
+    }
     prefs.displayWeatherLevel.fill(false);
     const auto hidden = native.render(pane, 1);
     for (int i = 0; i < 6; ++i)
