@@ -38,6 +38,51 @@ QByteArray row(QString stamp, int sequence, QString writer = "a",
 class TaisTest : public QObject {
   Q_OBJECT
  private slots:
+  void flightRules() {
+    const auto decode = [](QString rule, QString raw) {
+      const auto body =
+          QString(
+              "<TATrackAndFlightPlan><src>N90</src><record><flightPlan>"
+              "<flightRules>%1</flightRules><rawFlightRules>%2</rawFlightRules>"
+              "</flightPlan></record></TATrackAndFlightPlan>")
+              .arg(rule, raw);
+      return *parseTrackReports(body.toUtf8(), "N90").first().plan;
+    };
+    for (const auto& rule : QStringList{"P", "VFR_ON_TOP", "VFR-on-top"}) {
+      const auto plan = decode(rule, "");
+      QVERIFY(plan.ifr && !plan.vfr);
+      QCOMPARE(plan.flightRules, "VFR ON TOP");
+      QCOMPARE(plan.rules, "P");
+    }
+    const auto enroute = decode("E", "E");
+    QVERIFY(enroute.ifr && !enroute.vfr);
+    QCOMPARE(enroute.rules, "E");
+    QCOMPARE(decode("E", "").rules, "E");
+    const auto adapted = decode("IFR", "C");
+    QVERIFY(adapted.ifr && !adapted.vfr);
+    QCOMPARE(adapted.rules, "C");
+    QCOMPARE(decode("IFR", " ").rules, " ");
+    const auto visual = decode("V", "V");
+    QVERIFY(visual.vfr && !visual.ifr);
+    QVERIFY(decode("", "P").ifr);
+  }
+
+  void pseudoFlag() {
+    const auto reports = parseTrackReports(
+        "<TATrackAndFlightPlan><src>N90</src>"
+        "<record><track><trackNum>0</trackNum><pseudo>0</pseudo></track></"
+        "record>"
+        "<record><track><trackNum>7</trackNum><pseudo>1</pseudo></track>"
+        "<flightPlan><sfpn>8</sfpn></flightPlan></record>"
+        "</TATrackAndFlightPlan>",
+        "N90");
+    QCOMPARE(reports.size(), 2);
+    QCOMPARE(reports[0].number, "0");
+    QVERIFY(!reports[0].pseudo);
+    QVERIFY(reports[1].pseudo && reports[1].number.isEmpty());
+    QCOMPARE(reports[1].plan->sfpn, "8");
+  }
+
   void itwsArchive() {
     QTemporaryDir dir;
     QFile file(QFINDTESTDATA("../../server/itws/testdata/product.jsonl"));
@@ -69,7 +114,8 @@ class TaisTest : public QObject {
     };
     QByteArray records;
     const auto packet = [&](int receipt, int source, QString acid,
-                            QString track, QString flags = {}) {
+                            QString track, QString flags = {},
+                            QString enhanced = {}) {
       const auto plan = QString(
                             "<flightPlan><sfpn>50</sfpn><acid>%1</"
                             "acid><cps>2A</cps>%2</flightPlan>")
@@ -83,7 +129,7 @@ class TaisTest : public QObject {
                     .arg(track, stamp(receipt));
       const auto body =
           "<TATrackAndFlightPlan><src>N90</src><record><recSAFAReceiptTime>" +
-          stamp(source) + "</recSAFAReceiptTime>" + plan + radar +
+          stamp(source) + "</recSAFAReceiptTime>" + plan + radar + enhanced +
           "</record></TATrackAndFlightPlan>";
       records += QJsonDocument(QJsonObject{{"facility", "N90"},
                                            {"version", 1},
@@ -105,6 +151,18 @@ class TaisTest : public QObject {
     packet(6, 4, "LATE",
            {});  // A late receipt cannot resurrect a deleted plan.
     packet(7, 7, "REUSED", {}, "<suspended>true</suspended>");
+    const QString extra =
+        "<enhancedData s='%1'><departureAirport>KJFK</departureAirport>"
+        "<destinationAirport>KMIA</destinationAirport><sfdpsGufi>flight</"
+        "sfdpsGufi>"
+        "</enhancedData>";
+    packet(8, 8, "REUSED", "0", {}, extra.arg("false"));
+    packet(9, 9, "REUSED", {}, "<airport>MIA</airport>", extra.arg("true"));
+    packet(10, 10, "REUSED", {}, {}, extra.arg("0"));
+    packet(11, 11, "REUSED", {}, {}, extra.arg("1"));
+    packet(12, 12, "REUSED", {}, {},
+           "<enhancedData><eramGufi>other</eramGufi></enhancedData>");
+    packet(13, 13, "REUSED", {});
     QTemporaryDir dir;
     part(dir, midnight, 1, records);
     TaisCache cache("N90", {dir.path(), {}});
@@ -138,6 +196,23 @@ class TaisTest : public QObject {
     QCOMPARE(scope.flightPlans().first().plan.acid, "REUSED");
     QVERIFY(scope.flightPlans().first().plan.suspended);
     QCOMPARE(scope.flightPlans().first().firstSeen, (midnight + 7) * 1000);
+    advance(8);
+    QCOMPARE(scope.flightPlans().first().track, "0");
+    QCOMPARE(scope.tracks()["0"].report.plan->origin, "KJFK");
+    QCOMPARE(scope.tracks()["0"].report.plan->destination, "KMIA");
+    advance(9);
+    const auto cleared = scope.tracks()["0"].report.plan;
+    QVERIFY(cleared && cleared->origin.isEmpty() &&
+            cleared->destination.isEmpty() && cleared->gufi.isEmpty());
+    QCOMPARE(cleared->airport, "MIA");
+    advance(10);
+    QCOMPARE(scope.flightPlans().first().plan.gufi, "flight");
+    advance(11);
+    QVERIFY(scope.flightPlans().first().plan.gufi.isEmpty());
+    advance(12);
+    QCOMPARE(scope.flightPlans().first().plan.gufi, "other");
+    advance(13);
+    QVERIFY(scope.flightPlans().first().plan.gufi.isEmpty());
   }
 
   void trackPlayback() {
