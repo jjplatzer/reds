@@ -9,22 +9,16 @@
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QRegularExpressionValidator>
+#include <QRegularExpression>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
+
+#include "colorrow.h"
 
 namespace stars::ui {
 namespace {
 using renderer::StippleMask;
 constexpr int gutter = 8;
-QString channels(std::uint32_t rgb) {
-  const auto color = QColor::fromRgb(rgb);
-  return QString("%1, %2, %3")
-      .arg(color.red())
-      .arg(color.green())
-      .arg(color.blue());
-}
-
 // The editor presents top row first. The GPU mask has a bottom-left origin.
 unsigned bit(int x) { return 1u << (31 - x); }
 bool ink(const StippleMask& mask, int x, int y) {
@@ -166,36 +160,23 @@ StippleEditor::StippleEditor(const CustomStipple& initial) : custom_(initial) {
       refresh();
     });
   }
-  auto* colors = new QGridLayout;
-  layout->addLayout(colors);
-  const QString c = "(25[0-5]|2[0-4][0-9]|[01]?[0-9]?[0-9])";
-  auto* validator = new QRegularExpressionValidator(
-      QRegularExpression(QString(R"(\s*%1\s*,\s*%1\s*,\s*%1\s*)").arg(c)),
-      this);
-  auto field = [&](int row, const QString& title, const QString& name) {
-    auto* label = new QLabel(title);
-    auto* edit = new QLineEdit;
-    edit->setObjectName(name);
-    edit->setValidator(validator);
-    label->setBuddy(edit);
-    colors->addWidget(label, row, 0);
-    colors->addWidget(edit, row, 1);
-    connect(edit, &QLineEdit::textChanged, this, [this, edit, row] {
-      if (edit->hasAcceptableInput()) {
-        const auto parts = edit->text().split(',');
-        auto& rgb = row == 0 ? custom_.colors[slot_] : custom_.textColor;
-        rgb =
-            QColor(parts[0].toInt(), parts[1].toInt(), parts[2].toInt()).rgb() &
-            0xffffff;
+  rgb_ = new ColorRow("Stipple Color", "wxRGB",
+                      QColor::fromRgb(custom_.colors[slot_]), Qt::white);
+  textRgb_ = new ColorRow("Text Color", "wxTextRGB",
+                          QColor::fromRgb(custom_.textColor), Qt::white);
+  for (auto* row : {rgb_, textRgb_}) {
+    layout->addWidget(row);
+    connect(row->input(), &QLineEdit::textChanged, this, [this, row] {
+      const auto color = row->color();
+      if (color.isValid()) {
+        auto& rgb = row == rgb_ ? custom_.colors[slot_] : custom_.textColor;
+        rgb = color.rgb() & 0xffffff;
         grid_->update();
         preview_->update();
       }
       validate();
     });
-    return edit;
-  };
-  rgb_ = field(0, "Stipple Color:", "wxRGB");
-  textRgb_ = field(1, "Text Color:", "wxTextRGB");
+  }
   error_ = new QLabel;
   error_->setObjectName("wxError");
   error_->setWordWrap(true);
@@ -263,6 +244,7 @@ StippleEditor::StippleEditor(const CustomStipple& initial) : custom_(initial) {
   }
   connect(slots_, &QComboBox::currentIndexChanged, this, [this](int i) {
     slot_ = i;
+    rgb_->setColor(QColor::fromRgb(custom_.colors[slot_]));
     refresh();
   });
   connect(preset, &QComboBox::activated, this, [this, preset](int i) {
@@ -282,7 +264,6 @@ StippleEditor::StippleEditor(const CustomStipple& initial) : custom_(initial) {
     }
     validate();
   });
-  textRgb_->setText(channels(custom_.textColor));
   refresh();
 }
 void StippleEditor::resizeEvent(QResizeEvent*) {
@@ -309,22 +290,24 @@ void StippleEditor::refresh() {
                      .arg(custom_.masks[slot_][y], 8, 16, QLatin1Char('0'))
                      .toUpper());
   rows_->setPlainText(lines.join('\n'));
-  rgb_->setText(channels(custom_.colors[slot_]));
   grid_->update();
   preview_->update();
   validate();
 }
+ColorRow* StippleEditor::invalidColor() const {
+  for (auto* row : {rgb_, textRgb_})
+    if (!row->color().isValid()) return row;
+  return nullptr;
+}
 bool StippleEditor::valid() const {
   StippleMask ignored;
-  return textRgb_->hasAcceptableInput() && rgb_->hasAcceptableInput() &&
-         parseRows(rows_->toPlainText(), ignored);
+  return parseRows(rows_->toPlainText(), ignored);
 }
 void StippleEditor::validate() {
   const bool ok = valid();
-  slots_->setEnabled(ok);
+  slots_->setEnabled(ok && rgb_->color().isValid());
   grid_->setEnabled(ok);
-  error_->setText(
-      "Enter 32 rows of 8 hex digits and RGB values from 0 to 255.");
+  error_->setText("Enter 32 rows of 8 hex digits.");
   error_->setVisible(!ok);
   emit validityChanged();
 }

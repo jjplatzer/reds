@@ -648,7 +648,7 @@ class ProfileUiTest : public QObject {
     auto* save = settings()->findChild<QDialogButtonBox*>()->button(
         QDialogButtonBox::Save);
     field->setText("256, 0, 0");
-    QVERIFY(!save->isEnabled());
+    QVERIFY(save->isEnabled());
     field->setText("80, 40, 20");
     QVERIFY(save->isEnabled());
     // RANGE, the sampled leftmost button, is disabled while BRITE is open.
@@ -1784,6 +1784,65 @@ class ProfileUiTest : public QObject {
     QVERIFY(artcc->selectedId().isEmpty());
     QVERIFY(!facility->isEnabled());
     QVERIFY(!save->isEnabled());
+  }
+
+  void colorEdits() {
+    Adaptation editor;
+    bool saved = false;
+    editor.configure(paletteColors(stars::colors::tdw), {},
+                     [&](auto, auto) { saved = true; });
+    editor.configureStipple(WxStipple::Custom, {});
+    editor.open();
+    QDialog* dialog = nullptr;
+    for (auto* w : QApplication::topLevelWidgets())
+      if (w->objectName() == "adaptationSettings" && w->isVisible())
+        dialog = qobject_cast<QDialog*>(w);
+    QVERIFY(dialog);
+    auto* save =
+        dialog->findChild<QDialogButtonBox*>()->button(QDialogButtonBox::Save);
+    auto* search = dialog->findChild<QLineEdit*>("adaptationSearch");
+    auto* palette = dialog->findChild<QLineEdit*>("rgbATPAWarning");
+    QVERIFY(palette);
+    QCoreApplication::processEvents();
+    for (const auto& [name, label] :
+         QList<QPair<QString, QString>>{{"rgbATPAWarning", "ATPA Warning"},
+                                        {"wxRGB", "Stipple Color"},
+                                        {"wxTextRGB", "Text Color"}}) {
+      auto* edit = dialog->findChild<QLineEdit*>(name);
+      auto* swatch = dialog->findChild<QPushButton*>(name + "Swatch");
+      QVERIFY(edit && swatch);
+      QCOMPARE(edit->mapTo(dialog, QPoint()).x(),
+               palette->mapTo(dialog, QPoint()).x());
+      QCOMPARE(edit->width(), palette->width());
+      edit->setText("1,24,25");
+      edit->setCursorPosition(1);
+      QTest::keyClick(edit, Qt::Key_Backspace);
+      QCOMPARE(edit->text(), ",24,25");
+      const auto image = swatch->grab().toImage();
+      QCOMPARE(image.pixelColor(4, 4), QColor(Qt::white));
+      QCOMPARE(image.pixelColor(image.width() / 2, image.height() / 2),
+               QColor(Qt::red));
+      if (edit == palette) search->setText("Custom");
+      QVERIFY(save->isEnabled());
+      QString message;
+      QTimer::singleShot(0, [&] {
+        if (auto* box =
+                qobject_cast<QMessageBox*>(QApplication::activeModalWidget())) {
+          message = box->text();
+          box->accept();
+        }
+      });
+      save->click();
+      QCOMPARE(message, "Invalid Color rgb(,24,25) in " + label);
+      QVERIFY(!saved && dialog->isVisible() && edit->isVisible());
+      edit->setCursorPosition(0);
+      QTest::keyClicks(edit, "255");
+      QCOMPARE(edit->text(), "255,24,25");
+      QCOMPARE(swatch->grab().toImage().pixelColor(4, 4), QColor(255, 24, 25));
+    }
+    save->click();
+    QVERIFY(saved);
+    QVERIFY(!dialog->isVisible());
   }
 
   void customWeather() {

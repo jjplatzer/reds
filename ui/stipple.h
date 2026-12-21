@@ -6,11 +6,11 @@
 #include "../stars/nexrad.h"
 
 class QComboBox;
-class QLineEdit;
 class QPlainTextEdit;
 class QLabel;
 
 namespace stars::ui {
+class ColorRow;
 class StippleEditor : public QWidget {
   Q_OBJECT
  public:
@@ -18,6 +18,7 @@ class StippleEditor : public QWidget {
   void setPreviewFont(const renderer::FontSize* font);
   void setFill(int level, QColor color);
   bool valid() const;
+  ColorRow* invalidColor() const;
   const auto& value() const { return custom_; }
 
  signals:
@@ -28,9 +29,9 @@ class StippleEditor : public QWidget {
   int slot_{};
   QComboBox* slots_;
   QPlainTextEdit* rows_;
-  QLineEdit* textRgb_;
+  ColorRow* textRgb_;
   const renderer::FontSize* font_{};
-  QLineEdit* rgb_;
+  ColorRow* rgb_;
   QLabel* error_;
   QWidget* grid_;
   QWidget* preview_;

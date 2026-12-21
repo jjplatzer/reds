@@ -3,7 +3,6 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
-#include <QColorDialog>
 #include <QComboBox>
 #include <QCursor>
 #include <QDialog>
@@ -23,23 +22,13 @@
 #include <algorithm>
 #include <limits>
 
+#include "colorrow.h"
 #include "scrollbar.h"
 #include "stipple.h"
 #include "theme.h"
 
 namespace stars::ui {
 namespace {
-QString channels(QColor color) {
-  return QStringLiteral("%1, %2, %3")
-      .arg(color.red())
-      .arg(color.green())
-      .arg(color.blue());
-}
-QColor fieldColor(const QLineEdit* field) {
-  if (!field->hasAcceptableInput()) return {};
-  const auto parts = field->text().split(',');
-  return QColor(parts[0].toInt(), parts[1].toInt(), parts[2].toInt());
-}
 QVBoxLayout* section(QVBoxLayout* parent, const QString& title) {
   auto* container = new QWidget;
   auto* layout = new QVBoxLayout(container);
@@ -167,69 +156,19 @@ void Adaptation::open() {
   installOverlayScrollbar(scroll);
   layout->addWidget(scroll, 1);
   auto* palette = section(sections, paletteTitle);
-  auto* rows = new QWidget;
-  auto* grid = new QGridLayout(rows);
-  grid->setContentsMargins(0, 4, 14, 4);
-  grid->setVerticalSpacing(4);
-  grid->setHorizontalSpacing(8);
-  grid->setColumnStretch(0, 1);
-  grid->setAlignment(Qt::AlignTop);
-  const QString channel = "(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[0-9]{1,2})";
-  const QRegularExpression pattern(
-      QString(R"(\s*%1\s*,\s*%1\s*,\s*%1\s*)").arg(channel));
-  auto* validator = new QRegularExpressionValidator(pattern, dialog);
-  QMap<QString, QLineEdit*> fields;
-  struct ColorRow {
-    QLabel* label;
-    QPushButton* swatch;
-    QLineEdit* input;
-  };
-  QList<ColorRow> colorRows;
+  auto* rows = new QVBoxLayout;
+  rows->setContentsMargins(0, 4, 0, 4);
+  rows->setSpacing(4);
+  QMap<QString, ColorRow*> fields;
   for (const auto& role : defaults_) {
-    const auto color = overrides_.value(role.key, role.color);
-    auto* label = new QLabel(role.label, rows);
-    auto* rgb = new QLineEdit(channels(color), rows);
-    rgb->setObjectName(role.key == "BackgroundCeiling" ? "bkcCeiling"
-                                                       : "rgb" + role.key);
-    rgb->setAccessibleName(role.label + " RGB");
-    rgb->setToolTip("Red, green, blue (0–255 each). Default: " +
-                    channels(role.color));
-    rgb->setValidator(validator);
-    rgb->setFixedWidth(114);
-    rgb->setMinimumHeight(25);
-    label->setBuddy(rgb);
-    auto* swatch = new QPushButton(rows);
-    swatch->setFixedSize(36, 25);
-    swatch->setAutoDefault(false);
-    swatch->setAccessibleName("Choose " + role.label + " Color");
-    swatch->setToolTip(swatch->accessibleName());
-    const auto paint = [swatch](QColor color) {
-      swatch->setStyleSheet("QPushButton { background: " + color.name() +
-                            "; border: 1px solid #727280; }"
-                            "QPushButton:hover, QPushButton:focus { border: "
-                            "2px solid #F0F0F0; }");
-    };
-    paint(color);
-    QObject::connect(rgb, &QLineEdit::textChanged, dialog, [rgb, paint] {
-      const auto current = fieldColor(rgb);
-      if (current.isValid()) paint(current);
-    });
-    QObject::connect(swatch, &QPushButton::clicked, dialog,
-                     [rgb, role, dialog] {
-                       auto initial = fieldColor(rgb);
-                       if (!initial.isValid()) initial = role.color;
-                       const auto picked =
-                           QColorDialog::getColor(initial, dialog, role.label);
-                       if (picked.isValid()) rgb->setText(channels(picked));
-                     });
-    const int row = fields.size();
-    grid->addWidget(label, row, 0);
-    grid->addWidget(swatch, row, 1);
-    grid->addWidget(rgb, row, 2);
-    colorRows.append({label, swatch, rgb});
-    fields.insert(role.key, rgb);
+    auto* row = new ColorRow(
+        role.label,
+        role.key == "BackgroundCeiling" ? "bkcCeiling" : "rgb" + role.key,
+        overrides_.value(role.key, role.color), role.color);
+    fields.insert(role.key, row);
+    rows->addWidget(row);
   }
-  palette->addWidget(rows);
+  palette->addLayout(rows);
   auto* stipple = selectorSection(
       sections, "WX Stipple", "wxStipple",
       {"Standard", "FAA-HF-STD-010A", "HF-STD-010 (Experimental)", "Custom"},
@@ -244,10 +183,10 @@ void Adaptation::open() {
   for (int i = 0; i < 6; ++i) {
     auto* field = fields.value("WX" + QString::number(i + 1));
     if (!field) continue;
-    custom->setFill(i, fieldColor(field));
+    custom->setFill(i, field->color());
     QObject::connect(
-        field, &QLineEdit::textChanged, custom,
-        [custom, i, field] { custom->setFill(i, fieldColor(field)); });
+        field->input(), &QLineEdit::textChanged, custom,
+        [custom, i, field] { custom->setFill(i, field->color()); });
   }
   auto* font = selectorSection(sections, "Font Set", "fontSet", {"A", "B"},
                                setB_, changeFont_);
@@ -456,13 +395,11 @@ void Adaptation::open() {
         const bool allColors =
             paletteTitle.contains(query, Qt::CaseInsensitive);
         bool hasColors = false;
-        for (const auto& row : colorRows) {
-          const bool match = allColors || row.label->text().contains(
-                                              query, Qt::CaseInsensitive);
-          hasColors = hasColors || match;
-          row.label->setVisible(match);
-          row.swatch->setVisible(match);
-          row.input->setVisible(match);
+        for (auto* row : fields) {
+          const bool match =
+              allColors || row->title().contains(query, Qt::CaseInsensitive);
+          hasColors |= match;
+          row->setVisible(match);
         }
         palette->parentWidget()->setVisible(hasColors);
         const bool showAlerts =
@@ -567,7 +504,7 @@ void Adaptation::open() {
   auto* buttons = new QDialogButtonBox(
       QDialogButtonBox::Save | QDialogButtonBox::Cancel, dialog);
   layout->addWidget(buttons);
-  auto inputs = fields.values() + directionFields.values();
+  auto inputs = directionFields.values();
   inputs.append(defaultCode);
   const auto validate = [inputs, buttons, custom, chooseCustom] {
     const bool valid = std::all_of(
@@ -584,9 +521,26 @@ void Adaptation::open() {
                    &QDialog::reject);
   QObject::connect(
       buttons, &QDialogButtonBox::accepted, dialog,
-      [this, custom, fields, positions, directionFields, dialog, vfr, mappings,
-       listFields, seconds, duration, defaultCode] {
+      [this, search, scroll, custom, fields, positions, directionFields, dialog,
+       vfr, mappings, listFields, seconds, duration, defaultCode] {
         if (stipple_ == WxStipple::Custom && !custom->valid()) return;
+        auto warn = [&](ColorRow* row) {
+          if (!row->isVisible()) search->clear();
+          QMessageBox error(QMessageBox::Warning, "Invalid Color",
+                            QStringLiteral("Invalid Color rgb(%1) in %2")
+                                .arg(row->input()->text(), row->title()),
+                            QMessageBox::Ok, dialog);
+          error.setTextFormat(Qt::PlainText);
+          error.exec();
+          row->input()->setFocus();
+          scroll->ensureWidgetVisible(row->input());
+        };
+        if (stipple_ == WxStipple::Custom) {
+          if (auto* invalid = custom->invalidColor()) {
+            warn(invalid);
+            return;
+          }
+        }
         QJsonObject beaconSymbols;
         for (int i = 0; i < mappings->count(); ++i) {
           auto* row = mappings->itemAt(i)->widget();
@@ -604,13 +558,18 @@ void Adaptation::open() {
         }
         ColorOverrides changes;
         for (const auto& role : defaults_) {
-          const auto value = fieldColor(fields.value(role.key));
-          if (!value.isValid()) return;
+          auto* row = fields.value(role.key);
+          const auto value = row->color();
+          if (!value.isValid()) {
+            warn(row);
+            return;
+          }
           if (value != overrides_.value(role.key, role.color))
             changes.insert(role.key, value == role.color ? QColor{} : value);
         }
         try {
-          if (custom->valid() && custom_ != custom->value()) {
+          if (custom->valid() && !custom->invalidColor() &&
+              custom_ != custom->value()) {
             if (saveCustom_) saveCustom_(custom->value());
             custom_ = custom->value();
           }
