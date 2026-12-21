@@ -87,7 +87,7 @@ struct Gpu::Impl {
     info.stage =
         frag ? SDL_GPU_SHADERSTAGE_FRAGMENT : SDL_GPU_SHADERSTAGE_VERTEX;
     info.num_samplers = frag ? (color ? 2 : 1) : 0;
-    info.num_uniform_buffers = frag ? 1 : 0;
+    info.num_uniform_buffers = frag ? (color ? 1 : 2) : 0;
     auto* result = SDL_CreateGPUShader(device, &info);
     check(result, "create shader");
     return result;
@@ -499,9 +499,9 @@ void Gpu::encode(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
   for (auto& batch : frame.batches) {
     if (std::uint64_t(batch.first) + batch.count > frame.vertices.size() ||
         batch.count % (batch.topology == Topology::Lines ? 2 : 3) ||
-        batch.mode > 7 || batch.viewport.w <= 0 || batch.viewport.h <= 0 ||
-        batch.scissor.x < 0 || batch.scissor.y < 0 || batch.scissor.w < 0 ||
-        batch.scissor.h < 0 ||
+        batch.mode > 7 + frame.masks.size() || batch.viewport.w <= 0 ||
+        batch.viewport.h <= 0 || batch.scissor.x < 0 || batch.scissor.y < 0 ||
+        batch.scissor.w < 0 || batch.scissor.h < 0 ||
         std::int64_t(batch.scissor.x) + batch.scissor.w > width ||
         std::int64_t(batch.scissor.y) + batch.scissor.h > height)
       throw std::invalid_argument("invalid GPU draw batch");
@@ -530,6 +530,9 @@ void Gpu::encode(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
   check(pass, "begin render pass");
   SDL_GPUBufferBinding binding{p.vertices, 0};
   SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+  // Bind once even for solid draws. Only update when a different mask is used.
+  const StippleMask* bound = &lightMask;
+  SDL_PushGPUFragmentUniformData(commands, 1, bound->data(), sizeof(*bound));
   for (auto& b : frame.batches) {
     if (!b.scissor.w || !b.scissor.h || !b.count) continue;
     SDL_BindGPUGraphicsPipeline(pass,
@@ -547,6 +550,15 @@ void Gpu::encode(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
     SDL_GPUTextureSamplerBinding sample{t.handle,
                                         t.linear ? p.linear : p.nearest};
     SDL_BindGPUFragmentSamplers(pass, 0, &sample, 1);
+    const auto* mask = b.mode >= 8   ? &frame.masks[b.mode - 8]
+                       : b.mode == 3 ? &lightMask
+                       : b.mode == 4 ? &denseMask
+                       : b.mode == 5 ? &squareMask
+                                     : bound;
+    if (mask != bound) {
+      SDL_PushGPUFragmentUniformData(commands, 1, mask->data(), sizeof(*mask));
+      bound = mask;
+    }
     const float options[4] = {float(b.mode), float(height), 0, 0};
     SDL_PushGPUFragmentUniformData(commands, 0, options, sizeof(options));
     SDL_DrawGPUPrimitives(pass, b.count, 1, b.first, 0);

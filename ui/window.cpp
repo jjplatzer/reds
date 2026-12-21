@@ -263,6 +263,11 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
                   [store = store_, id = profile.id](const QJsonObject& rules) {
                     store.setAtpaDirections(id, rules);
                   });
+              pane->configureCustomStipple(profile.customStipple,
+                                           [store = store_, id = profile.id](
+                                               const CustomStipple& custom) {
+                                             store.setCustomStipple(id, custom);
+                                           });
               pane->configureStipple(
                   profile.stipple,
                   [store = store_, id = profile.id](WxStipple mode) {

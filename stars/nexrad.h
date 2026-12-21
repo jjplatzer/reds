@@ -7,7 +7,17 @@
 #include "../renderer/builders.h"
 
 namespace stars {
-enum class WxStipple { Standard, Faa, Experimental };
+enum class WxStipple { Standard, Faa, Experimental, Custom };
+
+struct CustomStipple {
+  std::array<renderer::StippleMask, 6> masks{
+      renderer::lightMask, renderer::denseMask, renderer::squareMask};
+  std::array<std::uint32_t, 6> colors{0xffffff, 0xffffff, 0,
+                                      0xffffff, 0xffffff, 0xffffff};
+  // Zero is solid. Slots A through F are numbered 1 through 6.
+  std::array<unsigned, 6> levels{0, 1, 2, 0, 1, 2};
+  bool operator==(const CustomStipple&) const = default;
+};
 
 // Immutable per-observation geometry in (longitude, latitude) degrees.
 struct NexradFrame {

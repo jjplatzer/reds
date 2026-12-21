@@ -10,6 +10,7 @@ namespace stars::renderer {
 void CmdBuffer::reset() {
   lineCacheId_.reset();
   commands_.clear();
+  masks_.clear();
   points_.clear();
   colored_.clear();
   textured_.clear();
@@ -118,7 +119,8 @@ void CmdBuffer::drawFontTriangles(TextureID texture,
                                   std::span<const std::uint32_t> i) {
   draw({.op = Op::FontTriangles, .texture = texture}, fonts_, v, i, 3);
 }
-void CmdBuffer::call(std::shared_ptr<const CmdBuffer> other) {
+void CmdBuffer::call(std::shared_ptr<const CmdBuffer> other,
+                     const StippleMask* mask) {
   if (!other) return;
   std::vector<const CmdBuffer*> pending{other.get()};
   std::unordered_set<const CmdBuffer*> visited;
@@ -131,7 +133,10 @@ void CmdBuffer::call(std::shared_ptr<const CmdBuffer> other) {
     for (const auto& command : current->commands())
       if (command.called) pending.push_back(command.called.get());
   }
-  if (!other->empty())
-    commands_.push_back({.op = Op::Call, .called = std::move(other)});
+  if (other->empty()) return;
+  if (mask) masks_.push_back(*mask);
+  commands_.push_back({.op = Op::Call,
+                       .mask = mask ? static_cast<unsigned>(masks_.size()) : 0,
+                       .called = std::move(other)});
 }
 }  // namespace stars::renderer

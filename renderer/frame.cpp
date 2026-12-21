@@ -64,7 +64,7 @@ class Replay {
     reset();
   }
   Frame result;
-  void run(const CmdBuffer& buffer) {
+  void run(const CmdBuffer& buffer, unsigned maskMode = 0) {
     if (buffer.empty()) return;
     ++result.stats.buffers;
     if (active.size() >= 256 || !active.insert(&buffer).second)
@@ -102,10 +102,14 @@ class Replay {
           lineWidth = c.width;
           break;
         case Op::Call:
-          if (c.called) run(*c.called);
+          if (c.mask) {
+            result.masks.push_back(buffer.masks().at(c.mask - 1));
+            run(*c.called, 7 + static_cast<unsigned>(result.masks.size()));
+          } else if (c.called)
+            run(*c.called, maskMode);
           break;
         default:
-          draw(buffer, c);
+          draw(buffer, c, maskMode);
           break;
       }
     }
@@ -234,7 +238,7 @@ class Replay {
     bm.y -= oy * b.w;
     result.vertices.insert(result.vertices.end(), {ap, am, bm, ap, bm, bp});
   }
-  void draw(const CmdBuffer& buffer, const Command& c) {
+  void draw(const CmdBuffer& buffer, const Command& c, unsigned maskMode) {
     if (!c.vertexCount || !c.indexCount) return;
     auto& stats = result.stats;
     ++stats.drawCalls;
@@ -305,8 +309,9 @@ class Replay {
     }
     const auto count = offset() - first;
     if (!count) return;
-    unsigned mode = c.op == Op::TexturedTriangles ? 1
-                    : c.op == Op::FontTriangles   ? 2
+    unsigned mode = maskMode && c.op == Op::Triangles ? maskMode
+                    : c.op == Op::TexturedTriangles   ? 1
+                    : c.op == Op::FontTriangles       ? 2
                     : c.mode != DrawMode::Solid
                         ? static_cast<unsigned>(c.mode) + 2
                         : 0;

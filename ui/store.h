@@ -26,6 +26,7 @@ struct Profile {
   bool fontSetB = true;
   ColorOverrides colors;
   WxStipple stipple = WxStipple::Standard;
+  CustomStipple customStipple;
   QJsonObject prefSets;
   QJsonObject atpaDirections;
   QJsonObject menuSettings;
@@ -56,6 +57,7 @@ class ProfileStore {
   void setBeaconSymbols(const QString& id, const QJsonObject& symbols) const;
   void setVfrSymbol(const QString& id, std::optional<bool> value) const;
   void setSubsetSymbols(const QString& id, const QStringList& codes) const;
+  void setCustomStipple(const QString& id, const CustomStipple& custom) const;
   void setStipple(const QString& id, WxStipple mode) const;
   void setFontSetB(const QString& id, bool setB) const;
   void setColors(const QString& id, const ColorOverrides& changes) const;

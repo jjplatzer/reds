@@ -50,6 +50,11 @@ class Adaptation {
   }
   void configureSymbols(QStringList codes, QStringList selected,
                         std::function<void(const QStringList&)> save);
+  void configureCustomStipple(const CustomStipple& custom,
+                              std::function<void(const CustomStipple&)> save) {
+    custom_ = custom;
+    saveCustom_ = std::move(save);
+  }
   void configureStipple(WxStipple mode, std::function<void(WxStipple)> change);
   void configureFont(bool setB, std::function<void(bool)> change);
   void open();
@@ -71,6 +76,8 @@ class Adaptation {
   std::function<void(bool)> saveVfrSymbol_;
   QStringList codes_, subsetSymbols_;
   std::function<void(const QStringList&)> saveSymbols_;
+  CustomStipple custom_;
+  std::function<void(const CustomStipple&)> saveCustom_;
   WxStipple stipple_ = WxStipple::Standard;
   std::function<void(WxStipple)> changeStipple_;
   bool setB_ = true;

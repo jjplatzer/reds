@@ -24,6 +24,7 @@
 #include <limits>
 
 #include "scrollbar.h"
+#include "stipple.h"
 #include "theme.h"
 
 namespace stars::ui {
@@ -68,7 +69,7 @@ QWidget* selectorSection(QVBoxLayout* parent, const QString& title,
   auto* layout = section(parent, title);
   layout->setContentsMargins(0, 8, 0, 0);
   auto* selector = new QWidget;
-  auto* segments = new QHBoxLayout(selector);
+  auto* segments = new QGridLayout(selector);
   segments->setContentsMargins(0, 0, 0, 0);
   segments->setSpacing(0);
   auto* group = new QButtonGroup(selector);
@@ -76,13 +77,11 @@ QWidget* selectorSection(QVBoxLayout* parent, const QString& title,
     auto* button = new QPushButton(names[i], selector);
     button->setObjectName(prefix + names[i]);
     button->setAccessibleName(title + " " + names[i]);
-    button->setProperty("segment", i == 0                  ? "first"
-                                   : i == names.size() - 1 ? "last"
-                                                           : "middle");
+    button->setProperty("segment", i % 2 == 0 ? "first" : "last");
     button->setAutoDefault(false);
     button->setCheckable(true);
     group->addButton(button, i);
-    segments->addWidget(button);
+    segments->addWidget(button, i / 2, i % 2);
   }
   group->button(static_cast<int>(selected))->setChecked(true);
   layout->addWidget(selector, 0, Qt::AlignHCenter);
@@ -226,8 +225,22 @@ void Adaptation::open() {
   palette->addWidget(rows);
   auto* stipple = selectorSection(
       sections, "WX Stipple", "wxStipple",
-      {"Standard", "FAA-HF-STD-010A", "HF-STD-010 (Experimental)"}, stipple_,
-      changeStipple_);
+      {"Standard", "FAA-HF-STD-010A", "HF-STD-010 (Experimental)", "Custom"},
+      stipple_, changeStipple_);
+  auto* custom = new StippleEditor(custom_);
+  stipple->layout()->addWidget(custom);
+  auto* chooseCustom = stipple->findChild<QPushButton*>("wxStippleCustom");
+  custom->setVisible(chooseCustom->isChecked());
+  QObject::connect(chooseCustom, &QPushButton::toggled, custom,
+                   &QWidget::setVisible);
+  for (int i = 0; i < 6; ++i) {
+    auto* field = fields.value("WX" + QString::number(i + 1));
+    if (!field) continue;
+    custom->setFill(i, fieldColor(field));
+    QObject::connect(
+        field, &QLineEdit::textChanged, custom,
+        [custom, i, field] { custom->setFill(i, fieldColor(field)); });
+  }
   auto* font = selectorSection(sections, "Font Set", "fontSet", {"A", "B"},
                                setB_, changeFont_);
   auto* alerts = section(sections, "Alerts");
@@ -464,7 +477,7 @@ void Adaptation::open() {
                                            showCode);
         bool hasMatch = hasColors || showAlerts || showDuration || showCode;
         for (auto* selector : {stipple, font}) {
-          const auto choices = selector->findChildren<QPushButton*>();
+          const auto choices = selector->findChild<QButtonGroup*>()->buttons();
           const bool match = std::any_of(
               choices.cbegin(), choices.cend(), [&](const auto* button) {
                 return button->accessibleName().contains(query,
@@ -548,19 +561,24 @@ void Adaptation::open() {
   layout->addWidget(buttons);
   auto inputs = fields.values() + directionFields.values();
   inputs.append(defaultCode);
+  const auto validate = [inputs, buttons, custom, chooseCustom] {
+    const bool valid = std::all_of(
+        inputs.cbegin(), inputs.cend(),
+        [](const auto* edit) { return edit->hasAcceptableInput(); });
+    buttons->button(QDialogButtonBox::Save)
+        ->setEnabled(valid && (!chooseCustom->isChecked() || custom->valid()));
+  };
   for (auto* field : inputs)
-    QObject::connect(field, &QLineEdit::textChanged, dialog, [inputs, buttons] {
-      const bool valid = std::all_of(
-          inputs.cbegin(), inputs.cend(),
-          [](const auto* edit) { return edit->hasAcceptableInput(); });
-      buttons->button(QDialogButtonBox::Save)->setEnabled(valid);
-    });
+    QObject::connect(field, &QLineEdit::textChanged, dialog, validate);
+  QObject::connect(custom, &StippleEditor::validityChanged, dialog, validate);
+  QObject::connect(chooseCustom, &QPushButton::toggled, dialog, validate);
   QObject::connect(buttons, &QDialogButtonBox::rejected, dialog,
                    &QDialog::reject);
   QObject::connect(
       buttons, &QDialogButtonBox::accepted, dialog,
-      [this, fields, positions, directionFields, dialog, vfr, mappings,
+      [this, custom, fields, positions, directionFields, dialog, vfr, mappings,
        listFields, seconds, duration, defaultCode] {
+        if (stipple_ == WxStipple::Custom && !custom->valid()) return;
         QJsonObject beaconSymbols;
         for (int i = 0; i < mappings->count(); ++i) {
           auto* row = mappings->itemAt(i)->widget();
@@ -584,6 +602,10 @@ void Adaptation::open() {
             changes.insert(role.key, value == role.color ? QColor{} : value);
         }
         try {
+          if (custom->valid() && custom_ != custom->value()) {
+            if (saveCustom_) saveCustom_(custom->value());
+            custom_ = custom->value();
+          }
           if (!changes.isEmpty()) {
             auto updated = overrides_;
             applyColorChanges(updated, changes);

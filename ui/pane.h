@@ -38,6 +38,8 @@ class Pane final : public QObject {
                           std::function<void(std::optional<bool>)> save);
   void configureSymbols(QStringList selected,
                         std::function<void(const QStringList&)> save);
+  void configureCustomStipple(const CustomStipple& custom,
+                              std::function<void(const CustomStipple&)> save);
   void configureStipple(WxStipple mode, std::function<void(WxStipple)> save);
   void configureFont(bool setB, std::function<void(bool)> save);
   ~Pane() override;

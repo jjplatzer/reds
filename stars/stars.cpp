@@ -69,6 +69,17 @@ void STARSPane::drawWeather(renderer::CmdBuffer& cb, QSizeF size) const {
     if (!prefs_.displayWeatherLevel[i] || !level.fill) continue;
     cb.setRGB(colors::brightness(palette_.WX[i], prefs_.brightness.weather));
     cb.call(level.fill);
+    if (stipple_ == WxStipple::Custom) {
+      // Replay the existing fill geometry, including all ITWS sublayers.
+      const unsigned slot = customStipple_.levels[i];
+      if (slot && slot <= customStipple_.masks.size()) {
+        cb.setRGB(colors::brightness(
+            renderer::rgbHex(customStipple_.colors[slot - 1]),
+            prefs_.brightness.wxContrast));
+        cb.call(level.fill, &customStipple_.masks[slot - 1]);
+      }
+      continue;
+    }
     const bool experimental = stipple_ == WxStipple::Experimental;
     const auto& stipple = experimental ? level.experimentalStipple
                           : stipple_ == WxStipple::Faa ? level.faaStipple

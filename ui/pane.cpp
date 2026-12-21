@@ -1316,6 +1316,16 @@ void Pane::configureSymbols(QStringList selected,
         impl_->scope->setSubsetSymbols(codes);
       });
 }
+void Pane::configureCustomStipple(
+    const CustomStipple& custom,
+    std::function<void(const CustomStipple&)> save) {
+  impl_->scope->setCustomStipple(custom);
+  impl_->adaptation.configureCustomStipple(
+      custom, [this, save = std::move(save)](const CustomStipple& next) {
+        if (save) save(next);
+        impl_->scope->setCustomStipple(next);
+      });
+}
 void Pane::configureStipple(WxStipple mode,
                             std::function<void(WxStipple)> save) {
   impl_->scope->setStipple(mode);
