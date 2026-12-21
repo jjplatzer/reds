@@ -165,7 +165,7 @@ class STARSPane {
   void setSubsetSymbols(QStringList codes) {
     subsetSymbols_ = std::move(codes);
   }
-  void setFaaStipple(bool enabled) { faaStipple_ = enabled; }
+  void setStipple(WxStipple mode) { stipple_ = mode; }
   bool weatherAvailable(int level) const {
     return weather_[0] && weather_[0]->levels.at(level - 1).fill;
   }
@@ -451,7 +451,7 @@ class STARSPane {
   void drawAtpa(renderer::CmdBuffer&, const Fonts&, QSizeF, float) const;
   qint64 trafficMs_{};
   void drawTraffic(renderer::CmdBuffer&, const Fonts&, QSizeF, float) const;
-  bool faaStipple_ = false;
+  WxStipple stipple_ = WxStipple::Standard;
   WeatherPictures weather_, historyPictures_;
   QElapsedTimer historyTimer_;
   int historyIndex_ = 0;

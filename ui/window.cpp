@@ -264,9 +264,9 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
                     store.setAtpaDirections(id, rules);
                   });
               pane->configureStipple(
-                  profile.faaStipple,
-                  [store = store_, id = profile.id](bool enabled) {
-                    store.setFaaStipple(id, enabled);
+                  profile.stipple,
+                  [store = store_, id = profile.id](WxStipple mode) {
+                    store.setStipple(id, mode);
                   });
               pane->configureFont(profile.fontSetB,
                                   [store = store_, id = profile.id](bool setB) {

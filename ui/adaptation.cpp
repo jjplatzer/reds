@@ -60,10 +60,11 @@ QVBoxLayout* section(QVBoxLayout* parent, const QString& title) {
   layout->addWidget(rule);
   return layout;
 }
+template <typename Choice>
 QWidget* selectorSection(QVBoxLayout* parent, const QString& title,
                          const QString& prefix, const QStringList& names,
-                         bool& selected,
-                         const std::function<void(bool)>& change) {
+                         Choice& selected,
+                         const std::function<void(Choice)>& change) {
   auto* layout = section(parent, title);
   layout->setContentsMargins(0, 8, 0, 0);
   auto* selector = new QWidget;
@@ -71,32 +72,34 @@ QWidget* selectorSection(QVBoxLayout* parent, const QString& title,
   segments->setContentsMargins(0, 0, 0, 0);
   segments->setSpacing(0);
   auto* group = new QButtonGroup(selector);
-  for (int i = 0; i < 2; ++i) {
+  for (int i = 0; i < names.size(); ++i) {
     auto* button = new QPushButton(names[i], selector);
     button->setObjectName(prefix + names[i]);
     button->setAccessibleName(title + " " + names[i]);
-    button->setProperty("segment", i == 0 ? "first" : "last");
+    button->setProperty("segment", i == 0                  ? "first"
+                                   : i == names.size() - 1 ? "last"
+                                                           : "middle");
     button->setAutoDefault(false);
     button->setCheckable(true);
     group->addButton(button, i);
     segments->addWidget(button);
   }
-  group->button(selected)->setChecked(true);
+  group->button(static_cast<int>(selected))->setChecked(true);
   layout->addWidget(selector, 0, Qt::AlignHCenter);
-  QObject::connect(group, &QButtonGroup::idClicked, selector,
-                   [&selected, &change, group, selector, title](int id) {
-                     const bool value = id == 1;
-                     if (value == selected) return;
-                     try {
-                       if (change) change(value);
-                       selected = value;
-                     } catch (const std::exception& error) {
-                       group->button(selected)->setChecked(true);
-                       QMessageBox::warning(selector,
-                                            "Could Not Change " + title,
-                                            QString::fromUtf8(error.what()));
-                     }
-                   });
+  QObject::connect(
+      group, &QButtonGroup::idClicked, selector,
+      [&selected, &change, group, selector, title](int id) {
+        const auto value = static_cast<Choice>(id);
+        if (value == selected) return;
+        try {
+          if (change) change(value);
+          selected = value;
+        } catch (const std::exception& error) {
+          group->button(static_cast<int>(selected))->setChecked(true);
+          QMessageBox::warning(selector, "Could Not Change " + title,
+                               QString::fromUtf8(error.what()));
+        }
+      });
   return layout->parentWidget();
 }
 
@@ -117,9 +120,9 @@ void Adaptation::configureSymbols(
   subsetSymbols_ = std::move(selected);
   saveSymbols_ = std::move(save);
 }
-void Adaptation::configureStipple(bool enabled,
-                                  std::function<void(bool)> change) {
-  faaStipple_ = enabled;
+void Adaptation::configureStipple(WxStipple mode,
+                                  std::function<void(WxStipple)> change) {
+  stipple_ = mode;
   changeStipple_ = std::move(change);
 }
 void Adaptation::configureFont(bool setB, std::function<void(bool)> change) {
@@ -221,9 +224,10 @@ void Adaptation::open() {
     fields.insert(role.key, rgb);
   }
   palette->addWidget(rows);
-  auto* stipple = selectorSection(sections, "WX Stipple", "wxStipple",
-                                  {"Standard", "FAA-HF-STD-010A"}, faaStipple_,
-                                  changeStipple_);
+  auto* stipple = selectorSection(
+      sections, "WX Stipple", "wxStipple",
+      {"Standard", "FAA-HF-STD-010A", "HF-STD-010 (Experimental)"}, stipple_,
+      changeStipple_);
   auto* font = selectorSection(sections, "Font Set", "fontSet", {"A", "B"},
                                setB_, changeFont_);
   auto* alerts = section(sections, "Alerts");

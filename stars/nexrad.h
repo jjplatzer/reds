@@ -7,11 +7,13 @@
 #include "../renderer/builders.h"
 
 namespace stars {
+enum class WxStipple { Standard, Faa, Experimental };
 
 // Immutable per-observation geometry in (longitude, latitude) degrees.
 struct NexradFrame {
   struct Level {
-    std::shared_ptr<const renderer::CmdBuffer> fill, stipple, faaStipple;
+    std::shared_ptr<const renderer::CmdBuffer> fill, stipple, faaStipple,
+        experimentalStipple;
   };
   std::array<Level, 6> levels;
   qint64 observed{};

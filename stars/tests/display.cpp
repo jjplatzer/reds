@@ -252,6 +252,10 @@ class DisplayTest : public QObject {
       QVERIFY(std::abs(points[2].x - (-.15 + .1 * i)) < 1e-5);
       QVERIFY(std::abs(points[2].y + .05) < 1e-5);
       QCOMPARE(bool(level.stipple), i % 3 != 0);
+      QCOMPARE(bool(level.experimentalStipple), i % 2 == 1);
+      if (level.experimentalStipple)
+        QCOMPARE(level.experimentalStipple->commands().front().mode,
+                 DrawMode::StippleFAAHFSTD010A);
       QCOMPARE(bool(level.faaStipple), i % 2 == 1);
       if (level.faaStipple)
         QCOMPARE(level.faaStipple->commands().front().mode,
@@ -291,8 +295,9 @@ class DisplayTest : public QObject {
     prefs.brightness.rangeRings = 0;
     prefs.brightness.weather = 100;
     prefs.brightness.wxContrast = 80;
-    for (bool faa : {false, true, false}) {
-      pane.setFaaStipple(faa);
+    for (auto mode : {WxStipple::Standard, WxStipple::Faa,
+                      WxStipple::Experimental, WxStipple::Standard}) {
+      pane.setStipple(mode);
       const auto picture = native.render(pane, 1);
       for (int i = 0; i < 6; ++i) {
         const auto center =
@@ -303,11 +308,14 @@ class DisplayTest : public QObject {
           for (int y = -14; y < 14; ++y) {
             const auto pixel = picture.pixel(center + QPoint(x, y));
             base += pixel == fill;
-            pattern += pixel == qRgb(204, 204, 204);
+            pattern += pixel == (mode == WxStipple::Experimental
+                                     ? qRgb(0, 0, 0)
+                                     : qRgb(204, 204, 204));
           }
         QCOMPARE(base + pattern, 28 * 28);
         QVERIFY(base > 0);
-        QCOMPARE(pattern > 0, faa ? i % 2 == 1 : i % 3 != 0);
+        QCOMPARE(pattern > 0,
+                 mode != WxStipple::Standard ? i % 2 == 1 : i % 3 != 0);
       }
     }
     prefs.displayWeatherLevel.fill(false);

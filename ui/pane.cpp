@@ -1178,7 +1178,7 @@ Pane::Pane(const QString& title, QObject* parent, const QString& position,
   configureBeaconSymbols({}, {});
   configureVfrSymbol({}, {});
   configureFont(true, {});
-  configureStipple(false, {});
+  configureStipple(WxStipple::Standard, {});
   Impl::windows.emplace(SDL_GetWindowID(p.window), &p);
   connect(&p.timer, &QTimer::timeout, this, [this] {
     try {
@@ -1316,12 +1316,13 @@ void Pane::configureSymbols(QStringList selected,
         impl_->scope->setSubsetSymbols(codes);
       });
 }
-void Pane::configureStipple(bool enabled, std::function<void(bool)> save) {
-  impl_->scope->setFaaStipple(enabled);
+void Pane::configureStipple(WxStipple mode,
+                            std::function<void(WxStipple)> save) {
+  impl_->scope->setStipple(mode);
   impl_->adaptation.configureStipple(
-      enabled, [this, save = std::move(save)](bool selected) {
+      mode, [this, save = std::move(save)](WxStipple selected) {
         if (save) save(selected);
-        impl_->scope->setFaaStipple(selected);
+        impl_->scope->setStipple(selected);
       });
 }
 void Pane::configureFont(bool setB, std::function<void(bool)> save) {

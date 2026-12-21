@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "../stars/ca.h"
+#include "../stars/nexrad.h"
 #include "palette.h"
 
 namespace stars::ui {
@@ -24,7 +25,7 @@ struct Profile {
   QString tcp;
   bool fontSetB = true;
   ColorOverrides colors;
-  bool faaStipple = false;
+  WxStipple stipple = WxStipple::Standard;
   QJsonObject prefSets;
   QJsonObject atpaDirections;
   QJsonObject menuSettings;
@@ -55,7 +56,7 @@ class ProfileStore {
   void setBeaconSymbols(const QString& id, const QJsonObject& symbols) const;
   void setVfrSymbol(const QString& id, std::optional<bool> value) const;
   void setSubsetSymbols(const QString& id, const QStringList& codes) const;
-  void setFaaStipple(const QString& id, bool enabled) const;
+  void setStipple(const QString& id, WxStipple mode) const;
   void setFontSetB(const QString& id, bool setB) const;
   void setColors(const QString& id, const ColorOverrides& changes) const;
   QList<Profile> remove(const QString& id) const;
