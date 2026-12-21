@@ -13,6 +13,7 @@ void STARSPane::configureAlertSite() {
     site->mci.clear();
     site->conflictAck.clear();
     site->acknowledged.clear();
+    site->indicatorAcks.clear();
     site->lowAltitude.clear();
   }
   alertSite_ = site;

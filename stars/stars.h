@@ -276,12 +276,23 @@ class STARSPane {
   bool localConflict(const ConflictPlayback::Pair& pair) const;
   QString mciDefaultCode_ = "0477";
   int alertDuration_ = defaultAlertDurationSeconds;
+  struct IndicatorAck {
+    QString plan, address;
+    qint64 at;
+    bool applies(const net::RadarTrack& track, qint64 ms) const {
+      return track.report.plan && track.report.plan->sfpn == plan &&
+             track.report.address == address && ms >= at &&
+             track.firstMrtMs <= at && track.indicatorSinceMs <= at &&
+             track.associationSinceMs <= at;
+    }
+  };
   struct AlertSite {
     QMap<QString, MciSuppression> mci;
     QMap<ConflictPlayback::Pair, ConflictEvent> conflictAck;
     QMap<QString, LowAltitudeEvent> lowAltitude;
     QSet<QString> inhibited;
     QMap<QString, Acknowledgement> acknowledged;
+    QMap<QString, IndicatorAck> indicatorAcks;
   };
   std::shared_ptr<AlertSite> alertSite_ = std::make_shared<AlertSite>();
   struct SlewSelection {

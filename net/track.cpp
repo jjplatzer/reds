@@ -40,6 +40,20 @@ FlightPlan flightPlan(const Fields& f) {
   p.secondary = f.value("scratchPad2").toUpper();
   p.aircraftType = f.value("acType").toUpper();
   p.category = f.value("category").toUpper();
+  const auto dbi = f.value("dbi");
+  if (!dbi.isEmpty()) {
+    static const QHash<QString, Indicator> indicators{
+        {"OLD", Indicator::Old},
+        {"CX", Indicator::CX},
+        {"FP", Indicator::FP},
+        {"IF", Indicator::IF},
+        {"DM", Indicator::DM},
+        {"AMB", Indicator::Ambiguous},
+        {"NAT", Indicator::NotAcquired},
+        {"AUTO-HANDOFF DISABLE", Indicator::AutoHandoffDisabled}};
+    for (const auto& token : dbi.split(','))
+      p.indicators |= indicators.value(token.trimmed().toUpper());
+  }
   p.rules = f.value("rawFlightRules").toUpper();
   p.runway = f.value("runway").toUpper();
   p.flightRules =
@@ -291,6 +305,8 @@ void Traffic::apply(const TrackReport& r, qint64 receipt, bool history,
   }
   auto it = tracks_.find(key);
   const bool wasAssociated = it != tracks_.end() && it->report.plan.has_value();
+  const auto priorIndicators =
+      wasAssociated ? it->report.plan->indicators : Indicators{};
   if (!r.number.isEmpty()) {
     if (r.mrtMs <= 0 || r.mrtMs <= dropped_.value(key) ||
         (it != tracks_.end() && r.mrtMs < it->report.mrtMs))
@@ -342,6 +358,11 @@ void Traffic::apply(const TrackReport& r, qint64 receipt, bool history,
   else
     target.report.plan.reset();
   const auto& plan = target.report.plan;
+  // Detect even a brief clear/reappearance between two rendered frames.
+  constexpr auto removable =
+      Indicator::CX | Indicator::FP | Indicator::IF | Indicator::DM;
+  if (plan && (plan->indicators & ~priorIndicators & removable))
+    target.indicatorSinceMs = receipt;
   if (wasAssociated != plan.has_value()) target.associationSinceMs = receipt;
   if (!plan) {
     target.owner.clear();

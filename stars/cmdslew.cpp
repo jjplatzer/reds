@@ -34,6 +34,9 @@ bool STARSPane::spcAcknowledged(const net::RadarTrack& track) const {
 Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
   const auto& report = track.report;
   SlewDisplay display;
+  if (const auto ack = alertSite_->indicatorAcks.constFind(report.number);
+      ack != alertSite_->indicatorAcks.cend())
+    display.indicatorsAcknowledged = ack->applies(track, trafficMs_);
   if (!report.plan && !beaconSymbols_.isEmpty() && report.beacon.size() == 4) {
     display.adaptedBeaconSymbol =
         beaconSymbols_.value(report.beacon).toString();
@@ -154,12 +157,18 @@ void STARSPane::pruneSelections() {
     else
       ++it;
   }
-  if (archiveAvailable_)
+  if (archiveAvailable_) {
+    alertSite_->indicatorAcks.removeIf([&](auto it) {
+      if (trafficMs_ < it->at) return false;
+      const auto track = tracks.constFind(it.key());
+      return track == tracks.cend() || !it->applies(*track, trafficMs_);
+    });
     alertSite_->acknowledged.removeIf([&](auto it) {
       if (trafficMs_ < it->at) return false;
       const auto track = tracks.constFind(it.key());
       return track == tracks.cend() || !it->applies(*track, trafficMs_);
     });
+  }
 }
 
 void STARSPane::caTrackCommand(const QString& key) {
@@ -301,6 +310,28 @@ void STARSPane::selectTrack(const QString& key) {
       }
   }
   if (acknowledgedLA || acknowledgedConflict || acknowledgedSPC) return;
+  // Implied remove blinking indicators (TI 6191.409 p. 5-150).
+  if (owned && !track->pending &&
+      !blinkingIndicator(plan->indicators).isEmpty()) {
+    const auto assigned = beaconCode(plan->assignedBeacon);
+    const bool mismatch = !assigned.isEmpty() && assigned != "0000" &&
+                          !r.beacon.isEmpty() && assigned != r.beacon;
+    const bool duplicate =
+        !assigned.isEmpty() && !assigned.endsWith("00") &&
+        std::any_of(traffic_.tracks().cbegin(), traffic_.tracks().cend(),
+                    [&](const auto& other) {
+                      return other.report.number != key &&
+                             other.report.beacon == assigned;
+                    });
+    const auto ack = alertSite_->indicatorAcks.constFind(key);
+    if (!duplicate && !mismatch &&
+        (ack == alertSite_->indicatorAcks.cend() ||
+         !ack->applies(*track, trafficMs_))) {
+      alertSite_->indicatorAcks.insert(key,
+                                       {plan->sfpn, r.address, trafficMs_});
+      return;
+    }
+  }
   if (owned && r.frozen && !track->pending && !plan->suspended) {
     const auto& conflicts = conflictPlayback_.events();
     const bool conflict = std::any_of(

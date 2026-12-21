@@ -6,6 +6,18 @@
 #include "fusion.h"
 
 namespace stars {
+// TI 6191.409 Table 2-12, in priority order. OLD is steady and masks
+// the lower priority indicators, including for implied acknowledgement.
+QString blinkingIndicator(net::Indicators indicators) {
+  using net::Indicator;
+  if (indicators.testFlag(Indicator::Old)) return {};
+  if (indicators.testFlag(Indicator::CX)) return QStringLiteral("CX");
+  if (indicators.testFlag(Indicator::FP)) return QStringLiteral("FP");
+  if (indicators.testFlag(Indicator::IF)) return QStringLiteral("IF");
+  if (indicators.testFlag(Indicator::DM)) return QStringLiteral("DM");
+  return {};
+}
+
 QString specialCondition(const QString& beacon) {
   static const QMap<QString, QString> codes{{"7400", "LL"},
                                             {"7500", "HJ"},
@@ -116,9 +128,13 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
                (*r.altitude >= limits[0] && *r.altitude <= limits[1]));
   if (!d.visible || !level) return d;
 
+  using net::Indicator;
+  const auto indicators = p ? p->indicators : net::Indicators{};
   const auto altitude =
       r.frozen                                           ? QString("ZZ")
       : (t.specialCoast || r.status.startsWith("coast")) ? QString("CST")
+      : indicators.testFlag(Indicator::Ambiguous)        ? QString("AMB")
+      : indicators.testFlag(Indicator::NotAcquired)      ? QString("NAT")
       : radarOnly                                        ? QString("RDR")
       : !r.altitude                                      ? QString("   ")
       : *r.altitude < 0
@@ -180,7 +196,9 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
                           ms >= t.adsbLossMs && ms - t.adsbLossMs < 10000;
   if (lossNotice) left = "ADB";
   if (!full) {
-    d.rows[2] = left.leftJustified(3, ' ', true) + " " + speed;
+    d.rows[2] =
+        left.leftJustified(3, ' ', true) + " " +
+        (indicators.testFlag(Indicator::Old) ? QStringLiteral("OLD") : speed);
     return d;
   }
   d.rows[2] = beaconReadout && !r.beacon.isEmpty() ? r.beacon
@@ -196,7 +214,8 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
     else
       d.rows[2] += QChar(0x80);
   }
-  QString handoff = " ";
+  QString handoff =
+      indicators.testFlag(Indicator::AutoHandoffDisabled) ? "A" : " ";
   if (pending && localTCPs.contains(t.owner) && localTCPs.contains(p->cps) &&
       t.owner != p->cps)
     handoff = p->cps.right(1);
@@ -207,9 +226,21 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
     left = p->secondary;
     handoff = "+";
   }
-  QString right =
-      speed + p->rules.leftJustified(1) + p->category.left(1).leftJustified(1);
-  if (phase != 1) {
+  QString right;
+  if (phase == 1) {
+    // TI 6191.409 Table 2-12. Replace only the speed slot during its
+    // timeshare, leaving the flight rule and category steady.
+    if (indicators.testFlag(Indicator::Old)) {
+      right = "OLD";
+    } else {
+      right = speed;
+      if (!slew.indicatorsAcknowledged) {
+        const auto code = blinkingIndicator(indicators);
+        if (!code.isEmpty()) right = ms / 500 % 2 ? code : QStringLiteral("  ");
+      }
+      right += p->rules.leftJustified(1) + p->category.left(1).leftJustified(1);
+    }
+  } else {
     right =
         p->aircraftType.isEmpty() ? slew.traceAircraftType : p->aircraftType;
     if (p->rnav && !right.isEmpty()) right += "^";
