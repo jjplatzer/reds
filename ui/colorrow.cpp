@@ -24,16 +24,18 @@ class Swatch final : public QPushButton {
  private:
   void paintEvent(QPaintEvent*) override {
     QPainter painter(this);
-    painter.fillRect(rect(), value.isValid() ? value : Qt::white);
+    auto fill = rect();
+    if (hasFocus() || underMouse()) {
+      painter.fillRect(fill, QColor("#F0F0F0"));
+      fill.adjust(2, 2, -2, -2);
+    }
+    painter.fillRect(fill, value.isValid() ? value : Qt::white);
     if (!value.isValid()) {
+      painter.setClipRect(fill);
       painter.setRenderHint(QPainter::Antialiasing);
       painter.setPen(QPen(Qt::red, 2));
       painter.drawLine(0, height(), width(), 0);
     }
-    const bool highlight = hasFocus() || underMouse();
-    painter.setPen(QPen(highlight ? QColor("#F0F0F0") : QColor("#727280"),
-                        highlight ? 2 : 1));
-    painter.drawRect(rect().adjusted(0, 0, -1, -1));
   }
 };
 }  // namespace

@@ -1838,7 +1838,10 @@ class ProfileUiTest : public QObject {
       edit->setCursorPosition(0);
       QTest::keyClicks(edit, "255");
       QCOMPARE(edit->text(), "255,24,25");
-      QCOMPARE(swatch->grab().toImage().pixelColor(4, 4), QColor(255, 24, 25));
+      const auto solid = swatch->grab().toImage();
+      for (int y = 0; y < solid.height(); ++y)
+        for (int x = 0; x < solid.width(); ++x)
+          QCOMPARE(solid.pixelColor(x, y), QColor(255, 24, 25));
     }
     save->click();
     QVERIFY(saved);
