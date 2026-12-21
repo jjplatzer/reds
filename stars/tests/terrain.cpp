@@ -2,11 +2,14 @@
 
 #include <zstd.h>
 
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QtEndian>
 #include <QtTest>
 #include <limits>
 
+#include "aviation/packages.h"
 #include "stars.h"
 
 using stars::aviation::Terrain;
@@ -52,6 +55,62 @@ class TerrainTest : public QObject {
       qunsetenv("STARS_RESOURCES");
     else
       qputenv("STARS_RESOURCES", oldRoot_);
+  }
+  void packages() {
+    QTemporaryDir d;
+    const auto frame = d.filePath("frame");
+    install(frame, tile(399, -761));
+    QFile input(frame);
+    QVERIFY(input.open(QIODevice::ReadOnly));
+    QByteArray data(401 * 4, 0);
+    for (int i = 0; i < 400; ++i)
+      qToLittleEndian<quint32>(401 * 4, data.data() + i * 4);
+    data += input.readAll();
+    qToLittleEndian<quint32>(data.size(), data.data() + 400 * 4);
+    const auto digest =
+        QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex();
+    const auto path = d.filePath("terrain-v1/38_-78.rdem");
+    const auto bad = d.filePath("terrain-v1/38_-80.rdem");
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    int calls = 0;
+    connect(&server, &QTcpServer::newConnection, &server, [&] {
+      auto* socket = server.nextPendingConnection();
+      connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
+        if (!socket->canReadLine()) return;
+        const auto request = socket->readAll();
+        ++calls;
+        const auto body =
+            request.contains("38_-78.rdem") ? data : QByteArray("damaged");
+        socket->write(
+            "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: " +
+            QByteArray::number(body.size()) + "\r\n\r\n" + body);
+        socket->disconnectFromHost();
+      });
+    });
+    QString ready;
+    stars::aviation::TerrainPackages downloads(
+        nullptr, QUrl(QString("http://127.0.0.1:%1/").arg(server.serverPort())),
+        digest + "  38_-78.rdem\n" + digest + "  38_-80.rdem\n",
+        [&](const QString& file) { ready = file; });
+    downloads.request(d.filePath("outside.rdem"));
+    downloads.request(bad);
+    downloads.request(path);
+    downloads.request(path);
+    QTRY_COMPARE(ready, path);
+    QCOMPARE(calls, 2);
+    QVERIFY(!QFile::exists(bad));
+    Terrain dem(d.path());
+    const auto elevation = dem.lookup({-76.09999, 39.99999});
+    QVERIFY(elevation);
+    QCOMPARE(elevation->mean, -100);
+    QVERIFY(!dem.lookup({-78, 38}));
+    QVERIFY(!dem.lookup({-76, 40}));
+    QFile damaged(path);
+    QVERIFY(damaged.open(QIODevice::WriteOnly));
+    damaged.write(data.left(data.size() - 1));
+    damaged.close();
+    QVERIFY(!Terrain(d.path()).lookup({-76.09999, 39.99999}));
   }
   void terrainReadout() {
     const auto config =

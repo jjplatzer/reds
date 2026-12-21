@@ -29,6 +29,7 @@
 #include "../stars/stars.h"
 #include "adaptation.h"
 #include "alertaudio.h"
+#include "aviation/terrain.h"
 #include "displaysettings.h"
 #include "itws.h"
 #include "metar.h"
@@ -1089,6 +1090,7 @@ Pane::Pane(const QString& title, QObject* parent, const QString& position,
                                    position.section('/', 0, 0))) {
   auto& p = *impl_;
   p.scope = std::make_unique<STARSPane>(position, tcp);
+  aviation::Terrain::prefetch(p.scope->center());
   p.itwsSiteId =
       itwsSite(position.section('/', 0, 0), p.scope->positionFacility());
   p.weather = std::make_unique<Weather>(p.scope->artcc());

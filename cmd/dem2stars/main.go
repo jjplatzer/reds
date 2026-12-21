@@ -114,7 +114,14 @@ func run() error {
 	compare := flag.Bool("compare", false, "build and measure all three resolutions")
 	conus := flag.Bool("conus", false, "resume a 3-arcsecond contiguous US build")
 	verify := flag.Bool("verify", false, "verify the entire CONUS set offline")
+	pack := flag.String("pack", "", "package verified CONUS tiles in directory (- for checksums only)")
 	flag.Parse()
+	if *pack != "" {
+		if *compare || *conus || *verify || *step != 3 {
+			return fmt.Errorf("use -pack alone with optional package names")
+		}
+		return packages(*out, *pack, flag.Args())
+	}
 	if *conus || *verify {
 		if flag.NArg() != 0 || *compare || *step != 3 || (*verify && *conus) {
 			return fmt.Errorf("choose either -conus or -verify without IDs or resolution overrides")
