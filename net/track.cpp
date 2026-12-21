@@ -44,14 +44,19 @@ FlightPlan flightPlan(const Fields& f) {
   p.runway = f.value("runway").toUpper();
   p.flightRules =
       f.value("flightRules").toUpper().replace('_', ' ').replace('-', ' ');
+  // The normalized rule controls eligibility. Preserve the adapted raw
+  // letter for display. VFR on top is IFR but excluded from ATPA.
+  if (p.flightRules.isEmpty()) p.flightRules = p.rules;
+  if (p.flightRules == "P") p.flightRules = "VFR ON TOP";
   const auto& rules = p.flightRules;
   p.ifr =
-      p.rules == "I" || rules == "I" || rules == "IFR" || rules == "VFR ON TOP";
-  p.vfr = p.rules == "V" || rules == "V" || rules == "VFR";
+      rules == "I" || rules == "IFR" || rules == "E" || rules == "VFR ON TOP";
+  p.vfr = rules == "V" || rules == "VFR";
   if (p.rules.size() != 1) {
-    p.rules = f.value("flightRules").toUpper();
-    if (p.rules == "VFR") p.rules = "V";
-    if (p.rules != "V" && p.rules != "P" && p.rules != "E") p.rules = " ";
+    p.rules = " ";
+    if (p.vfr) p.rules = "V";
+    if (rules == "VFR ON TOP") p.rules = "P";
+    if (rules == "E") p.rules = "E";
   }
   p.equipmentSuffix = f.value("eqptSuffix").toUpper();
   p.entryFix = f.value("entryFix").toUpper();
@@ -89,12 +94,15 @@ QList<TrackReport> parseTrackReports(const QByteArray& body,
           if (stamp.isValid()) r.sourceMs = stamp.toMSecsSinceEpoch();
         } else if (xml.name() == u"flightPlan")
           r.plan = flightPlan(fields(xml));
-        else if (xml.name() == u"enhancedData")
-          enhanced = fields(xml);
-        else if (xml.name() == u"track") {
+        else if (xml.name() == u"enhancedData") {
+          if (flag(xml.attributes().value("s").toString().trimmed()))
+            xml.skipCurrentElement();
+          else
+            enhanced = fields(xml);
+        } else if (xml.name() == u"track") {
           const auto t = fields(xml);
           r.number = t.value("trackNum");
-          r.pseudo = flag(t.value("pseudo")) || r.number == "0";
+          r.pseudo = flag(t.value("pseudo"));
           if (r.pseudo) r.number.clear();
           const auto adsb = t.value("adsb").toLower();
           if (adsb == "1" || adsb == "true") r.adsb = true;
@@ -129,7 +137,8 @@ QList<TrackReport> parseTrackReports(const QByteArray& body,
       if (r.plan) {
         r.plan->origin = enhanced.value("departureAirport").toUpper();
         r.plan->destination = enhanced.value("destinationAirport").toUpper();
-        r.plan->gufi = enhanced.value("sfdpsGufi", enhanced.value("eramGufi"));
+        r.plan->gufi = enhanced.value("sfdpsGufi");
+        if (r.plan->gufi.isEmpty()) r.plan->gufi = enhanced.value("eramGufi");
       }
       if (!r.number.isEmpty() || r.plan) reports.append(std::move(r));
     } else
@@ -234,11 +243,10 @@ void Traffic::updatePlan(const TrackReport& r, qint64 receipt) {
   if (!p.firstSeen) p.firstSeen = receipt;
   if (fp->vfr && !p.plan.vfr) p.vfrSince = receipt;
   if (fp->suspended && !p.plan.suspended) p.suspendSince = receipt;
-  const auto prior = p.plan;
+  const bool wasSuspended = p.plan.suspended;
+  // Enrichment belongs to this revision. A stale or absent block cannot
+  // establish that an earlier GUFI or airport still applies to this SFPN.
   p.plan = *fp;
-  if (p.plan.origin.isEmpty()) p.plan.origin = prior.origin;
-  if (p.plan.destination.isEmpty()) p.plan.destination = prior.destination;
-  if (p.plan.gufi.isEmpty()) p.plan.gufi = prior.gufi;
   if (r.number.isEmpty()) {
     if (r.pseudo && p.track.isEmpty()) {
       p.pending = true;
@@ -247,8 +255,7 @@ void Traffic::updatePlan(const TrackReport& r, qint64 receipt) {
       p.pendingObservationMs = r.mrtMs ? r.mrtMs : source;
       p.altitude = r.altitude;
     }
-    if (prior.suspended && !fp->suspended && p.track.isEmpty())
-      p.pending = false;
+    if (wasSuspended && !fp->suspended && p.track.isEmpty()) p.pending = false;
   } else {
     p.pending = false;
     if (r.status == "drop") return;
