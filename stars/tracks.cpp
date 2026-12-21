@@ -76,7 +76,10 @@ void STARSPane::resetTraffic() {
   dwellTrack_.clear();
   // The registry retains one site reference. Other open panes may still be
   // displaying an owned SPC that was acknowledged at this workstation.
-  if (alertSite_.use_count() <= 2) alertSite_->acknowledged.clear();
+  if (alertSite_.use_count() <= 2) {
+    alertSite_->acknowledged.clear();
+    alertSite_->indicatorAcks.clear();
+  }
   archiveAvailable_ = false;
   consolidationLine_.clear();
   activeConditions_.clear();
@@ -169,6 +172,7 @@ void STARSPane::updateConflicts() {
 
 void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
   if (ms < trafficMs_ || ms - trafficMs_ > net::Traffic::coastSeconds * 1000) {
+    if (trafficMs_) alertSite_->indicatorAcks.clear();
     conflictPlayback_.clear();
     if (alertSite_.use_count() <= 2) {
       alertSite_->mci.clear();

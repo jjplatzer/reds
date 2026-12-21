@@ -9,6 +9,7 @@ inline const QStringList leaderDirections{"N", "NE", "E", "SE",
                                           "S", "SW", "W", "NW"};
 QString symbolTCP(const QString& tcp);
 QString specialCondition(const QString& beacon);
+QString blinkingIndicator(net::Indicators indicators);
 struct SlewDisplay {
   QString adaptedBeaconSymbol;
   QString readoutIdentity;
@@ -21,6 +22,7 @@ struct SlewDisplay {
   bool lowAltitude = false, lowAltitudeAcknowledged = false,
        msawInhibit = false;
   bool adsIndicators = true;
+  bool indicatorsAcknowledged = false;
   bool taisLeaderDirection = false;
   std::optional<int> direction;
 };

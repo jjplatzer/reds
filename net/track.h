@@ -9,6 +9,19 @@
 #include <optional>
 
 namespace stars::net {
+enum class Indicator : quint16 {
+  Old = 1,
+  CX = 2,
+  FP = 4,
+  IF = 8,
+  DM = 16,
+  Ambiguous = 32,
+  NotAcquired = 64,
+  AutoHandoffDisabled = 128
+};
+Q_DECLARE_FLAGS(Indicators, Indicator)
+Q_DECLARE_OPERATORS_FOR_FLAGS(Indicators)
+
 struct FlightPlan {
   QString sfpn, acid, assignedBeacon, cps, ocr, direction, primary, secondary;
   QString runway, flightRules;
@@ -16,6 +29,7 @@ struct FlightPlan {
   QString entryFix, origin, destination, gufi, equipmentSuffix;
   int assignedAltitude{}, requestedAltitude{};
   bool rnav{}, suspended{}, deleted{}, ifr{}, vfr{};
+  Indicators indicators;
 };
 struct TrackReport {
   QString number, address, status, beacon;
@@ -48,6 +62,7 @@ struct RadarTrack {
   std::optional<bool> adsbSupported;
   qint64 adsbLossMs{};
   bool pending{}, specialCoast{};
+  qint64 indicatorSinceMs{};
 };
 // A flight plan can be received before acquisition and outlive the radar
 // return.

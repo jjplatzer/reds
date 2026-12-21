@@ -1949,6 +1949,40 @@ class RadarTest : public QObject {
     QCOMPARE(symbol("4321"), "*");
   }
 
+  void recordedIndicators() {
+    const auto block = [](QString dbi, int ms = 500, bool full = true) {
+      const auto xml =
+          QString(
+              "<TATrackAndFlightPlan><src>N90</src><record>"
+              "<track><trackNum>5</trackNum><pseudo>0</pseudo><vx>170</"
+              "vx><vy>0</vy>"
+              "<reportedAltitude>5900</reportedAltitude></track>"
+              "<flightPlan><sfpn>8</sfpn><flightRules>E</"
+              "flightRules><category>C</category>"
+              "<acType>A320</acType><scratchPad2>DEF</scratchPad2><dbi>%1</dbi>"
+              "</flightPlan></record></TATrackAndFlightPlan>")
+              .arg(dbi);
+      net::RadarTrack track;
+      track.report = net::parseTrackReports(xml.toUtf8(), "N90").first();
+      track.owner = full ? "2A" : "2B";
+      return datablock(track, "2A", {"2A", "2B"}, {}, colors::tcw, false, false,
+                       false, ms);
+    };
+    QCOMPARE(block("DM,Auto-handoff disable").rows[3], "059ADMEC ");
+    QCOMPARE(block("DM,Auto-handoff disable", 0).rows[3], "059A  EC ");
+    QCOMPARE(block("DM, IF").rows[3], "059 IFEC ");
+    QCOMPARE(block("IF,FP,DM").rows[3], "059 FPEC ");
+    QCOMPARE(block("fp, cx, IF").rows[3], "059 CXEC ");
+    QCOMPARE(block("FP,OLD", 0).rows[3], "059 OLD  ");
+    QCOMPARE(block("FP,OLD", 500, false).rows[2], "059 OLD");
+    QCOMPARE(block("AMB,FP").rows[3], "AMB FPEC ");
+    QCOMPARE(block("NAT,Auto-handoff disable").rows[3], "NATA17EC ");
+    QCOMPARE(block("AMB,DM", 500, false).rows[2], "AMB 17");
+    QCOMPARE(block("NAT", 500, false).rows[2], "NAT 17");
+    QCOMPARE(block("DM,Auto-handoff disable", 2500).rows[3], "DEF+A320 ");
+    QCOMPARE(block("DMX,UNKNOWN").rows[3], "059 17EC ");
+  }
+
   void datablockLayout() {
     net::RadarTrack t;
     auto& r = t.report;
@@ -2342,8 +2376,11 @@ class RadarTest : public QObject {
     const auto rows =
         report(1, "7777", "OWN", "2A", "7777") + report(2, "7500", "", "", "") +
         report(3, "1234", "", "", "") + report(4, "", "OTHER", "2B", "2345") +
-        report(5, "1200", "MISMATCH", "2A", "1234") +
-        report(6, "4567", "", "2B", "") + report(7, "2345", "NOABC", "2A", "") +
+        report(5, "1200", "MISMATCH", "2A", "1234")
+            .replace("</flightPlan>", "<dbi>DM</dbi></flightPlan>") +
+        report(6, "4567", "", "2B", "") +
+        report(7, "2345", "NOABC", "2A", "")
+            .replace("</flightPlan>", "<dbi>FP</dbi></flightPlan>") +
         report(8, "1234", "TRANSFER", "2B", "1234")
             .replace("</flightPlan>", "<ocr>PENDING</ocr></flightPlan>");
     const auto frozen =
@@ -2362,7 +2399,11 @@ class RadarTest : public QObject {
             envelope(2, report(1, "7700", "OWN", "2A", "7777", 2) +
                             report(2, "7600", "", "", "", 2) +
                             report(3, "1234", "NEW", "2B", "1234", 2)) +
-            envelope(4, report(3, "1234", "", "", "", 4)) +
+            envelope(3, report(7, "2345", "NOABC", "2A", "", 3)) +
+            envelope(4, report(3, "1234", "", "", "", 4) +
+                            report(7, "2345", "NOABC", "2A", "", 4)
+                                .replace("</flightPlan>",
+                                         "<dbi>FP</dbi></flightPlan>")) +
             envelope(6, frozen) + envelope(8, suspended) +
             envelope(10, pending) +
             envelope(12, report(7, "7700", "ACCEPTED", "2B", "7700", 12)));
@@ -2460,6 +2501,18 @@ class RadarTest : public QObject {
     QVERIFY(!db(owner, 8).full);
     clickTrack(owner, 5);
     QVERIFY(owner.preview().isEmpty());
+    QVERIFY(db(owner, 5).rows[3].trimmed().isEmpty());
+    // Both positions see the dark blink phase. Only the owner can
+    // acknowledge the transfer failure, and the next slew reads the beacon.
+    other.preferences().quickLook.insert("2A", false);
+    QVERIFY(db(owner, 7).rows[3].trimmed().isEmpty());
+    QVERIFY(db(other, 7).full);
+    QVERIFY(db(other, 7).rows[3].trimmed().isEmpty());
+    clickTrack(owner, 7);
+    QVERIFY(owner.preview().isEmpty());
+    QCOMPARE(db(owner, 7).rows[3].trimmed(), "00");
+    QCOMPARE(db(other, 7).rows[3].trimmed(), "00");
+    other.preferences().quickLook.remove("2A");
     clickTrack(owner, 7);
     QCOMPARE(owner.preview().trimmed(), "NOABC 2345");
     owner.key("F7");
@@ -2502,6 +2555,10 @@ class RadarTest : public QObject {
     QCOMPARE(db(other, 2).rows[0], "RF");
     QTRY_VERIFY((tick(4), !reference.tracks()["3"].report.plan &&
                               db(owner, 3).rows[1] == "1234"));
+    // FP cleared and recurred between playback ticks, so it blinks again.
+    QVERIFY(db(owner, 7).rows[3].trimmed().isEmpty());
+    clickTrack(owner, 7);
+    QCOMPARE(db(owner, 7).rows[3].trimmed(), "00");
     owner.key("F7");
     owner.key("B");
     owner.key("I");
