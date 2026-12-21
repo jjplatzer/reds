@@ -38,6 +38,80 @@ QByteArray row(QString stamp, int sequence, QString writer = "a",
 class TaisTest : public QObject {
   Q_OBJECT
  private slots:
+  void recordTiming() {
+    const auto reports = parseTrackReports(R"(
+      <TATrackAndFlightPlan><src>N90</src>
+        <record><recSeqNum>65535</recSeqNum><recSrc>A</recSrc>
+          <recType>210</recType><recSTARSSrcID>0</recSTARSSrcID>
+          <recSTARSTimestamp>11099610</recSTARSTimestamp>
+          <recSTARSTimeSync>true</recSTARSTimeSync>
+          <recSAFAReceiptTime>2026-12-16T03:04:59.623Z</recSAFAReceiptTime>
+          <recSAFATimeSync>1</recSAFATimeSync>
+          <track><trackNum>7</trackNum><mrtTime>2026-12-16T03:04:58.971Z</mrtTime></track>
+        </record>
+        <record><recSeqNum>0</recSeqNum><recSrc>B</recSrc><recType>200</recType>
+          <recSTARSTimestamp>0</recSTARSTimestamp>
+          <recSTARSTimeSync>0</recSTARSTimeSync><recSAFATimeSync>unknown</recSAFATimeSync>
+          <flightPlan><sfpn>8</sfpn></flightPlan>
+        </record>
+        <record><track><trackNum>9</trackNum></track></record>
+        <record><recSeqNum>bad</recSeqNum><recSTARSTimestamp>86400000</recSTARSTimestamp>
+          <recSAFATimeSync>false</recSAFATimeSync><recSTARSTimeSync>bad</recSTARSTimeSync>
+          <track><trackNum>10</trackNum></track>
+        </record>
+      </TATrackAndFlightPlan>)",
+                                           "N90");
+    QCOMPARE(reports.size(), 4);
+    const auto& first = reports[0];
+    QCOMPARE(first.timing.sequence, std::optional<int>(65535));
+    QCOMPARE(first.timing.starsSourceId, "0");
+    QCOMPARE(first.timing.source, "A");
+    QCOMPARE(first.timing.recordType, 210);
+    QCOMPARE(first.timing.starsTimeOfDay, std::optional<int>(11099610));
+    QCOMPARE(first.sourceMs - first.mrtMs, 652);
+    QCOMPARE(first.safaDelayMs(StarsTimeUnit::Milliseconds),
+             std::optional<int>(13));
+    QVERIFY(!first.safaDelayMs(StarsTimeUnit::Hundredths));
+    const auto& next = reports[1].timing;
+    QCOMPARE(next.sequence, std::optional<int>(0));
+    QCOMPARE(next.source, "B");
+    QCOMPARE(next.recordType, 200);
+    QVERIFY(next.starsSourceId.isEmpty());
+    QCOMPARE(next.starsTimeOfDay, std::optional<int>(0));
+    QCOMPARE(next.starsSync, ClockSync::Unsynchronized);
+    QCOMPARE(next.safaSync, ClockSync::Unknown);
+    const auto& missing = reports[2].timing;
+    QVERIFY(!missing.sequence && !missing.starsTimeOfDay);
+    QCOMPARE(missing.safaSync, ClockSync::Missing);
+    QCOMPARE(missing.starsSync, ClockSync::Missing);
+    const auto& invalid = reports[3].timing;
+    QVERIFY(!invalid.sequence && !invalid.starsTimeOfDay);
+    QCOMPARE(invalid.safaSync, ClockSync::Unsynchronized);
+    QCOMPARE(invalid.starsSync, ClockSync::Unknown);
+  }
+
+  void clockRollover() {
+    TrackReport report;
+    report.timing.starsSync = report.timing.safaSync = ClockSync::Synchronized;
+    report.timing.starsTimeOfDay = 8639999;
+    QVERIFY(!report.safaDelayMs(StarsTimeUnit::Hundredths));
+    report.sourceMs = midnight * 1000 + 15;
+    QCOMPARE(report.safaDelayMs(StarsTimeUnit::Hundredths),
+             std::optional<int>(25));
+    report.timing.starsTimeOfDay = 86399990;
+    QCOMPARE(report.safaDelayMs(StarsTimeUnit::Milliseconds),
+             std::optional<int>(25));
+    report.sourceMs = midnight * 1000 - 5;
+    report.timing.starsTimeOfDay = 0;
+    QCOMPARE(report.safaDelayMs(StarsTimeUnit::Milliseconds),
+             std::optional<int>(-5));
+    report.timing.safaSync = ClockSync::Unknown;
+    QVERIFY(!report.safaDelayMs(StarsTimeUnit::Milliseconds));
+    report.timing.safaSync = ClockSync::Synchronized;
+    report.timing.starsSync = ClockSync::Unsynchronized;
+    QVERIFY(!report.safaDelayMs(StarsTimeUnit::Milliseconds));
+  }
+
   void flightRules() {
     const auto decode = [](QString rule, QString raw) {
       const auto body =
@@ -129,8 +203,9 @@ class TaisTest : public QObject {
                     .arg(track, stamp(receipt));
       const auto body =
           "<TATrackAndFlightPlan><src>N90</src><record><recSAFAReceiptTime>" +
-          stamp(source) + "</recSAFAReceiptTime>" + plan + radar + enhanced +
-          "</record></TATrackAndFlightPlan>";
+          stamp(source) + "</recSAFAReceiptTime><recSeqNum>" +
+          QString::number(100 + receipt) + "</recSeqNum>" + plan + radar +
+          enhanced + "</record></TATrackAndFlightPlan>";
       records += QJsonDocument(QJsonObject{{"facility", "N90"},
                                            {"version", 1},
                                            {"writer", "test"},
@@ -187,6 +262,8 @@ class TaisTest : public QObject {
     QCOMPARE(scope.tracks()["2"].report.plan->acid, "SECOND");
     advance(4);
     QCOMPARE(scope.tracks()["2"].report.plan->acid, "SECOND");
+    QCOMPARE(scope.flightPlans().first().timing.sequence,
+             std::optional<int>(103));
     advance(5);
     QVERIFY(scope.flightPlans().isEmpty());
     QVERIFY(!scope.tracks()["2"].report.plan);
@@ -201,6 +278,12 @@ class TaisTest : public QObject {
     QCOMPARE(scope.tracks()["0"].report.plan->origin, "KJFK");
     QCOMPARE(scope.tracks()["0"].report.plan->destination, "KMIA");
     advance(9);
+    // A plan-only update has its own sequence. It must not retime the radar
+    // hit.
+    QCOMPARE(scope.flightPlans().first().timing.sequence,
+             std::optional<int>(109));
+    QCOMPARE(scope.tracks()["0"].report.timing.sequence,
+             std::optional<int>(108));
     const auto cleared = scope.tracks()["0"].report.plan;
     QVERIFY(cleared && cleared->origin.isEmpty() &&
             cleared->destination.isEmpty() && cleared->gufi.isEmpty());
