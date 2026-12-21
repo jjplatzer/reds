@@ -357,6 +357,9 @@ struct Pane::Impl {
   }
   void openSettings() {
     setMenuOpen(false);
+    adaptation.setPreviewFont(
+        (useFontB ? fontB : fontA)
+            .sizes[scope->preferences().charSize.datablocks]);
     adaptation.open();
   }
   void switchProfile() {
@@ -999,7 +1002,10 @@ struct Pane::Impl {
       forwardEnabled = forward;
       dirty = true;
     }
-    scope->draw(cb, useFontB ? fontB : fontA, w, h, pw, ph, barHeight);
+    const auto& fonts = useFontB ? fontB : fontA;
+    adaptation.setPreviewFont(
+        fonts.sizes[scope->preferences().charSize.datablocks]);
+    scope->draw(cb, fonts, w, h, pw, ph, barHeight);
     auto& overlay = chrome ? *chrome : cb;
     if (!playback.selected()) {
       // VICE's pause overlay sits 95–125 logical pixels below the pane top.

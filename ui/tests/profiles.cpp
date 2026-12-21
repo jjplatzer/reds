@@ -1787,7 +1787,9 @@ class ProfileUiTest : public QObject {
   }
 
   void customWeather() {
+    const stars::Fonts a(false), b(true);
     Adaptation editor;
+    editor.setPreviewFont(b.sizes[1]);
     stars::CustomStipple saved;
     editor.configure(paletteColors(stars::colors::tdw), {}, [](auto, auto) {});
     editor.configureCustomStipple(saved,
@@ -1812,6 +1814,18 @@ class ProfileUiTest : public QObject {
       auto* grid = custom->findChild<QWidget*>("wxGrid");
       QVERIFY(rows && grid);
       QCOMPARE(rows->toPlainText().left(8), "C0000000");
+      for (int width : {490, 845, 490}) {
+        dialog->resize(width, 900);
+        QCoreApplication::processEvents();
+        QTRY_COMPARE(grid->width(), grid->height());
+        QCOMPARE(rows->height(), grid->height());
+        QVERIFY(std::abs(grid->width() - 3 * rows->width()) <= 2);
+        const auto corner = grid->rect().bottomRight() - QPoint(2, 2);
+        QTest::mouseClick(grid, Qt::LeftButton, {}, corner);
+        QVERIFY(rows->toPlainText().endsWith("00000001"));
+        QTest::mouseClick(grid, Qt::RightButton, {}, corner);
+        QVERIFY(rows->toPlainText().endsWith("00000000"));
+      }
       custom->findChild<QPushButton*>("wxClear")->click();
       QTest::mouseClick(grid, Qt::LeftButton, {}, QPoint(2, 2));
       QCOMPARE(rows->toPlainText().left(8), "80000000");
@@ -1822,8 +1836,31 @@ class ProfileUiTest : public QObject {
       rows->setPlainText("BAD");
       QVERIFY(custom->findChild<QLabel*>("wxError")->isVisible());
       rows->setPlainText(QString("11223344\n").repeated(32));
-      custom->findChild<QLineEdit*>("wxHex")->setText("#F08010");
-      QCOMPARE(custom->findChild<QLineEdit*>("wxRGB")->text(), "240, 128, 16");
+      auto* rgb = custom->findChild<QLineEdit*>("wxRGB");
+      auto* textRgb = custom->findChild<QLineEdit*>("wxTextRGB");
+      QCOMPARE(rgb->text(), "255, 255, 255");
+      QCOMPARE(textRgb->text(), "255, 255, 255");
+      rgb->setText("240, 128, 16");
+      textRgb->setText("255, 170, 250");
+      auto* preview = custom->findChild<QWidget*>("wxPreview");
+      for (const auto* fonts : {&a, &b})
+        for (const auto& font : fonts->sizes) {
+          editor.setPreviewFont(font);
+          QImage image(preview->size(), QImage::Format_RGB32);
+          preview->render(&image);
+          int expected = 0, actual = 0;
+          for (int i = 1; i <= 6; ++i) {
+            const auto* glyph = font.glyph('0' + i);
+            for (unsigned y = 0; y < glyph->height; ++y)
+              for (unsigned x = 0; x < glyph->width; ++x)
+                expected += font.pixels[(glyph->y + y) * font.atlasWidth +
+                                        glyph->x + x] != 0;
+          }
+          for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x)
+              actual += image.pixel(x, y) == qRgb(255, 170, 250);
+          QCOMPARE(actual, expected);
+        }
       custom->findChild<QComboBox*>("wxLevel1")->setCurrentIndex(1);
       QCoreApplication::processEvents();
       auto screenshot = qEnvironmentVariable("STARS_CUSTOM_SCREENSHOT");
@@ -1838,6 +1875,7 @@ class ProfileUiTest : public QObject {
     }
     QCOMPARE(saved.masks[0][0], 0x11223344u);
     QCOMPARE(saved.colors[0], 0xf08010u);
+    QCOMPARE(saved.textColor, 0xffaafau);
     QCOMPARE(saved.levels[0], 1u);
   }
   void colorPaletteEditor() {
@@ -2121,6 +2159,7 @@ class ProfileUiTest : public QObject {
     QVERIFY(saved.last().colors.isEmpty());
     stars::CustomStipple custom;
     custom.levels[0] = 6;
+    custom.textColor = 0x123456;
     custom.colors[5] = 0xdead00;
     custom.masks[5][31] = 0xffffffff;
     store.setCustomStipple("legacy", custom);

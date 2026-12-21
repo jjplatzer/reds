@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 
+#include "../renderer/font.h"
 #include "../stars/ca.h"
 #include "../stars/nexrad.h"
 #include "palette.h"
@@ -57,6 +58,7 @@ class Adaptation {
   }
   void configureStipple(WxStipple mode, std::function<void(WxStipple)> change);
   void configureFont(bool setB, std::function<void(bool)> change);
+  void setPreviewFont(const renderer::FontSize& font);
   void open();
 
  private:
@@ -76,6 +78,7 @@ class Adaptation {
   std::function<void(bool)> saveVfrSymbol_;
   QStringList codes_, subsetSymbols_;
   std::function<void(const QStringList&)> saveSymbols_;
+  const renderer::FontSize* previewFont_{};
   CustomStipple custom_;
   std::function<void(const CustomStipple&)> saveCustom_;
   WxStipple stipple_ = WxStipple::Standard;

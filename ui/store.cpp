@@ -125,6 +125,9 @@ QList<Profile> ProfileStore::load() const {
       profile.vfrSymbol = object.value("vfr_symbol").toBool();
     const auto stipple = object.value("wx_stipple");
     profile.customStipple = loadMasks(object.value("wx_masks").toArray());
+    const int textColor = object.value("wx_text_rgb").toInt(0xffffff);
+    if (textColor >= 0 && textColor <= 0xffffff)
+      profile.customStipple.textColor = textColor;
     if (stipple == "custom")
       profile.stipple = WxStipple::Custom;
     else if (stipple == "experimental")
@@ -373,6 +376,7 @@ QList<Profile> ProfileStore::update(
         {"font_set", entry.fontSetB ? "B" : "A"},
         {"colors", colors},
         {"wx_masks", saveMasks(entry.customStipple)},
+        {"wx_text_rgb", int(entry.customStipple.textColor)},
         {"wx_stipple", entry.stipple == WxStipple::Custom ? "custom"
                        : entry.stipple == WxStipple::Experimental
                            ? "experimental"

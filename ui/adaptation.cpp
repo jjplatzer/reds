@@ -128,6 +128,13 @@ void Adaptation::configureFont(bool setB, std::function<void(bool)> change) {
   setB_ = setB;
   changeFont_ = std::move(change);
 }
+void Adaptation::setPreviewFont(const renderer::FontSize& font) {
+  if (previewFont_ == &font) return;
+  previewFont_ = &font;
+  if (!dialog_) return;
+  if (auto* editor = dialog_->findChild<StippleEditor*>())
+    editor->setPreviewFont(previewFont_);
+}
 void Adaptation::open() {
   if (dialog_ && dialog_->isVisible()) {
     dialog_->raise();
@@ -228,6 +235,7 @@ void Adaptation::open() {
       {"Standard", "FAA-HF-STD-010A", "HF-STD-010 (Experimental)", "Custom"},
       stipple_, changeStipple_);
   auto* custom = new StippleEditor(custom_);
+  custom->setPreviewFont(previewFont_);
   stipple->layout()->addWidget(custom);
   auto* chooseCustom = stipple->findChild<QPushButton*>("wxStippleCustom");
   custom->setVisible(chooseCustom->isChecked());

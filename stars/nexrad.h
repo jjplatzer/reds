@@ -12,8 +12,9 @@ enum class WxStipple { Standard, Faa, Experimental, Custom };
 struct CustomStipple {
   std::array<renderer::StippleMask, 6> masks{
       renderer::lightMask, renderer::denseMask, renderer::squareMask};
-  std::array<std::uint32_t, 6> colors{0xffffff, 0xffffff, 0,
+  std::array<std::uint32_t, 6> colors{0xffffff, 0xffffff, 0xffffff,
                                       0xffffff, 0xffffff, 0xffffff};
+  std::uint32_t textColor = 0xffffff;  // Preview level numbers only.
   // Zero is solid. Slots A through F are numbered 1 through 6.
   std::array<unsigned, 6> levels{0, 1, 2, 0, 1, 2};
   bool operator==(const CustomStipple&) const = default;
