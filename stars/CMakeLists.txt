@@ -13,6 +13,7 @@ add_library(stars_scope STATIC
     ../aviation/cifp.cpp
     ../aviation/finals.cpp
     ../aviation/terrain.cpp ../aviation/terrain.h
+    ../aviation/packages.cpp ../aviation/packages.h
     tools.cpp
     lists.cpp
     font.cpp font.h

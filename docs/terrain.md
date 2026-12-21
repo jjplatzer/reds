@@ -1,10 +1,33 @@
 # Terrain for STARS playback and track-quality research
 
-REDS can compile the contiguous US or selected one-degree tiles from the public USGS 3D Elevation
-Program (3DEP) one-arcsecond product. The desktop reader works offline.
-The generated files are external research inputs and are excluded from Git
-and the application bundle. They support the optional terrain check for
-the [primary-only indication](track-quality.md#primary-only-indication).
+REDS downloads elevation data from the [terrain-v1 release](https://github.com/jjplatzer/reds/releases/tag/terrain-v1).
+Opening a scope requests its center square. The terrain readout and
+[primary-only indication](track-quality.md#primary-only-indication) request
+additional squares when needed. Panes share a single background download
+queue. GitHub receives the square name. No aircraft identifiers are sent.
+
+The 264 packages cover the contiguous US and DC. Alaska, Hawaii and US
+territories are outside this release. A regular 2° grid lets facilities
+share coverage without duplicating data along ARTCC boundaries. Names give
+the southwest corner in signed degrees. For example, `38_-78.rdem` covers
+38° ≤ latitude < 40° and −78° ≤ longitude < −76°.
+
+On macOS, downloads persist in
+`~/Library/Application Support/STARS/terrain/terrain-v1/`. The app checks
+SHA-256 against its bundled manifest before atomically installing each file.
+Cached squares work offline. To reclaim space or replace a damaged package,
+quit REDS and remove that file. While a download is pending or unavailable,
+the terrain check stays inactive and the readout returns `ILL RANGE`.
+Retry the command after download. Failed requests can retry on demand
+after a minute.
+
+## Manual installation
+
+For offline use, copy selected release assets into the directory above
+and check them against `resources/geo/terrain-v1.sha256`. Existing loose
+tiles take precedence. Setting `STARS_RESOURCES` disables downloads and
+selects the `terrain` directory under that root. The following instructions
+are for local builds from the USGS 3D Elevation Program (3DEP).
 
 Install the directory containing `v1` as `terrain` in the STARS local
 application data directory. On macOS, with a compiled dataset in this
@@ -15,8 +38,7 @@ mkdir -p "$HOME/Library/Application Support/STARS"
 ln -s "$PWD/resources/terrain" "$HOME/Library/Application Support/STARS/terrain"
 ```
 
-If `STARS_RESOURCES` is set, REDS reads `terrain` under that resource
-root instead. The reader caches both successful and missing tiles.
+The reader caches both successful and missing tiles.
 
 ## Terrain readout
 
@@ -134,6 +156,25 @@ separators), the source SHA-256 and the original TIFF name. This protects
 against accidental corruption. It does not authenticate the dataset or
 guarantee uniform source dates. The manual Actions artifact remains
 limited to regional batches to avoid multi-GB CI artifacts.
+
+## Building release packages
+
+After `build/dem2stars -verify` succeeds, generate the packages and
+manifest from the same verified directory. Keep the published version
+immutable. Use a new version and matching application manifest for updates.
+
+```sh
+mkdir -p build/terrain-v1
+build/dem2stars -pack build/terrain-v1 > build/terrain-v1/SHA256SUMS
+awk '{print $2"  "$3}' resources/terrain/v1/3/sources/*.sha256 > build/terrain-v1/SOURCES.sha256
+(cd build/terrain-v1 && shasum -a 256 -c SHA256SUMS)
+```
+
+Use `-pack -` to print only the checksums, or append individual package
+names to build a batch. Each file begins with 401 little-endian uint32
+absolute offsets. The 400 cells run west to east, then south to north.
+Consecutive offsets delimit each original compressed RDEM frame. Equal
+offsets mark missing coverage. Only the requested frame is read and decoded.
 
 ## Format and limitations
 

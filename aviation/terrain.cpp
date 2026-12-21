@@ -2,6 +2,7 @@
 
 #include <zstd.h>
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
@@ -11,9 +12,63 @@
 #include <stdexcept>
 #include <utility>
 
+#include "packages.h"
+
 namespace stars::aviation {
 namespace {
 constexpr int header = 16, record = 6;
+
+QByteArray readPackage(const QString& directory, int south, int west,
+                       qint64 bound, TerrainPackages* downloads) {
+  // Shift longitude before dividing so western longitudes round down.
+  const int x = (west + 1800) % 20, y = south % 20;
+  const auto path =
+      QDir(directory).filePath(QStringLiteral("terrain-v1/%1_%2.rdem")
+                                   .arg((south - y) / 10)
+                                   .arg((west - x) / 10));
+  QFile file(path);
+  if (!file.open(QIODevice::ReadOnly)) {
+    if (downloads) downloads->request(path);
+    return {};
+  }
+  if (!file.seek((20 * y + x) * 4)) return {};
+  const auto offsets = file.read(8);
+  if (offsets.size() != 8) return {};
+  const auto begin = qFromLittleEndian<quint32>(offsets.constData());
+  const auto end = qFromLittleEndian<quint32>(offsets.constData() + 4);
+  if (begin < 401 * 4 || end <= begin || end - begin > bound ||
+      end > file.size() || !file.seek(begin))
+    return {};
+  return file.read(end - begin);
+}
+}  // namespace
+
+void Terrain::prefetch(QPointF center) {
+  if (!qEnvironmentVariableIsEmpty("STARS_RESOURCES")) return;
+  auto& dem = installed();
+  if (!dem.packages_) {
+    QFile sums(":/resources/geo/terrain-v1.sha256");
+    if (!sums.open(QIODevice::ReadOnly)) return;
+    dem.packages_ = new TerrainPackages(
+        qApp,
+        QUrl("https://github.com/jjplatzer/reds/releases/download/terrain-v1/"),
+        sums.readAll(), [](const QString& path) {
+          // Only expire misses in the newly available (or retryable) square.
+          const auto name = QFileInfo(path).baseName();
+          const int y = name.section('_', 0, 0).toInt() * 10;
+          const int x = name.section('_', 1, 1).toInt() * 10 + 1800;
+          auto& cache = installed().cache_;
+          for (int row = y; row < y + 20; ++row) {
+            for (int col = x; col < x + 20; ++col) {
+              const int key = row * 3600 + col;
+              if (auto* entry = cache.object(key); entry && entry->isEmpty())
+                cache.remove(key);
+            }
+          }
+        });
+    dem.cache_.clear();
+  }
+  dem.lookup(center);
 }
 
 Terrain& Terrain::installed() {
@@ -42,10 +97,13 @@ QByteArray Terrain::load(int south, int west) const {
                                .arg(step_)
                                .arg(south)
                                .arg(west)));
-  if (!file.open(QIODevice::ReadOnly)) return {};
   const auto size = header + record * side_ * side_;
   const auto bound = static_cast<qint64>(ZSTD_compressBound(size));
-  const auto frame = file.read(bound + 1);
+  QByteArray frame;
+  if (file.open(QIODevice::ReadOnly))
+    frame = file.read(bound + 1);
+  else if (step_ == 3)
+    frame = readPackage(directory_, south, west, bound, packages_);
   if (frame.isEmpty() || frame.size() > bound ||
       ZSTD_getFrameContentSize(frame.constData(), frame.size()) !=
           static_cast<size_t>(size) ||
