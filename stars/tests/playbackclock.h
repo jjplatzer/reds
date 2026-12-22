@@ -33,7 +33,8 @@ struct PlaybackClock {
   }
 
   static void seed(TaisCache& cache, qint64 start, QString mode,
-                   TaisCache* recorded = nullptr) {
+                   TaisCache* recorded = nullptr,
+                   QMap<qint64, qint64>* availability = nullptr) {
     QMap<qint64, std::shared_ptr<TaisWindow>> windows;
     // Keep the first seed deliveries inside the available archive. Losing
     // one would change firstMrtMs for the lifetime of a long-lived track.
@@ -58,11 +59,16 @@ struct PlaybackClock {
         auto receipt = d.receivedNs / 1000000;
         qint64 newest = 0;
         const auto reports = parseTrackReports(d.body, d.facility);
-        const bool source = mode == "stars" || mode == "safa";
+        const bool source = mode == "stars" || mode == "safa" || availability;
         const auto candidate =
-            source ? sourceTime(reports, d.receivedNs, mode == "stars")
+            source ? sourceTime(reports, d.receivedNs, mode != "safa")
                    : d.receivedNs;
         const auto effective = std::max(prior, candidate);
+        if (availability) {
+          // Duplicate receipts cannot identify a unique source delivery.
+          auto& stamp = (*availability)[d.receivedNs];
+          stamp = stamp ? d.receivedNs : effective;
+        }
         for (const auto& r : reports) {
           if (recorded && second == start && receipt < start * 1000 + 240000) {
             std::cout << "clock " << (d.receivedNs - effective) / 1000000 << " "

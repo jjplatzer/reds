@@ -58,6 +58,10 @@ func (r *result) load(file string) {
 		}
 		switch f[0] {
 		case "state":
+			if len(f) == 8 {
+				r.causes["advanced"] += n(f[6])
+				r.causes["positionDiff"] += n(f[7])
+			}
 			for i, key := range []string{"shared", "recordedOnly", "trialOnly", "pendingDiff", "ownerDiff"} {
 				r.causes[key] += n(f[i+1])
 			}
@@ -88,7 +92,7 @@ func (r *result) load(file string) {
 			r.ids[key] = a
 			r.count += n(f[2])
 			r.held += n(f[3])
-		case "delay", "onset":
+		case "delay", "onset", "largeStep":
 			add(f[0], v(1))
 		case "denied":
 			r.causes["denied"+f[1]]++
@@ -181,7 +185,7 @@ func compare(dirs []string) {
 		}
 		slices.Sort(keys)
 		for _, k := range keys {
-			if strings.HasPrefix(k, "clock") || k == "delay" || k == "onset" || mode == "recorded" || k == "jump" || k == "duration" || k == "cpu" || k == "wall" {
+			if strings.HasPrefix(k, "clock") || k == "largeStep" || k == "delay" || k == "onset" || mode == "recorded" || k == "jump" || k == "duration" || k == "cpu" || k == "wall" {
 				fmt.Println(mode, k, r.series[k].summary())
 			}
 		}

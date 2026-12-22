@@ -13,7 +13,7 @@ func TestClockSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	z := gzip.NewWriter(f)
-	if _, err := z.Write([]byte("clock 500 1 0 1 -1 0\nclock 300 0 0 0 90 1\nclock 40 0 1 0 100 0\nstate 4 2 3 1 0\n")); err != nil {
+	if _, err := z.Write([]byte("clock 500 1 0 1 -1 0\nclock 300 0 0 0 90 1\nclock 40 0 1 0 100 0\nstate 4 2 3 1 0 2 1\n")); err != nil {
 		t.Fatal(err)
 	}
 	if err := z.Close(); err != nil {
@@ -26,6 +26,7 @@ func TestClockSummary(t *testing.T) {
 	r.load(f.Name())
 	if len(r.series["clockAge"]) != 2 || len(r.series["clockPendingAge"]) != 0 ||
 		r.series["clockNewAge"][0] != 90 || r.series["clockDropAdvance"][0] != 40 ||
+		r.causes["advanced"] != 2 || r.causes["positionDiff"] != 1 ||
 		r.causes["watermark"] != 1 || r.causes["trialOnly"] != 3 || r.causes["ownerDiff"] != 0 {
 		t.Fatal(r)
 	}
