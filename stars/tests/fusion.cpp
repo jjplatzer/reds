@@ -922,6 +922,35 @@ class FusionTest : public QObject {
       }
     }
   }
+  void sourceClock() {
+    using net::PlaybackClock;
+    constexpr qint64 base = 20000LL * 86400000;
+    constexpr qint64 receipt = (base + 500) * 1000000;
+    net::TrackReport a;
+    a.timing.starsSync = a.timing.safaSync = net::ClockSync::Synchronized;
+    a.sourceMs = base + 20;
+    a.timing.starsTimeOfDay = 86400000 - 10;
+    QCOMPARE(PlaybackClock::sourceTime({a}, receipt, true),
+             (base - 10) * 1000000);
+    QCOMPARE(PlaybackClock::sourceTime({a}, receipt, false),
+             a.sourceMs * 1000000);
+    auto b = a;
+    b.mrtMs = base + 100;
+    QCOMPARE(PlaybackClock::sourceTime({b, a}, receipt, true),
+             b.mrtMs * 1000000);
+    b.mrtMs = base + 501;
+    QCOMPARE(PlaybackClock::sourceTime({a, b}, receipt, true), receipt);
+    b = a;
+    b.timing.starsTimeOfDay = 2000;
+    QCOMPARE(PlaybackClock::sourceTime({a, b}, receipt, true), receipt);
+    b = a;
+    b.timing.starsSync = net::ClockSync::Missing;
+    QCOMPARE(PlaybackClock::sourceTime({a, b}, receipt, true), receipt);
+    b.timing.safaSync = net::ClockSync::Missing;
+    QCOMPARE(PlaybackClock::sourceTime({a, b}, receipt, false), receipt);
+    constexpr auto late = receipt + 30000000000LL;
+    QCOMPARE(PlaybackClock::sourceTime({a}, late, true), late);
+  }
   void continuityReplay() {
     using namespace net::adsb;
     using namespace net::adsb::test;
@@ -937,19 +966,26 @@ class FusionTest : public QObject {
     if (!limit) limit = 256;
     QVERIFY(limit > 0 && limit <= 1024);
     opts.maxConsumers = std::max(512, limit);
-    PlaybackTrial::populate(opts, tmp, at.date());
+    const bool pair = qEnvironmentVariableIsSet("STARS_CLOCK_PAIR");
+    if (!pair) PlaybackTrial::populate(opts, tmp, at.date());
     Service service(opts);
     auto policy = qEnvironmentVariable("STARS_POLICY");
     bool preload =
         policy == "ready" || policy == "combined" || policy == "prepared";
-    net::TaisCache cache(qEnvironmentVariable("STARS_SITE", "N90"),
-                         {directory, {}});
+    const auto site = qEnvironmentVariable("STARS_SITE", "N90");
+    net::TaisCache cache(site, {directory, {}});
+    net::TaisCache recorded(site, {directory, {}});
+    net::Traffic reference;
+    const net::TrackRecoveries empty;
+    if (pair)
+      QVERIFY(policy == "recorded" || policy == "stars" || policy == "safa");
     if (!policy.isEmpty())
-      net::PlaybackClock::seed(cache, at.toSecsSinceEpoch(), policy);
+      net::PlaybackClock::seed(cache, at.toSecsSinceEpoch(), policy,
+                               pair ? &recorded : nullptr);
     net::Traffic traffic;
     Fusion fusion;
     fusion.setMode(ReconstructionMode::Hz2);
-    fusion.setAssistance(true, &service, this);
+    fusion.setAssistance(!pair, &service, this);
     auto& scheduler = PlaybackTrial::configure(
         fusion, limit, qEnvironmentVariable("STARS_RANK"),
         qEnvironmentVariableIntValue("STARS_LEAD"));
@@ -968,7 +1004,9 @@ class FusionTest : public QObject {
     QMap<int, int> reasons;
     QElapsedTimer timer;
     auto begin = std::clock();
-    for (int k = 0; k < 600; ++k) {
+    // Two adjacent windows leave 300 s of warm-up and 180 s of
+    // lookahead plus the maximum 30 s source-clock advance.
+    for (int k = 0; k < (pair ? 180 : 600); ++k) {
       auto t = at.toMSecsSinceEpoch() + 500 * k;
       timer.start();
       auto cpu = std::clock();
@@ -978,6 +1016,7 @@ class FusionTest : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(cache.ready(), 60000);
       }
       for (int pass = 0; pass < (preload ? 8 : 3); ++pass) {
+        if (pair) reference.advance(recorded, t, &empty);
         auto changed = traffic.advance(cache, t, &fusion.recoveries());
         fusion.update(cache.snapshots(), traffic.fusionCandidates(), t, 5,
                       changed);
@@ -989,6 +1028,24 @@ class FusionTest : public QObject {
                   << double(std::clock() - cpu) / CLOCKS_PER_SEC << " "
                   << traffic.tracks().size() << "\n";
         if (k < 60 || k >= 540) continue;
+        if (pair) {
+          QVERIFY(reference.processedThrough(t) && traffic.processedThrough(t));
+          // Compare actual visible generations and handoff states, including
+          // plan-only updates. Repeated PENDING records are not new handoffs.
+          int shared = 0, pending = 0, owner = 0;
+          for (const auto& a : reference.tracks()) {
+            const auto b = traffic.tracks().constFind(a.report.number);
+            if (b == traffic.tracks().cend() || a.firstMrtMs != b->firstMrtMs)
+              continue;
+            ++shared;
+            pending += a.pending != b->pending;
+            owner += a.owner != b->owner;
+          }
+          std::cout << "state " << shared << " "
+                    << reference.tracks().size() - shared << " "
+                    << traffic.tracks().size() - shared << " " << pending << " "
+                    << owner << "\n";
+        }
         int pending = 0;
         waits.removeIf(
             [&](auto it) { return !scheduler.state.contains(it.key()); });
@@ -1079,7 +1136,7 @@ class FusionTest : public QObject {
             << holds << clamps << missing << stats.diskHits << stats.diskMisses
             << stats.indexBytes;
     QCOMPARE(stats.requests, 0);
-    QVERIFY(fusion.counts().accepted > 0);
+    if (!pair) QVERIFY(fusion.counts().accepted > 0);
   }
   void localAssistance() {
     const auto directory = qEnvironmentVariable("STARS_FUSION_TEST_DIR"),

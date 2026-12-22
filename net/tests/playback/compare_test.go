@@ -1,9 +1,35 @@
 package main
 
 import (
+	"compress/gzip"
+	"os"
 	"strings"
 	"testing"
 )
+
+func TestClockSummary(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "timing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	z := gzip.NewWriter(f)
+	if _, err := z.Write([]byte("clock 500 1 0 1 -1 0\nclock 300 0 0 0 90 1\nclock 40 0 1 0 100 0\nstate 4 2 3 1 0\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	r := result{causes: map[string]int{}, series: map[string]series{}}
+	r.load(f.Name())
+	if len(r.series["clockAge"]) != 2 || len(r.series["clockPendingAge"]) != 0 ||
+		r.series["clockNewAge"][0] != 90 || r.series["clockDropAdvance"][0] != 40 ||
+		r.causes["watermark"] != 1 || r.causes["trialOnly"] != 3 || r.causes["ownerDiff"] != 0 {
+		t.Fatal(r)
+	}
+}
 
 func TestWitnessRequiresCleanMotion(t *testing.T) {
 	points := []position{{0, 0, 40, true}, {1000, .001, 40, true}, {3000, .003, 40, true}}

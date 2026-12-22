@@ -44,7 +44,7 @@ func main() {
 			continue
 		}
 		switch f[0] {
-		case "delay", "audit", "onset", "terminal", "deletion", "tick":
+		case "state", "clock", "delay", "audit", "onset", "terminal", "deletion", "tick":
 			fmt.Println(s.Text())
 		case "PASS":
 			pass = pass || strings.Contains(s.Text(), "continuityReplay")
