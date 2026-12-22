@@ -1,8 +1,23 @@
 # Does the STARS clock change playback?
 
-PR #258 preserves source timing for diagnostics. Production still applies
-deliveries in recorder order and uses MRT for measurement geometry. This
-experiment changes the availability clock only on private replay copies.
+Production applies deliveries in recorder order and uses MRT for measurement
+geometry. In ADS-B-assisted reconstruction, the last point of a continuous
+run can now start a validated recovery at its STARS time. The recorded
+track must already exist and match that run and address. The first point
+of a run always waits for receipt. The original 60 s successor receipt
+limit and ordinary segment checks still apply.
+
+The index stores a bounded motion lead per observation and a readiness time
+per run. A delivery waits for its newest measurement and all preceding
+deliveries in source order. The preceding archive window's watermark is
+reapplied when cached rows are reused. Unknown or unsynchronized clocks,
+ambiguous time units, source times over 30 s old or in the future, and
+disagreement with SAFA over 1 s fall back to recorder time.
+
+Early recovery changes the displayed motion only. Traffic receives recovery
+evidence only after it has the actual anchor. Track generation, receipt
+timestamps, handoffs, ownership and expiration remain on the recorded
+timeline. Original mode and TAIS-only reconstruction are unchanged.
 
 ## Where the clocks diverge
 
@@ -119,7 +134,7 @@ distribution reports count followed by mean, median, P95 and P99.
 ## Split clock with ADS-B
 
 Does earlier access to motion data help if receipt time still controls
-the displayed population? Repeat the three arms below on the same UTC
+the displayed population? Repeat the four arms below on the same UTC
 intervals as above, this time with ADS-B enabled. Each replay uses an
 isolated offline fixture. Let outstanding decode jobs settle before
 scoring each half-second tick. The production 256-interest cap, identity
@@ -135,10 +150,13 @@ positions rather than real-time download latency or GPU rendering.
   successor receipt. Only the recorded instance supplies recovery
   decisions to Traffic. The trial never feeds a projected position,
   timestamp or velocity back into the report, flight plan or archive.
+- **Production** activates the existing recovery path directly when the
+  run's last anchor becomes available for motion. No substituted track
+  reports, duplicate runs or second Fusion instance ship in the app.
 
 The test compares visible track numbers, first MRT, pending handoff and
 owner against a simultaneous recorded replay at every scored tick.
-Split fails on any mismatch. Count potential stationary seconds and
+Split and production fail on any lifecycle mismatch. Count potential stationary seconds and
 completed resumes using the original screen. Also count every move
 over 205 m in 500 ms (410 m/s) on the same eligible track, including
 jumps without a preceding hold. This is a diagnostic threshold only.
@@ -148,12 +166,15 @@ jumps without a preceding hold. This is a diagnostic threshold only.
 | N90 Dec 15 13 | Recorded | 5,693 | 159 | 0 | — | 0 |
 | N90 Dec 15 13 | STARS | 5,692 | 154.5 | 0 | — | 0 |
 | N90 Dec 15 13 | Split | 5,693 | 159 | 0 | — | 0 |
+| N90 Dec 15 13 | Production | 5,693 | 159 | 0 | — | 0 |
 | N90 Dec 16 19 | Recorded | 7,389.5 | 364.5 | 14 | 2,401 | 14 |
 | N90 Dec 16 19 | STARS | 7,505 | 252 | 4 | 2,592 | 6 |
 | N90 Dec 16 19 | Split | 7,389.5 | 304 | 5 | 913 | 5 |
+| N90 Dec 16 19 | Production | 7,389.5 | 304 | 5 | 913 | 5 |
 | MIA Dec 16 19 | Recorded | 15,653.5 | 2,074 | 87 | 2,023 | 90 |
 | MIA Dec 16 19 | STARS | 15,974.5 | 1,261.5 | 27 | 1,728 | 19 |
 | MIA Dec 16 19 | Split | 15,653.5 | 1,681 | 52 | 1,786 | 45 |
+| MIA Dec 16 19 | Production | 15,653.5 | 1,680 | 51 | 1,786 | 45 |
 
 N90 had 61 of 130 eligible addresses indexed on Dec 15 and 182 of 182
 on Dec 16. MIA had 391 of 395 on Dec 16. Every indexed trace downloaded
@@ -180,14 +201,19 @@ positions. Peak eligible demand reached 297 addresses against 256
 subscriptions. Full-day trace availability cannot eliminate that limit.
 
 Across the three samples, all 66,624 visible half-second track ticks
-matched on the lifecycle checks under split. Moving the entire clock at
+matched on the lifecycle checks under split and production. Moving the entire clock at
 MIA changed pending state on 110 ticks and owner on 70, even among the
 16,333 ticks with matching generations. Lower holds under that policy
 come with a different displayed population.
 
-**Recommendation.** Keep production on recorder time. Test earlier
-activation of already validated recovery paths within recorded runs
-on more dates before considering integration. Both delayed samples
+Production and split chose the same reconstruction method on every row.
+Coordinates at 1e-7 degree precision differed only on 39 held ticks at N90
+and 24 at MIA (maximum separation 22.9 and 39.4 m, rounded up). The app
+maintains its existing last-displayed position through receipt latency.
+Split samples its separate motion engine only after Traffic settles for
+the tick. One MIA resume counted in split did not occur in production.
+
+**Scope of the evidence.** Both delayed samples
 share one minute on one date. The intervals condition on that traffic.
 A smaller count of stationary ticks or large steps cannot establish
 physical accuracy. The positions depend on the same ADS-B evidence
@@ -208,7 +234,7 @@ set -euo pipefail
 go build -o build/hold ./net/tests/holdout
 go build -o build/clock-reduce ./net/tests/playback
 export STARS_CONTINUITY_DIR="$PWD/build/study/classify" STARS_CLOCK_PAIR=1
-export STARS_COMPARE="recorded stars split"
+export STARS_COMPARE="recorded stars split production"
 for spec in N90-15-13 N90-16-19 MIA-16-19; do
   IFS=- read -r site day hour <<< "$spec"
   export STARS_SITE=$site STARS_FUSION_TEST_AT="2026-12-${day}T${hour}:05:00Z"

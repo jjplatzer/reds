@@ -33,6 +33,13 @@ The new model cannot open a gap. On rejection use that original path,
 then the existing TAIS-only interpolation where available. Leave unavailable
 recoveries unavailable. Original playback is unchanged.
 
+The [motion clock](tais-timing.md) can start drawing a validated recovery
+before the final anchor in the current run reaches the recorder. It uses
+the synchronized STARS time corroborated by SAFA, bounded below by the
+latest measurement in the delivery. The receiver still controls run
+boundaries and track lifetime. Only a delivered anchor can supply a
+recovery decision to Traffic.
+
 For [5,20) and [30,60] seconds of measurement separation, require receipt
 at or after the second measurement, at least 1 m displacement and a usable
 interior ground velocity. Revalidate the bracket with ADS-B times shifted

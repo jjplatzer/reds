@@ -59,7 +59,7 @@ struct TrackReport {
   std::optional<FlightPlan> plan;
   std::optional<double> verticalRate;  // Reported feet per minute.
   RecordTiming timing;
-  // Signed SAFA receipt minus STARS creation, for diagnostics only.
+  // Signed SAFA receipt minus STARS creation for synchronized records.
   std::optional<int> safaDelayMs(StarsTimeUnit unit) const;
 };
 QList<TrackReport> parseTrackReports(const QByteArray& body,

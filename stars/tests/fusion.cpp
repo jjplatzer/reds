@@ -438,11 +438,15 @@ class FusionTest : public QObject {
   }
   void recoverDelayedTrack_data() {
     QTest::addColumn<bool>("seek");
-    QTest::newRow("playing") << false;
-    QTest::newRow("seek into gap") << true;
+    QTest::addColumn<bool>("synchronized");
+    QTest::newRow("playing") << false << false;
+    QTest::newRow("seek into gap") << true << false;
+    QTest::newRow("early motion") << false << true;
+    QTest::newRow("seek into early motion") << true << true;
   }
   void recoverDelayedTrack() {
     QFETCH(bool, seek);
+    QFETCH(bool, synchronized);
     using namespace net::adsb;
     using namespace net::adsb::test;
     QTemporaryDir dir;
@@ -466,12 +470,25 @@ class FusionTest : public QObject {
     QVERIFY(options.disk.store(index.traceKey(index.entries.front()), day, gz));
 
     QByteArray records;
-    for (const auto& d :
+    for (auto d :
          {measured(6, 10, {}, "abc123"), measured(12, 10, {}, "abc123"),
           measured(34, 11, {}, "abc123"), measured(44, 10, {}, "abc123"),
           measured(50, 10, {}, "abc123")}) {
       auto time = QDateTime::fromMSecsSinceEpoch(d.receivedNs / 1000000,
                                                  QTimeZone::utc());
+      if (d.receivedNs == (base + 22000) * 1000000) {
+        auto source = time.addSecs(-3);
+        d.body.replace(
+            "<record>",
+            QString("<record><recSTARSTimestamp>%1</recSTARSTimestamp>"
+                    "<recSTARSTimeSync>%2</recSTARSTimeSync>"
+                    "<recSAFAReceiptTime>%3</recSAFAReceiptTime>"
+                    "<recSAFATimeSync>1</recSAFATimeSync>")
+                .arg(source.time().msecsSinceStartOfDay())
+                .arg(int(synchronized))
+                .arg(source.addMSecs(25).toString(Qt::ISODateWithMs))
+                .toUtf8());
+      }
       records += QJsonDocument(
                      QJsonObject{{"version", 1},
                                  {"facility", "N90"},
@@ -501,6 +518,19 @@ class FusionTest : public QObject {
       bool changed = t.advance(cache, ms, &f.recoveries());
       f.update(cache.snapshots(), t.fusionCandidates(), ms, 4, changed);
     };
+    if (!seek || synchronized) {
+      const auto first = seek ? 19 : 18;
+      QTRY_VERIFY(
+          (tick(first), f.display("7") && f.context("7")->trace ==
+                                              Surveillance::Trace::Available));
+      if (!seek) QCOMPARE(f.display("7")->position, point(12));
+      tick(19);
+      QVERIFY(f.display("7"));
+      QVERIFY(QLineF(f.display("7")->position, point(synchronized ? 19 : 12))
+                  .length() < 1e-8);
+      QVERIFY(f.recoveries().isEmpty());
+      QCOMPARE(t.tracks()["7"].report.mrtMs, base + 6000);
+    }
     if (!seek) {
       QTRY_VERIFY((tick(25), f.recoveries().contains("7")));
       QVERIFY(t.tracks().contains("7"));
@@ -1016,10 +1046,11 @@ class FusionTest : public QObject {
     PlaybackTrial::Motion motion;
     Fusion control;
     control.setMode(ReconstructionMode::Hz2);
+    PlaybackTrial::recordedControl(control);
     control.setAssistance(pair && assisted, &service, this);
     if (pair)
-      QVERIFY(split || policy == "recorded" || policy == "stars" ||
-              policy == "safa");
+      QVERIFY(split || policy == "production" || policy == "recorded" ||
+              policy == "stars" || policy == "safa");
     if (!policy.isEmpty())
       net::PlaybackClock::seed(cache, at.toSecsSinceEpoch(), policy,
                                pair ? &recorded : nullptr,
@@ -1027,6 +1058,7 @@ class FusionTest : public QObject {
     net::Traffic traffic;
     Fusion fusion;
     fusion.setMode(ReconstructionMode::Hz2);
+    if (pair && policy != "production") PlaybackTrial::recordedControl(fusion);
     fusion.setAssistance(assisted, &service, this);
     auto& scheduler = PlaybackTrial::configure(
         fusion, limit, qEnvironmentVariable("STARS_RANK"),
@@ -1117,7 +1149,7 @@ class FusionTest : public QObject {
                     << reference.tracks().size() - shared << " "
                     << traffic.tracks().size() - shared << " " << pending << " "
                     << owner << " " << motion.advances << " " << moved << "\n";
-          if (split) {
+          if (split || policy == "production") {
             QCOMPARE(shared, reference.tracks().size());
             QCOMPARE(shared, traffic.tracks().size());
             QCOMPARE(pending + owner, 0);

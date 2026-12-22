@@ -8,6 +8,7 @@
 
 namespace stars {
 struct PlaybackTrial {
+  static void recordedControl(Fusion& f) { f.receiptOnly_ = true; }
   static bool settled(const Fusion& f) {
     return std::ranges::none_of(f.interests_, [](const auto& interest) {
       return interest.trace == Surveillance::Trace::Pending;

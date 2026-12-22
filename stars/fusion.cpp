@@ -10,7 +10,29 @@
 
 namespace {
 Q_LOGGING_CATEGORY(fusionLog, "stars.fusion")
+
+// Keep a delivery atomic. The observed millisecond clock must agree with
+// synchronized SAFA time. Rev E also permits an ambiguous reading near
+// midnight, where we conservatively wait for recorder receipt.
+qint64 motionTime(const QList<stars::net::TrackReport>& reports,
+                  qint64 receiptMs) {
+  using stars::net::StarsTimeUnit;
+  qint64 latest = 0;
+  for (const auto& r : reports) {
+    const auto delay = r.safaDelayMs(StarsTimeUnit::Milliseconds);
+    if (!delay || std::abs(*delay) > 1000) return receiptMs;
+    if (auto other = r.safaDelayMs(StarsTimeUnit::Hundredths);
+        other && *other != *delay && std::abs(*other) <= 1000)
+      return receiptMs;
+    const auto source = r.sourceMs - *delay;
+    if (source > receiptMs ||
+        receiptMs - source > stars::net::Traffic::coastSeconds * 1000)
+      return receiptMs;
+    latest = std::max({latest, source, r.mrtMs});
+  }
+  return latest && latest <= receiptMs ? latest : receiptMs;
 }
+}  // namespace
 namespace stars {
 void Fusion::clearInterests() {
   if (trial_) trial_->state.clear();
@@ -249,6 +271,7 @@ void Fusion::index(QPromise<Index>& work,
   QMap<QString, State> states;
   constexpr qint64 toleranceMs = 2000;
   QMultiHash<qint64, const Measurement*> candidates;
+  qint64 priorWindowMs = 0;
   for (auto window = snapshots.cbegin(); window != snapshots.cend(); ++window) {
     if (work.isCanceled()) return;
     if (window != snapshots.cbegin() &&
@@ -266,10 +289,16 @@ void Fusion::index(QPromise<Index>& work,
     auto parsed = previous.value(window.key());
     if (parsed.source != window.value()) {
       auto rows = std::make_shared<Measurements>();
+      qint64 watermark = 0;
       for (const auto& d : window.value()->events) {
         if (work.isCanceled()) return;
-        if (!d.root.isEmpty() && d.root != "TATrackAndFlightPlan") continue;
+        const auto receipt = (d.receivedNs + 999999) / 1000000;
+        if (!d.root.isEmpty() && d.root != "TATrackAndFlightPlan") {
+          watermark = std::max(watermark, receipt);
+          continue;
+        }
         const auto reports = net::parseTrackReports(d.body, d.facility);
+        watermark = std::max(watermark, motionTime(reports, receipt));
         // An unreadable track delivery can conceal a second detection.
         // Preserve the gap in the cached rows without adding a radar point.
         if (reports.isEmpty() && d.root == "TATrackAndFlightPlan")
@@ -286,10 +315,11 @@ void Fusion::index(QPromise<Index>& work,
                         r.newTrack,
                         r.status.startsWith("coast"),
                         r.frozen,
-                        anonymousReturn(r)});
+                        anonymousReturn(r),
+                        quint16(std::max<qint64>(0, receipt - watermark))});
         }
       }
-      parsed = {window.value(), rows};
+      parsed = {window.value(), rows, watermark};
     }
     result.windows.insert(window.key(), parsed);
     for (const auto& m : *parsed.measurements) {
@@ -393,11 +423,21 @@ void Fusion::index(QPromise<Index>& work,
         endRun();
         runs.append(Run{});
       }
-      runs.last().points.append(&m);
+      // Reapply the preceding window's ordering constraint even when these
+      // rows came from the parse cache. Never advance an acquisition or
+      // look through an intervening change of address.
+      auto& run = runs.last();
+      const auto delivered = (m.receiptNs + 999999) / 1000000;
+      run.motionReadyMs = join && state.address == m.address
+                              ? std::max({run.motionReadyMs, priorWindowMs,
+                                          delivered - m.leadMs})
+                              : delivered;
+      run.points.append(&m);
       state.lastMrt = time;
       state.address = m.address;
       state.continuous = state.mayDrop = true;
     }
+    priorWindowMs = std::max(priorWindowMs, parsed.watermarkMs);
   }
   // Veto ambiguous returns across track numbers. Index only the rare
   // candidates by time bucket. Never link tracks or transfer ownership.
@@ -644,12 +684,17 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
                     net::TrackRecovery::maxDurationMs)
       next = nullptr;
     const net::Reconstruction* recovery = nullptr;
-    if (assisted_ && next && last->anchor.timeMs == r.mrtMs) {
+    const bool delivered = last->anchor.timeMs == r.mrtMs;
+    const bool early = !receiptOnly_ && last->address == r.address &&
+                       match->motionReadyMs <= epoch &&
+                       last->receiptNs > playbackMs * 1000000;
+    if (assisted_ && next && (delivered || early)) {
       auto key = net::adsb::normalizeIcao(r.address);
       auto interest = key ? interests_.find(*key) : interests_.end();
       if (interest != interests_.end()) {
-        auto day =
-            QDateTime::fromMSecsSinceEpoch(r.mrtMs, QTimeZone::utc()).date();
+        auto day = QDateTime::fromMSecsSinceEpoch(last->anchor.timeMs,
+                                                  QTimeZone::utc())
+                       .date();
         if (auto slice = interest->slices.value(day)) {
           const auto receipt = next->receiptNs / 1000000;
           if (interest->recoveryStart != last) {
@@ -658,7 +703,8 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
                 last->anchor, next->anchor, receipt, *slice);
           }
           if (interest->recovery) recovery = &*interest->recovery;
-          if (recovery)
+          // An early path can move the symbol, never extend the lifetime.
+          if (recovery && delivered)
             recoveries_.insert(
                 r.number, {r.address, r.mrtMs, next->anchor.timeMs, receipt});
         }
@@ -714,7 +760,8 @@ bool Fusion::update(const net::TaisCache::Snapshots& snapshots,
     const auto sample = [&](qint64 when,
                             bool countSample = true) -> std::optional<QPointF> {
       const auto& points = match->points;
-      if (recovery && when >= r.mrtMs && when <= next->receiptNs / 1000000)
+      if (recovery && when >= last->anchor.timeMs &&
+          when <= next->receiptNs / 1000000)
         return recovery->at(when);
       if (when < track.firstMrtMs || when > points.last()->anchor.timeMs)
         return {};
