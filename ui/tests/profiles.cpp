@@ -79,6 +79,9 @@ class ProfileUiTest : public QObject {
     QFile file(directory.filePath("feeds.jsonl"));
     QWidget empty;
     addCommunicationsSearch(new QVBoxLayout(&empty), file.fileName());
+    QVERIFY(empty.findChild<QLabel*>("feedCount")->isHidden());
+    empty.findChild<QLineEdit*>("communicationsSearch")->setText("KSFO");
+    QVERIFY(!empty.findChild<QLabel*>("feedCount")->isHidden());
     QVERIFY(
         empty.findChild<QLabel*>("feedCount")->text().contains("No LiveATC"));
     QVERIFY(file.open(QIODevice::WriteOnly));
@@ -96,8 +99,14 @@ invalid
     auto* list = window.findChild<QListView*>("feedList");
     QVERIFY(search && list);
     auto* model = list->model();
-    QCOMPARE(model->rowCount(), 3);
+    QCOMPARE(model->rowCount(), 0);
+    QVERIFY(list->isHidden());
+    QVERIFY(window.findChild<QLabel*>("feedCount")->isHidden());
+    search->setText("  ");
+    QCOMPARE(model->rowCount(), 0);
+    QVERIFY(list->isHidden());
     search->setText("KOAK 135650");
+    QVERIFY(!list->isHidden());
     QCOMPARE(model->rowCount(), 1);
     QCOMPARE(model->index(0, 0).data(Qt::UserRole).toString(), "bay");
     for (const auto& query :
@@ -114,7 +123,9 @@ invalid
     search->setText("jfk 135650");
     QCOMPARE(model->rowCount(), 0);
     search->clear();
-    QCOMPARE(model->rowCount(), 3);
+    QCOMPARE(model->rowCount(), 0);
+    QVERIFY(list->isHidden());
+    QVERIFY(window.findChild<QLabel*>("feedCount")->isHidden());
   }
 
   void communicationsChannelSources() {
@@ -134,8 +145,9 @@ invalid
     addCommunicationsSearch(new QVBoxLayout(&window), file.fileName());
     auto* search = window.findChild<QLineEdit*>("communicationsSearch");
     auto* model = window.findChild<QListView*>("feedList")->model();
-    QCOMPARE(model->rowCount(), 4);
-    QVERIFY(window.findChild<QLabel*>("feedCount")->text().endsWith("3"));
+    search->setText("a");
+    QCOMPARE(model->rowCount(), 3);
+    QVERIFY(window.findChild<QLabel*>("feedCount")->text().endsWith("2"));
     search->setText("126625");
     QCOMPARE(model->rowCount(), 1);
     QVERIFY(model->index(0, 0).data().toString().contains("from title"));
