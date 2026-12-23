@@ -139,6 +139,7 @@ invalid
 {"mount_id":"shared","title":"East","frequencies":[{"frequency":"118.9"}]}
 {"mount_id":"shared","title":"West","frequencies":[{"frequency":"120.5"}]}
 {"mount_id":"shared","title":"Backup 125.1"}
+{"mount_id":"misc","title":"Other","frequencies":[{"frequency":"41.900"},{"frequency":"469.5875"}]}
 )");
     file.close();
     QWidget window;
@@ -156,6 +157,9 @@ invalid
     QVERIFY(model->index(0, 0).data().toString().contains("278.800"));
     search->setText("West 118900 120.5");
     QCOMPARE(model->rowCount(), 1);
+    search->setText("41.9 4695875");
+    QCOMPARE(model->rowCount(), 1);
+    QVERIFY(model->index(0, 0).data().toString().contains("469.5875"));
     for (const auto& stale : QStringList{"121800", "124250", "125100"}) {
       search->setText(stale);
       QCOMPARE(model->rowCount(), 0);

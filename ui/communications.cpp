@@ -40,7 +40,7 @@ Feed parseFeed(const QJsonObject& row) {
       !feed.title.startsWith(airport, Qt::CaseInsensitive))
     feed.title.prepend(airport + "  ·  ");
   feed.search = feed.title + ' ' + feed.mount;
-  static const QRegularExpression mhz("^[0-9]{3}(?:[.][0-9]{1,3})?$");
+  static const QRegularExpression mhz("^[0-9]{2,3}(?:[.][0-9]{1,4})?$");
   for (const auto& channel : row["frequencies"].toArray()) {
     const auto f = channel.toObject();
     const auto value = f["frequency"].toString().trimmed();
@@ -134,7 +134,7 @@ class FeedModel final : public QAbstractListModel {
         text.simplified().toCaseFolded().split(' ', Qt::SkipEmptyParts);
     QStringList names, frequencies;
     static const QRegularExpression channel(
-        "^[0-9]{3}(?:[.][0-9]{0,3}|[0-9]{1,3})?$");
+        "^(?:[0-9]{2,3}[.][0-9]{0,4}|[0-9]{3,7})$");
     for (auto term : terms) {
       if (channel.match(term).hasMatch()) {
         if (term.size() > 3 && !term.contains('.')) term.insert(3, '.');

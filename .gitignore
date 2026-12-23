@@ -73,3 +73,10 @@ coverage.out
 # Locally generated USGS elevation data
 /resources/terrain/
 /dem2stars
+
+# Local communications catalogue and saved browser pages
+feeds.jsonl
+feeds.jsonl.*
+*.[mM][hH][tT]
+*.[mM][hH][tT][mM][lL]
+*.webarchive
