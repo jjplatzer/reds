@@ -4,7 +4,28 @@ import (
 	"encoding/xml"
 	"io"
 	"strings"
+
+	"solace.dev/go/messaging/pkg/solace/message/sdt"
 )
+
+// GetProperties returns a freshly decoded map. Keep only JMSDD Rev E
+// scalar properties so unrelated broker metadata never enters the archive.
+func taisHeaders(props sdt.Map) sdt.Map {
+	for key, value := range props {
+		switch key {
+		case "msgType", "version", "timestamp", "tracon", "srcTracon", "srcVersion",
+			"sendTo", "blockAtFAA", "msgSeqID", "globalID", "mex", "starsTime",
+			"starsSeqNum", "starsSourceID", "starsTimeSync", "safaRcvTimestamp",
+			"safaTimeSync", "persistent", "timeline", "ttl", "pubNode":
+			switch value.(type) {
+			case string, bool, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
+				continue
+			}
+		}
+		delete(props, key)
+	}
+	return props
+}
 
 // Only inspect direct children. Most messages have src before the first
 // record, so parsing stops before the large track and flight-plan sections.

@@ -90,6 +90,7 @@ func (q *queue) record(in incoming) (int, error) {
 	if q.feed == ITWS {
 		return size, q.disk.weather(&d, m.GetProperties())
 	}
+	d.Headers = taisHeaders(m.GetProperties())
 	return size, q.disk.write(d.Received, []string{d.Facility}, &d)
 }
 

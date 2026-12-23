@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"solace.dev/go/messaging/pkg/solace/message/sdt"
 )
 
 const (
@@ -36,6 +37,7 @@ type metadata struct {
 
 type delivery struct {
 	metadata
+	Headers  sdt.Map `json:"headers,omitempty"`
 	Root     *string `json:"root"`
 	Facility string  `json:"facility"`
 	Encoding string  `json:"encoding"`
