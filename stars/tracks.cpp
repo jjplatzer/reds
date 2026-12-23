@@ -85,6 +85,8 @@ void STARSPane::resetTraffic() {
   activeConditions_.clear();
   spcTones_.clear();
   readoutPlans_.clear();
+  readoutTrack_.clear();
+  trackText_.clear();
   traffic_.reset();
   ghostSelections_.clear();
   ghostHits_.clear();
@@ -179,6 +181,8 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
       alertSite_->conflictAck.clear();
     }
     readoutPlans_.clear();
+    readoutTrack_.clear();
+    trackText_.clear();
     fusion_.reset();
     spcTones_.clear();
     msawSync_.reset();
@@ -217,6 +221,7 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
   if (automaticConsolidation_ && (changed || wasAvailable != archiveAvailable_))
     updateConsolidation();
   atpa_.update(traffic_.tracks(), changed);
+  if (changed && !readoutTrack_.isEmpty()) updateTrackReadout();
   if (changed || ms / 1000 != listSecond_ || archiveAvailable_ != wasAvailable)
     updateConflicts();
   updateMsaw(changed);

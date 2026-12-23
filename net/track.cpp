@@ -3,6 +3,7 @@
 #include <QHash>
 #include <QXmlStreamReader>
 #include <QtConcurrentRun>
+#include <algorithm>
 #include <cmath>
 
 #include "tais.h"
@@ -45,6 +46,18 @@ FlightPlan flightPlan(const Fields& f) {
   FlightPlan p;
   p.sfpn = f.value("sfpn");
   p.acid = f.value("acid").toUpper();
+  const auto ecid = f.value("ECID").toUpper();
+  const auto digit = [](QChar c) { return c >= '0' && c <= '9'; };
+  const auto alnum = [&](QChar c) {
+    return digit(c) || (c >= 'A' && c <= 'Z');
+  };
+  // The JMSDD sentinel FFF also fails the required leading digit.
+  if (ecid.size() == 3 && digit(ecid[0]) && alnum(ecid[1]) && alnum(ecid[2]))
+    p.ecid = ecid;
+  const auto time = f.value("ptdTime");
+  if (time.size() == 4 && std::all_of(time.cbegin(), time.cend(), digit) &&
+      time.first(2).toInt() < 24 && time[2] < '6')
+    p.ptdTime = time;
   p.cps = f.value("cps").toUpper();
   p.ocr = f.value("ocr").toUpper().replace('_', ' ');
   p.direction = f.value("lld").toUpper();

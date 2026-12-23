@@ -224,7 +224,10 @@ class STARSPane {
   bool abcDirection_ = false;
   QList<std::pair<QString, qint64>> readoutPlans_;
   QString readoutIdentifier_;
-  void selectFlightPlan(const QString& identifier, const QString& track = {});
+  QString readoutTrack_, trackText_;
+  qint64 readoutFirstMrt_{};
+  void updateTrackReadout();
+  void selectReadout(const QString& identifier, const QString& track = {});
   QString flightPlanReadout() const;
   QStringList pendingAtpaLines_;
   QString nextAtpaPage();

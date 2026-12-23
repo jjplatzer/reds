@@ -110,6 +110,7 @@ bool Dcb::key(const QString& key) {
 
 QString STARSPane::preview() const {
   if (dcb_.adjusting() || dcb_.page() == Dcb::Page::Pref) return dcb_.preview();
+  if (!trackText_.isEmpty()) return trackText_;
   if (!readoutPlans_.isEmpty()) return flightPlanReadout();
   if (mode_ == Mode::Restriction) return response_ + "\nRESTR AREA\n" + input_;
   if (mode_ == Mode::Min) return response_ + "\nMIN\n" + input_;
@@ -162,6 +163,8 @@ QString STARSPane::closestTrack(QPointF mouse, QSizeF size) const {
 }
 void STARSPane::slew(QPointF mouse, QSizeF size) {
   readoutPlans_.clear();
+  readoutTrack_.clear();
+  trackText_.clear();
   // TI 6191.409 §6.23 selects the cursor position even over a target.
   // REDS has USGS ground elevations, not the site's adapted MSAW mosaic.
   if (mode_ == Mode::Multi && input_ == "ZT") {
@@ -181,8 +184,8 @@ void STARSPane::slew(QPointF mouse, QSizeF size) {
     }
     return;
   }
-  if (mode_ == Mode::Multi && input_ == "D") {
-    selectFlightPlan({}, closestTrack(mouse, size));
+  if (mode_ == Mode::Multi && (input_ == "D" || input_ == "Z")) {
+    selectReadout({}, closestTrack(mouse, size));
     return;
   }
   if (mode_ == Mode::Multi && input_ == "P") {
@@ -299,6 +302,8 @@ bool STARSPane::keyboardKey(const QString& id) {
 }
 
 bool STARSPane::key(const QString& key) {
+  readoutTrack_.clear();
+  trackText_.clear();
   if (key == "Ctrl+F2") {
     toggleCenter();
     return true;
@@ -448,8 +453,9 @@ bool STARSPane::key(const QString& key) {
     response_.clear();
     return true;
   }
-  if (mode_ == Mode::Multi && input_.startsWith('D')) {
-    selectFlightPlan(input_.mid(1).trimmed());
+  if (mode_ == Mode::Multi &&
+      (input_.startsWith('D') || input_.startsWith('Z'))) {
+    selectReadout(input_.mid(1).trimmed());
     return true;
   }
   if (mode_ == Mode::Multi && input_.startsWith("ADS")) {

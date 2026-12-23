@@ -1171,9 +1171,12 @@ class RadarTest : public QObject {
     };
     const auto rows =
         record("1", "EAST", "-74.1", "150",
-               "<lld>W</lld><category>F</category>") +
+               "<lld>W</lld><category>F</category><ECID>00P</"
+               "ECID><ptdTime>0012</ptdTime>") +
         record("2", "WEST", "-73.9", "-150", "") +
-        record("3", "SUSP", "", "", "<suspended>true</suspended>") +
+        record("3", "SUSP", "", "",
+               "<suspended>true</suspended><ptdTime>2359</ptdTime>")
+            .replace("<type>A", "<type>P") +
         record("4", "PENDING", "", "", "<flightRules>VFR</flightRules>")
             .replace("<record>",
                      "<record><track><pseudo>true</pseudo><lat>40</"
@@ -1203,6 +1206,7 @@ class RadarTest : public QObject {
     later["body"] =
         "<TATrackAndFlightPlan><src>N90</src>" +
         record("7", "ALPHA", "", "", "<flightRules>VFR</flightRules>") +
+        record("1", "EAST", "", "", "<ECID>123</ECID>") +
         "</TATrackAndFlightPlan>";
     QTemporaryDir dir;
     net::test::part(
@@ -1256,8 +1260,19 @@ class RadarTest : public QObject {
       click(pos);
     };
     const auto target = point("1");
+    f7click("Z", target);
+    const auto info = pane.preview();
+    QVERIFY2(info.startsWith("TK:1 HD:"), qPrintable(info));
+    QVERIFY(info.endsWith("SF/E/T/A:1/00P//EAST"));
+    QCOMPARE(command("ZEAST"), info);
+    QVERIFY(command("ZWEST").endsWith("SF/E/T/A:2///WEST"));
+    QVERIFY(command("ZPENDING").startsWith("ILL TRK"));
+    QVERIFY(command("Z1234").startsWith("ILL TRK"));
+    QVERIFY(command("DSUSP").contains("P2359 R170"));
     f7click("D", target);
     QVERIFY(pane.preview().startsWith("EAST B738/F 1234 2A"));
+    QVERIFY(pane.preview().contains("A0012 KJFK"));
+    QVERIFY(!pane.preview().contains("00P"));
     pane.key("Enter");
     QVERIFY(pane.preview().isEmpty());
     QVERIFY(command("DPENDING").startsWith("PENDING B738"));
@@ -1323,8 +1338,10 @@ class RadarTest : public QObject {
     QVERIFY(
         !pane.trackDatablock(reference.tracks()["1"]).rows[3].contains("R170"));
 
+    QCOMPARE(command("ZEAST"), info);
     QTRY_VERIFY((tick((sec + 11) * 1000),
                  pane.systemListText("TV").join(' ').contains("ALPHA")));
+    QVERIFY(pane.preview().endsWith("SF/E/T/A:1/123//EAST"));
     pane.preferences().lists["TV"].lines = 10;
     QJsonObject list{{"showTitle", false},
                      {"numbers", false},
@@ -1347,6 +1364,11 @@ class RadarTest : public QObject {
     pane.preferences().lists["TV"].position = {.4, .6};
     pane.setVfrList({{"x", 20}});
     QCOMPARE(pane.preferences().lists["TV"].position, QPointF(.4, .6));
+    const auto last = pane.preview();
+    tick((sec + 35) * 1000);
+    QCOMPARE(pane.preview(), last);
+    tick(sec * 1000);
+    QVERIFY(pane.preview().isEmpty());
   }
 
   void restrictionCommands() {

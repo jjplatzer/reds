@@ -1,8 +1,11 @@
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QTimeZone>
+#include <cmath>
+#include <numbers>
 #include <tuple>
 
+#include "radar/magnetic.h"
 #include "stars.h"
 
 namespace stars {
@@ -84,8 +87,8 @@ QString altitude(std::optional<int> feet) {
 }
 }  // namespace
 
-void STARSPane::selectFlightPlan(const QString& identifier,
-                                 const QString& track) {
+void STARSPane::selectReadout(const QString& identifier, const QString& track) {
+  const bool info = input_.startsWith('Z');
   static const QRegularExpression syntax("^[A-Z0-9]{1,8}$");
   if (!identifier.isEmpty() && !syntax.match(identifier).hasMatch()) {
     response_ = "FORMAT";
@@ -95,17 +98,38 @@ void STARSPane::selectFlightPlan(const QString& identifier,
   const auto& plans = traffic_.flightPlans();
   bool numeric = false;
   const int number = identifier.toInt(&numeric);
-  for (auto it = plans.cbegin(); it != plans.cend(); ++it) {
+  QString selected = track;
+  for (auto it = plans.cbegin();
+       it != plans.cend() && !(info && identifier.isEmpty()); ++it) {
     const auto& p = *it;
     const QString identity = it.key() + '@' + QString::number(p.firstSeen);
-    if (identifier.isEmpty() ? !track.isEmpty() && p.track == track
-                             : p.plan.acid == identifier ||
-                                   p.plan.assignedBeacon == identifier ||
-                                   (numeric && identifier.size() <= 2 &&
-                                    listNumbers_.value(identity, -1) == number))
-      readoutPlans_.append({it.key(), p.firstSeen});
+    if (identifier.isEmpty()
+            ? !track.isEmpty() && p.track == track
+            : p.plan.acid == identifier ||
+                  p.plan.assignedBeacon == identifier ||
+                  (numeric && identifier.size() <= 2 &&
+                   listNumbers_.value(identity, -1) == number)) {
+      if (!info) {
+        readoutPlans_.append({it.key(), p.firstSeen});
+      } else if (traffic_.tracks().contains(p.track)) {
+        if (!selected.isEmpty()) {
+          response_ = "ILL TRK";
+          return;
+        }
+        selected = p.track;
+      }
+    }
   }
-  if (readoutPlans_.isEmpty()) {
+  if (info) {
+    const auto target = traffic_.tracks().constFind(selected);
+    if (target == traffic_.tracks().cend()) {
+      response_ = "ILL TRK";
+      return;
+    }
+    readoutTrack_ = selected;
+    readoutFirstMrt_ = target->firstMrtMs;
+    updateTrackReadout();
+  } else if (readoutPlans_.isEmpty()) {
     response_ = "NO FLIGHT";
     return;
   }
@@ -113,6 +137,48 @@ void STARSPane::selectFlightPlan(const QString& identifier,
   input_.clear();
   response_.clear();
   mode_ = Mode::None;
+}
+
+// TI 6191.409 Table 6-1. Retain the last readout on freeze or drop,
+// never following a recycled track number into a new generation.
+void STARSPane::updateTrackReadout() {
+  const auto& tracks = traffic_.tracks();
+  const auto it = tracks.constFind(readoutTrack_);
+  if (it == tracks.cend() || it->firstMrtMs != readoutFirstMrt_ ||
+      (it->report.frozen && !trackText_.isEmpty())) {
+    readoutTrack_.clear();
+    return;
+  }
+  const auto& r = it->report;
+  QString text = "TK:" + r.number;
+  if (r.location && r.velocity && !r.velocity->isNull()) {
+    const auto heading =
+        std::atan2(r.velocity->x(), r.velocity->y()) * 180 / std::numbers::pi +
+        radar::magneticVariationAt(*r.location);
+    text += QStringLiteral(" HD:%1").arg((qRound(heading) + 360) % 360, 3, 10,
+                                         QLatin1Char('0'));
+  }
+  if (r.verticalRate)
+    text += " AR:" + QString::number(qRound(*r.verticalRate / 60));
+  if (r.location) {
+    const auto dms = [](double value, int width) {
+      const int seconds = qRound(std::abs(value) * 3600);
+      return QString::number(seconds / 3600 * 10000 + seconds / 60 % 60 * 100 +
+                             seconds % 60)
+          .rightJustified(width, '0');
+    };
+    text += '\n' + dms(r.location->y(), 6) +
+            (r.location->y() < 0 ? "S/" : "N/") + dms(r.location->x(), 7) +
+            (r.location->x() < 0 ? "W" : "E");
+  }
+  // TAIS does not identify the originating center or supply a TCID.
+  if (r.plan)
+    text +=
+        "\nSF/E/T/A:" + r.plan->sfpn + '/' + r.plan->ecid + "//" + r.plan->acid;
+  else if (!r.beacon.isEmpty())
+    text += '\n' + r.beacon;
+  trackText_ = std::move(text);
+  if (r.frozen) readoutTrack_.clear();
 }
 
 QString STARSPane::flightPlanReadout() const {
@@ -152,10 +218,10 @@ QString STARSPane::flightPlanReadout() const {
     rows << line({acid, aircraft, code, it->owner.isEmpty() ? f.cps : it->owner,
                   suspended});
     if (departure(f.type))
-      rows << line({entry, exit, "P", requested});
+      rows << line({entry, exit, "P" + f.ptdTime, requested});
     else if (arrival(f.type)) {
       const QString destination = usable(f.destination);
-      rows << line({entry, "A",
+      rows << line({entry, "A" + f.ptdTime,
                     destination.isEmpty() ? usable(f.airport) : destination});
     } else
       rows << line(
