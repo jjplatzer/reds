@@ -837,6 +837,7 @@ invalid
     click(80, 430);  // No USB keyboard row.
 #endif
     QTRY_VERIFY(communications());
+    QCOMPARE(communications()->windowTitle(), QString("ATC Communications"));
     QCOMPARE(communications()->size(), dialogSize);
     auto* search =
         communications()->findChild<QLineEdit*>("communicationsSearch");

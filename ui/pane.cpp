@@ -222,7 +222,7 @@ struct Pane::Impl {
       return;
     }
     communications = std::make_unique<QDialog>();
-    communications->setWindowTitle(tr("Communications"));
+    communications->setWindowTitle(tr("ATC Communications"));
     communications->setObjectName("communications");
     auto* layout = new QVBoxLayout(communications.get());
     addCommunicationsSearch(layout, QStandardPaths::writableLocation(
@@ -920,9 +920,10 @@ struct Pane::Impl {
         painter.setPen(QColor(240, 240, 240));
         painter.drawText(QRect(0, top, popup.width(), sectionHeading),
                          Qt::AlignHCenter | Qt::AlignBottom,
-                         item == settingsButton         ? tr("Adaptation")
-                         : item == communicationsButton ? tr("ATC")
-                                                        : tr("Settings"));
+                         item == settingsButton ? tr("Adaptation")
+                         : item == communicationsButton
+                             ? tr("ATC Communications")
+                             : tr("Settings"));
         // REDS inset separator: a one-pixel rule with four pixels above and
         // below.
         painter.fillRect(12, top + sectionHeading + 4, popup.width() - 24, 1,
