@@ -29,6 +29,7 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QToolButton>
+#include <QVBoxLayout>
 #include <QtTest>
 #include <algorithm>
 #include <stdexcept>
@@ -38,6 +39,7 @@
 #include "adaptation.h"
 #include "alertaudio.h"
 #include "catalog.h"
+#include "communications.h"
 #include "net/tais.h"
 #include "pane.h"
 #include "playback.h"
@@ -72,6 +74,49 @@ QString labelFor(const QList<SelectionOption>& options, const QString& id) {
 class ProfileUiTest : public QObject {
   Q_OBJECT
  private slots:
+  void communicationsSearch() {
+    QTemporaryDir directory;
+    QFile file(directory.filePath("feeds.jsonl"));
+    QWidget empty;
+    addCommunicationsSearch(new QVBoxLayout(&empty), file.fileName());
+    QVERIFY(
+        empty.findChild<QLabel*>("feedCount")->text().contains("No LiveATC"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(
+        R"({"mount_id":"bay","icao":"KSFO","title":"NorCal Approach","frequencies":[{"title":"Foster","frequency":"120.350"},{"title":"Woodside","frequency":"135.65"}]}
+invalid
+{"mount_id":"bay","icao":"KOAK","title":"Oakland Departure"}
+{"mount_id":"backup_135650","title":"Backup","icao":"KSFO","frequencies":[{"frequency":"bad"}]}
+{"mount_id":"jfk","icao":"KJFK","title":"Tower","frequencies":[{"title":"Local","frequency":"119.1"}]}
+)");
+    file.close();
+    QWidget window;
+    addCommunicationsSearch(new QVBoxLayout(&window), file.fileName());
+    auto* search = window.findChild<QLineEdit*>("communicationsSearch");
+    auto* list = window.findChild<QListView*>("feedList");
+    QVERIFY(search && list);
+    auto* model = list->model();
+    QCOMPARE(model->rowCount(), 3);
+    search->setText("KOAK 135650");
+    QCOMPARE(model->rowCount(), 1);
+    QCOMPARE(model->index(0, 0).data(Qt::UserRole).toString(), "bay");
+    for (const auto& query :
+         QStringList{"135650", "135.65", "sfo WOODSIDE", "120.350 135.650"}) {
+      search->setText(query);
+      QCOMPARE(model->rowCount(), 1);
+      QCOMPARE(model->index(0, 0).data(Qt::UserRole).toString(), "bay");
+      QVERIFY(model->index(0, 0).data().toString().contains("135.650"));
+    }
+    search->setText("backup");
+    QVERIFY(model->index(0, 0).data().toString().contains("unavailable"));
+    search->setText("119100");
+    QCOMPARE(model->index(0, 0).data(Qt::UserRole).toString(), "jfk");
+    search->setText("jfk 135650");
+    QCOMPARE(model->rowCount(), 0);
+    search->clear();
+    QCOMPARE(model->rowCount(), 3);
+  }
+
   void msawAudio() {
     const QByteArray previous = SDL_GetHint(SDL_HINT_AUDIO_DRIVER);
     QVERIFY(SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"));

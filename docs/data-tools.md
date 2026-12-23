@@ -7,6 +7,48 @@ dependency. The only remaining project Python scripts are the five optional
 BARCO calibration and reporting tools in `cmd/barco`. Their scientific stack
 includes NumPy, SciPy with HiGHS, Matplotlib and scikit-image.
 
+## Communications search
+
+The Communications window reads an optional local `feeds.jsonl` next to
+`profiles.json` each time the window opens. On macOS this is
+`~/Library/Application Support/STARS/feeds.jsonl`. No catalogue is bundled.
+Search by airport, feed name, mount, channel description or MHz. For example,
+`KSFO 135.65` and `KSFO 135650` match a listed 135.650 MHz channel. Hover
+over a result for the full channel list. A listed feed does not establish
+recording availability for any playback date.
+
+Use the [GitHub pyliveatc exporter](https://github.com/LeMetadatarr/pyliveatc/tree/1e362c377908e20fd3679132ccd151c470a34bcf)
+to prepare this file offline. The unrelated PyPI package named `pyliveatc`
+at version 0.1.0 lacks these APIs. From a checkout of the linked revision,
+with Beautiful Soup and lxml available, this example converts a saved airport
+search page to a local export. Supply the actual airport because a mount can
+serve several airports and its prefix may be misleading.
+
+```sh
+python3 - KSFO ~/Downloads/ksfo.mhtml <<'PY'
+import dataclasses, email, email.policy, pathlib, sys
+from pyliveatc import parse_search_html, export_feeds_jsonl
+
+airport, path = sys.argv[1:]
+page = pathlib.Path(path).read_bytes()
+if path.lower().endswith((".mhtml", ".mht")):
+    msg = email.message_from_bytes(page, policy=email.policy.default)
+    page = next(p.get_payload(decode=True) for p in msg.walk()
+                if p.get_content_type() == "text/html")
+feeds = parse_search_html(page.decode("utf-8", errors="replace"))
+if not feeds:
+    sys.exit("No feed tables found")
+export_feeds_jsonl([dataclasses.replace(f, icao=airport.upper()) for f in feeds],
+                   airport.upper() + ".jsonl")
+PY
+```
+
+Combine the desired airport exports, one JSON object per line, into
+`feeds.jsonl`. Preserve the previous file until the new export is verified.
+REDS uses `mount_id`, `title`, `icao` and the optional `frequencies` array
+of `title` and `frequency` strings. Only structured channel values participate
+in frequency searches. No audio or URLs are opened.
+
 ## Video maps
 
 ```sh

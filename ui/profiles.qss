@@ -90,19 +90,19 @@ QLineEdit#selectionSearch, QLineEdit#adaptationSearch, QLineEdit#communicationsS
 QLineEdit#selectionSearch:focus, QLineEdit#adaptationSearch:focus, QLineEdit#communicationsSearch:focus, QLineEdit#profileNameInput:focus {
     border-color: #717590;
 }
-QListWidget#selectionList {
+QListWidget#selectionList, QListView#feedList {
     background: #262630;
     color: #F0F0F0;
     border: none;
     outline: none;
     font-size: 14px;
 }
-QListWidget#selectionList::item {
+QListWidget#selectionList::item, QListView#feedList::item {
     padding: 0 8px;
     border-radius: 0;
 }
-QListWidget#selectionList::item:hover { background: #3B3D4A; }
-QListWidget#selectionList::item:selected { background: #464859; color: #F0F0F0; }
+QListWidget#selectionList::item:hover, QListView#feedList::item:hover { background: #3B3D4A; }
+QListWidget#selectionList::item:selected, QListView#feedList::item:selected { background: #464859; color: #F0F0F0; }
 QLabel#emptySelection { color: #A9A9C0; padding: 20px 0; }
 QScrollBar:vertical {
     background: #2A2B34;

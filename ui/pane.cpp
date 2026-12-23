@@ -15,6 +15,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QTimeZone>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -31,6 +32,7 @@
 #include "adaptation.h"
 #include "alertaudio.h"
 #include "aviation/terrain.h"
+#include "communications.h"
 #include "displaysettings.h"
 #include "itws.h"
 #include "metar.h"
@@ -223,9 +225,9 @@ struct Pane::Impl {
     communications->setWindowTitle(tr("Communications"));
     communications->setObjectName("communications");
     auto* layout = new QVBoxLayout(communications.get());
-    addDialogSearch(layout, "communicationsSearch",
-                    tr("Search Communications"));
-    layout->addStretch();
+    addCommunicationsSearch(layout, QStandardPaths::writableLocation(
+                                        QStandardPaths::AppDataLocation) +
+                                        "/feeds.jsonl");
     showSearchDialog(communications.get());
   }
   qint64 displayedSecond = -1;
