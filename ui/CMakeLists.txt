@@ -4,6 +4,7 @@ add_library(stars_ui OBJECT
     displaysettings.cpp displaysettings.h
     adaptation.cpp adaptation.h
     communications.cpp communications.h
+    atcaudio.cpp atcaudio.h
     colorrow.cpp colorrow.h
     stipple.cpp stipple.h
     palette.cpp palette.h
@@ -48,7 +49,7 @@ if(APPLE)
     target_sources(stars_ui PRIVATE native.mm)
     set_source_files_properties(native.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     set_target_properties(stars_ui PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON)
-    target_link_libraries(stars_ui PUBLIC "-framework Cocoa")
+    target_link_libraries(stars_ui PUBLIC "-framework Cocoa" "-framework AudioToolbox")
 endif()
 
 qt_add_executable(stars MACOSX_BUNDLE main.cpp ../log/log.cpp ../log/log.h)

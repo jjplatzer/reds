@@ -9,7 +9,7 @@ includes NumPy, SciPy with HiGHS, Matplotlib and scikit-image.
 
 ## Communications search
 
-The Communications window reads an optional local `feeds.jsonl` next to
+The ATC Communications window reads an optional local `feeds.jsonl` next to
 `profiles.json` each time the window opens. On macOS this is
 `~/Library/Application Support/STARS/feeds.jsonl`. No catalogue is bundled.
 Search by airport, feed name, mount, channel description or MHz. For example,
@@ -50,7 +50,32 @@ of `title` and `frequency` strings. REDS combines channel tables for shared
 mounts. When no table exists, it also searches explicit decimal VHF/UHF
 channels in feed titles and marks them “from title”. Numbers embedded in
 mount IDs are ignored for frequency searches. “Frequency unavailable in
-catalogue” means the local metadata is incomplete. No audio or URLs are opened.
+catalogue” means the local metadata is incomplete.
+
+### Playing a local LiveATC recording on macOS
+
+1. Load a radar recording and open **ATC Communications → Play LiveATC
+   Recording** (⌘⇧R). Click a feed or press Return for the first result.
+   Selection pauses running playback. A shared receiver can carry more than
+   one frequency.
+2. **Open LiveATC Archive** opens the selected mount in the default browser.
+   Complete any verification there and download the indicated UTC half-hour.
+   Keep the original filename, for example `Feed-Dec-03-2026-1730Z.mp3`.
+3. Use **Open MP3…** to select the file. Check the receiver yourself. The
+   archive filename and search mount can differ, so REDS checks the UTC
+   interval and decoded coverage only. Preparation never starts playback.
+4. Tap Shift or click Play on the radar title bar. The waveform shows the
+   current UTC position on the left and the following 60 seconds. Radar seeks
+   reposition audio. **Mute ATC Communications** silences only that pane's
+   radio stream. Closing the dialog leaves it attached. **Remove** detaches it.
+
+AudioToolbox decodes one local slot in the background to 8 kHz mono PCM
+(up to 28.8 MB plus 180 kB of peaks). The SDL stream follows radar time.
+Device latency, encoder padding and receiver timestamp errors remain
+uncalibrated. Audio stops at the end of the clip or its UTC half-hour,
+whichever comes first. Open the next file manually. Changing the radar
+recording clears the selection. REDS does not handle browser credentials,
+monitor Downloads or store copies of recordings.
 
 ## Video maps
 

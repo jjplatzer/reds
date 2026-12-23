@@ -1,26 +1,70 @@
 #include "communications.h"
 
 #include <QAbstractListModel>
+#include <QDesktopServices>
 #include <QFile>
+#include <QFileDialog>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QPainter>
+#include <QPushButton>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QStyle>
+#include <QTimeZone>
+#include <QUrlQuery>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <tuple>
+#include <utility>
 
+#include "atcaudio.h"
+#include "playback.h"
 #include "scrollbar.h"
 #include "theme.h"
 
 namespace stars::ui {
 namespace {
 constexpr int kFeedHeight = 52;
+// The radar pane handles native Shift taps only while its SDL window has
+// focus. Watch the dialog's controls too, cancelling on chords and clicks.
+class ShiftTap final : public QObject {
+ public:
+  ShiftTap(QWidget* window, AtcAudio& audio) : QObject(window), audio_(audio) {
+    window->installEventFilter(this);
+    for (auto* child : window->findChildren<QWidget*>())
+      child->installEventFilter(this);
+  }
+
+ private:
+  bool eventFilter(QObject*, QEvent* event) override {
+    if (event->type() == QEvent::WindowDeactivate ||
+        event->type() == QEvent::MouseButtonPress)
+      pending_ = false;
+    if (event->type() != QEvent::KeyPress &&
+        event->type() != QEvent::KeyRelease)
+      return false;
+    auto* key = static_cast<QKeyEvent*>(event);
+    if (key->key() != Qt::Key_Shift ||
+        (key->modifiers() & ~Qt::ShiftModifier) || audio_.mount().isEmpty()) {
+      pending_ = false;
+      return false;
+    }
+    if (event->type() == QEvent::KeyPress)
+      pending_ = !key->isAutoRepeat();
+    else if (std::exchange(pending_, false))
+      emit audio_.playRequested();
+    return true;
+  }
+  AtcAudio& audio_;
+  bool pending_{};
+};
 
 struct Feed {
   QString title, mount, search;
@@ -219,5 +263,160 @@ void addCommunicationsSearch(QVBoxLayout* layout, const QString& catalogPath) {
   QObject::connect(model, &QAbstractItemModel::modelReset, status, update);
   layout->addStretch();
   update();
+}
+
+namespace {
+class Waveform final : public QWidget {
+ public:
+  explicit Waveform(const AtcAudio& audio) : audio_(audio) {
+    setMinimumHeight(132);
+    setAccessibleName(tr("Next 60 seconds of ATC audio"));
+    connect(&audio_, &AtcAudio::moved, this, [this] { update(); });
+  }
+
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter p(this);
+    p.fillRect(rect(), QColor("#202029"));
+    const auto now = audio_.position();
+    const auto& clip = audio_.clip();
+    const auto& peaks = clip.peaks;
+    const int center = (height() + 22) / 2;
+    p.setPen(QColor("#474959"));
+    p.drawLine(0, center, width(), center);
+    for (int i = 0; i <= 6; ++i) {
+      const int x = (width() - 1) * i / 6;
+      p.setPen(QColor("#474959"));
+      p.drawLine(x, 26, x, height() - 1);
+      if (i % 2 && width() < 680) continue;
+      const auto label =
+          QDateTime::fromMSecsSinceEpoch(now + i * 10000, QTimeZone::utc())
+              .toString("HH:mm:ss");
+      p.setPen(QColor("#C4C6D9"));
+      const int w = p.fontMetrics().horizontalAdvance(label);
+      p.drawText(std::clamp(x - w / 2, 0, std::max(0, width() - w)), 18, label);
+    }
+    // Reduce each column to its peak rather than skipping short transmissions.
+    const auto index = [&](int x) {
+      return std::clamp<qint64>(
+          (now - clip.startMs + qint64(x) * 60000 / width()) / 10, 0,
+          peaks.size());
+    };
+    p.setPen(QColor(audio_.muted() ? "#848599" : "#79D6C1"));
+    for (int x = 0; x < width(); ++x) {
+      int peak = 0;
+      const auto end = index(x + 1);
+      for (auto j = index(x); j < end; ++j)
+        peak = std::max(peak, int(quint8(peaks[j])));
+      const int h = (height() - 32) * peak / 510;
+      if (h) p.drawLine(x, center - h, x, center + h);
+    }
+    p.setPen(QColor("#F0F0F0"));
+    p.drawLine(0, 26, 0, height() - 1);
+    if (!clip.covers(now))
+      p.drawText(rect(), Qt::AlignCenter, tr("Outside recording"));
+  }
+
+ private:
+  const AtcAudio& audio_;
+};
+}  // namespace
+
+void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
+                       Playback& playback) {
+  auto* window = layout->parentWidget();
+  auto* search = window->findChild<QLineEdit*>("communicationsSearch");
+  auto* list = window->findChild<QListView*>("feedList");
+  auto* panel = new QWidget(window);
+  layout->insertWidget(layout->count() - 1, panel);
+  auto* box = new QVBoxLayout(panel);
+  box->setContentsMargins(0, 16, 0, 0);
+  auto* title = new QLabel;
+  title->setObjectName("atcFeed");
+  title->setTextFormat(Qt::PlainText);
+  title->setWordWrap(true);
+  box->addWidget(title);
+  auto* wave = new Waveform(audio);
+  box->addWidget(wave);
+  auto* info = new QLabel;
+  info->setWordWrap(true);
+  box->addWidget(info);
+  auto* actions = new QHBoxLayout;
+  box->addLayout(actions);
+  auto* archive = new QPushButton(QObject::tr("Open LiveATC Archive"));
+  auto* load = new QPushButton(QObject::tr("Open MP3…"));
+  auto* remove = new QPushButton(QObject::tr("Remove"));
+  for (auto* button : {archive, load, remove}) {
+    button->setAutoDefault(false);
+    button->setMinimumHeight(30);
+    actions->addWidget(button);
+  }
+  new ShiftTap(window, audio);
+  const auto refresh = [=, &audio] {
+    panel->setVisible(!audio.title().isEmpty() &&
+                      search->text().trimmed().isEmpty());
+    title->setText(audio.title());
+    wave->setVisible(!audio.clip().pcm.isEmpty());
+    wave->update();
+    archive->setVisible(!audio.mount().isEmpty());
+    load->setVisible(!audio.mount().isEmpty());
+    load->setEnabled(!audio.preparing());
+    QString message = audio.message();
+    if (message.isEmpty()) {
+      if (audio.clip().pcm.isEmpty()) {
+        const auto start = audio.position() / 1800000 * 1800000;
+        message =
+            QObject::tr(
+                "Download the %1 recording, then open the MP3 for this feed.")
+                .arg(QDateTime::fromMSecsSinceEpoch(start, QTimeZone::utc())
+                         .toString("dd MMM yyyy HH:mm 'UTC'"));
+      } else {
+        message = audio.muted()
+                      ? QObject::tr("ATC muted")
+                      : QObject::tr("Synchronized to radar playback · UTC");
+      }
+    }
+    info->setText(message);
+  };
+  QObject::connect(&audio, &AtcAudio::changed, panel, refresh);
+  QObject::connect(search, &QLineEdit::textChanged, panel, refresh);
+  const auto choose = [=, &audio, &playback](const QModelIndex& idx) {
+    if (!idx.isValid()) return;
+    audio.select(playback, idx.data(Qt::UserRole).toString(),
+                 idx.data().toString());
+    search->clear();
+    search->clearFocus();
+  };
+  QObject::connect(list, &QListView::clicked, panel, choose);
+  QObject::connect(list, &QListView::activated, panel, choose);
+  QObject::connect(search, &QLineEdit::returnPressed, panel,
+                   [=] { choose(list->model()->index(0, 0)); });
+  QObject::connect(remove, &QPushButton::clicked, &audio, &AtcAudio::clear);
+  QObject::connect(archive, &QPushButton::clicked, panel,
+                   [&audio, &playback, info] {
+                     audio.pause(playback);
+                     QUrl url("https://www.liveatc.net/archive.php");
+                     QUrlQuery query;
+                     query.addQueryItem("m", audio.mount());
+                     url.setQuery(query);
+                     if (!QDesktopServices::openUrl(url))
+                       info->setText(QObject::tr("Could not open browser."));
+                   });
+  QObject::connect(
+      load, &QPushButton::clicked, panel, [panel, &audio, &playback] {
+        audio.pause(playback);
+        auto* picker = new QFileDialog(
+            panel, QObject::tr("Choose LiveATC recording"),
+            QStandardPaths::writableLocation(QStandardPaths::DownloadLocation),
+            "MP3 (*.mp3)");
+        picker->setAttribute(Qt::WA_DeleteOnClose);
+        picker->setFileMode(QFileDialog::ExistingFile);
+        QObject::connect(picker, &QFileDialog::fileSelected, panel,
+                         [&audio, &playback](const QString& path) {
+                           audio.load(path, playback);
+                         });
+        picker->open();
+      });
+  refresh();
 }
 }  // namespace stars::ui

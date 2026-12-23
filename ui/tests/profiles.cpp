@@ -27,6 +27,7 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QTemporaryDir>
+#include <QTimeZone>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -38,6 +39,7 @@
 #include "../stars/font.h"
 #include "adaptation.h"
 #include "alertaudio.h"
+#include "atcaudio.h"
 #include "catalog.h"
 #include "communications.h"
 #include "net/tais.h"
@@ -74,6 +76,93 @@ QString labelFor(const QList<SelectionOption>& options, const QString& id) {
 class ProfileUiTest : public QObject {
   Q_OBJECT
  private slots:
+  void atcSelection() {
+    QTemporaryDir directory;
+    QFile file(directory.filePath("feeds.jsonl"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(
+        R"({"mount_id":"test","title":"Test Tower","frequencies":[{"frequency":"123.45"}]})");
+    file.close();
+    Playback playback;
+    const auto now = QDateTime::currentSecsSinceEpoch();
+    playback.select(Playback::latest(now) - 120, now);
+    playback.dataReady();
+    playback.toggle(now);
+    AtcAudio audio;
+    QWidget window;
+    auto* layout = new QVBoxLayout(&window);
+    addCommunicationsSearch(layout, file.fileName());
+    addRecordingPanel(layout, audio, playback);
+    auto* search = window.findChild<QLineEdit*>("communicationsSearch");
+    search->setText("123.45");
+    QTest::keyClick(search, Qt::Key_Return);
+    QVERIFY(!playback.playing());
+    QCOMPARE(audio.mount(), "test");
+    QVERIFY(search->text().isEmpty());
+    QVERIFY(window.findChild<QLabel*>("atcFeed")->text().contains("123.450"));
+    QSignalSpy play(&audio, &AtcAudio::playRequested);
+    QTest::keyClick(search, Qt::Key_W, Qt::ShiftModifier);
+    QCOMPARE(play.count(), 0);
+    QTest::keyClick(search, Qt::Key_Shift);
+    QCOMPARE(play.count(), 1);
+  }
+  void atcRecording() {
+    const auto now = QDateTime::currentSecsSinceEpoch();
+    const auto slot = (Playback::latest(now) - 3600) / 1800 * 1800;
+    Playback playback;
+    AtcAudio audio;
+    audio.select(playback, "feed", "Test");
+    QVERIFY(audio.mount().isEmpty());
+    QVERIFY(!audio.message().isEmpty());
+    playback.select(slot + 5, now);
+    playback.dataReady();
+    audio.select(playback, "feed", "Test");
+    QVERIFY(!playback.playing());
+    playback.toggle(now);
+    QVERIFY(playback.playing());
+    audio.select(playback, "other", "Other");
+    QVERIFY(!playback.playing());
+    QCOMPARE(audio.position(), playback.currentMs(now));
+    playback.toggle(now);
+    audio.toggleMute();
+    QVERIFY(audio.muted());
+    QVERIFY(playback.playing());
+    audio.load("wrong.mp3", playback);
+    QVERIFY(!playback.playing());
+    QVERIFY(!audio.message().isEmpty());
+    QVERIFY(!AtcClip::start("a-Dec-03-2026-1710Z.mp3"));
+    const auto start = AtcClip::start("a-Dec-03-2026-1730Z (1).mp3");
+    QVERIFY(start);
+    QCOMPARE(*start,
+             QDateTime(QDate(2026, 12, 3), QTime(17, 30), QTimeZone::utc())
+                 .toMSecsSinceEpoch());
+    AtcClip clip;
+    clip.startMs = *start;
+    clip.pcm.resize(AtcClip::rate * 2);
+    QVERIFY(!clip.covers(*start - 1));
+    QVERIFY(clip.covers(*start));
+    QVERIFY(clip.covers(*start + 999));
+    QVERIFY(!clip.covers(*start + 1000));
+
+    QTemporaryDir directory;
+    const auto stamp = QLocale::c().toString(
+        QDateTime::fromSecsSinceEpoch(slot, QTimeZone::utc()),
+        "MMM-dd-yyyy-hhmm");
+    QFile bad(directory.filePath("feed-" + stamp + "Z.mp3"));
+    QVERIFY(bad.open(QIODevice::WriteOnly));
+    bad.write("invalid");
+    bad.close();
+    audio.load(bad.fileName(), playback);
+    QVERIFY(audio.preparing());
+    QTRY_VERIFY(!audio.preparing());
+    QVERIFY(!audio.message().isEmpty());
+    QVERIFY(audio.clip().pcm.isEmpty());
+    QVERIFY(!playback.playing());
+    audio.load(bad.fileName(), playback);
+    audio.clear();
+    QVERIFY(!audio.preparing());
+    QVERIFY(audio.title().isEmpty());
+  }
   void communicationsSearch() {
     QTemporaryDir directory;
     QFile file(directory.filePath("feeds.jsonl"));

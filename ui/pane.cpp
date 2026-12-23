@@ -31,6 +31,7 @@
 #include "../stars/stars.h"
 #include "adaptation.h"
 #include "alertaudio.h"
+#include "atcaudio.h"
 #include "aviation/terrain.h"
 #include "communications.h"
 #include "displaysettings.h"
@@ -70,6 +71,7 @@ enum TitleButton {
   displayButton,
   keyboardButton,
   communicationsButton,
+  muteAtcButton,
   popupBackground
 };
 struct MenuAction {
@@ -115,6 +117,9 @@ constexpr MenuAction menuActions[]{
     {communicationsButton,
      QT_TRANSLATE_NOOP("stars::ui::Pane", "Play LiveATC Recording"),
      Qt::CTRL | Qt::SHIFT | Qt::Key_R},
+    {muteAtcButton,
+     QT_TRANSLATE_NOOP("stars::ui::Pane", "Mute ATC Communications"),
+     Qt::Key_unknown},
 };
 constexpr int titleStart = 4 * menuWidth;
 constexpr int sectionHeading = 20, separatorHeight = 9, actionHeight = 30,
@@ -123,15 +128,16 @@ constexpr int sectionHeight = sectionHeading + separatorHeight + actionHeight;
 int sectionTop(int action, bool hasItws) {
   if (action == settingsButton) return barHeight;
   constexpr int settingsTop = barHeight + sectionHeight + sectionGap;
-  if (action != communicationsButton) return settingsTop;
-  // Exclude the two single-action sections and the optional ITWS row.
-  const int settingsRows = int(std::size(menuActions)) - 3 + int(hasItws);
+  if (action < communicationsButton) return settingsTop;
+  // Exclude Adaptation, both communications actions and optional ITWS.
+  const int settingsRows = int(std::size(menuActions)) - 4 + int(hasItws);
   return settingsTop + sectionHeading + separatorHeight +
          settingsRows * actionHeight + sectionGap;
 }
 QRect actionRect(int action, int width, bool hasItws) {
   const int offset =
-      action == communicationsButton ? 0
+      action >= communicationsButton
+          ? (action - communicationsButton) * actionHeight
       : action >= originalButton
           ? (4 + int(hasItws) + action - originalButton) * actionHeight
       : action == itwsButton          ? 4 * actionHeight
@@ -177,6 +183,7 @@ struct Pane::Impl {
   Adaptation adaptation;
   std::unique_ptr<DisplaySettings> display;
   Playback playback;
+  AtcAudio atc;
   net::TaisCache tais;
   std::unique_ptr<Weather> weather;
   Weather::Display weatherDisplay;
@@ -195,7 +202,7 @@ struct Pane::Impl {
   }
   int popupHeight() const {
     return sectionTop(communicationsButton, !itwsSiteId.isEmpty()) +
-           sectionHeight - barHeight;
+           sectionHeight + actionHeight - barHeight;
   }
   void toggleItws() {
     if (itwsSiteId.isEmpty() || !persist("itws", !itws)) return;
@@ -228,6 +235,9 @@ struct Pane::Impl {
     addCommunicationsSearch(layout, QStandardPaths::writableLocation(
                                         QStandardPaths::AppDataLocation) +
                                         "/feeds.jsonl");
+    addRecordingPanel(layout, atc, playback);
+    QObject::connect(&atc, &AtcAudio::playRequested, communications.get(),
+                     [this] { activatePlay(); });
     showSearchDialog(communications.get());
   }
   qint64 displayedSecond = -1;
@@ -274,6 +284,7 @@ struct Pane::Impl {
           playback.select(std::clamp(minute, firstRecordingMinute(now),
                                      lastRecordingMinute(now)),
                           now);
+          atc.clear();
           scope->beginPlayback(playback.position(now));
           weatherDisplay = {};
           tais.prepare(playback.position(now),
@@ -297,7 +308,9 @@ struct Pane::Impl {
   bool dirty = true, initialized = false, closing = false;
   Impl(Pane* p, const QString& name, const QString& suffix,
        const QString& facility)
-      : owner(p), name(name), suffix(suffix), tais(facility) {}
+      : owner(p), name(name), suffix(suffix), tais(facility) {
+    QObject::connect(&atc, &AtcAudio::changed, &atc, [this] { dirty = true; });
+  }
   AlertAudio alarm;
   AlertAudio caAlarm{":/resources/audio/ca.wav"},
       mciAlarm{":/resources/audio/mci.wav"};
@@ -550,7 +563,7 @@ struct Pane::Impl {
     dirty = true;
   }
   void activatePlay() {
-    if (playback.loading()) return;
+    if (playback.loading() || atc.preparing()) return;
     if (playback.selected()) {
       playback.toggle(QDateTime::currentSecsSinceEpoch());
       dirty = true;
@@ -801,6 +814,10 @@ struct Pane::Impl {
         if (b == altitudeButton) toggleAssignedAltitudes();
         if (b == recordingButton) openRecording();
         if (b == communicationsButton) openCommunications();
+        if (b == muteAtcButton) {
+          atc.toggleMute();
+          dirty = true;
+        }
         if (b == switchProfileButton) switchProfile();
         if (b == Minimize) SDL_MinimizeWindow(window);
         if (b == Maximize) maximize();
@@ -942,6 +959,7 @@ struct Pane::Impl {
         }
         painter.setPen(QColor(240, 240, 240));
         if ((action.button == keyboardButton && keyboard) ||
+            (action.button == muteAtcButton && atc.muted()) ||
             (action.button == altitudeButton &&
              scope->assignedAltitudesHidden()) ||
             (action.button == leaderButton &&
@@ -1034,7 +1052,7 @@ struct Pane::Impl {
     }
     const bool back = playback.canSeek(-10, now),
                forward = playback.canSeek(10, now);
-    const bool play = !playback.loading();
+    const bool play = !playback.loading() && !atc.preparing();
     if (back != backEnabled || play != playEnabled ||
         forward != forwardEnabled) {
       backEnabled = back;
@@ -1108,6 +1126,9 @@ struct Pane::Impl {
       }
     }
     if (closing) return;
+    if (playback.selected())
+      atc.sync(playback.currentMs(QDateTime::currentSecsSinceEpoch()),
+               playback.playing());
     if (output->gpu().colorManaged()) {
       renderer::CmdBuffer chrome;
       auto radar = commands(&chrome);
