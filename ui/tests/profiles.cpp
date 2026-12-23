@@ -79,11 +79,11 @@ class ProfileUiTest : public QObject {
     QFile file(directory.filePath("feeds.jsonl"));
     QWidget empty;
     addCommunicationsSearch(new QVBoxLayout(&empty), file.fileName());
-    QVERIFY(empty.findChild<QLabel*>("feedCount")->isHidden());
+    QVERIFY(empty.findChild<QLabel*>("feedStatus")->isHidden());
     empty.findChild<QLineEdit*>("communicationsSearch")->setText("KSFO");
-    QVERIFY(!empty.findChild<QLabel*>("feedCount")->isHidden());
+    QVERIFY(!empty.findChild<QLabel*>("feedStatus")->isHidden());
     QVERIFY(
-        empty.findChild<QLabel*>("feedCount")->text().contains("No LiveATC"));
+        empty.findChild<QLabel*>("feedStatus")->text().contains("No LiveATC"));
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(
         R"({"mount_id":"bay","icao":"KSFO","title":"NorCal Approach","frequencies":[{"title":"Foster","frequency":"120.350"},{"title":"Woodside","frequency":"135.65"}]}
@@ -101,11 +101,24 @@ invalid
     auto* model = list->model();
     QCOMPARE(model->rowCount(), 0);
     QVERIFY(list->isHidden());
-    QVERIFY(window.findChild<QLabel*>("feedCount")->isHidden());
+    QVERIFY(window.findChild<QLabel*>("feedStatus")->isHidden());
     search->setText("  ");
     QCOMPARE(model->rowCount(), 0);
     QVERIFY(list->isHidden());
+    window.resize(490, 640);
+    window.show();
+    search->setText("KSFO");
+    QTRY_COMPARE(model->rowCount(), 2);
+    QTRY_COMPARE(list->viewport()->height(), 2 * list->sizeHintForRow(0));
+    QCOMPARE(list->y(), search->geometry().bottom() + 1);
+    QCOMPARE(list->width(), search->width());
+    window.resize(490, 130);
+    QTRY_VERIFY(list->viewport()->height() < 2 * list->sizeHintForRow(0));
+    list->scrollToBottom();
+    QTRY_VERIFY(list->visualRect(model->index(0, 0)).top() < 0);
+    window.resize(490, 640);
     search->setText("KOAK 135650");
+    QTRY_COMPARE(list->viewport()->height(), list->sizeHintForRow(0));
     QVERIFY(!list->isHidden());
     QCOMPARE(model->rowCount(), 1);
     QCOMPARE(model->index(0, 0).data(Qt::UserRole).toString(), "bay");
@@ -125,7 +138,7 @@ invalid
     search->clear();
     QCOMPARE(model->rowCount(), 0);
     QVERIFY(list->isHidden());
-    QVERIFY(window.findChild<QLabel*>("feedCount")->isHidden());
+    QVERIFY(window.findChild<QLabel*>("feedStatus")->isHidden());
   }
 
   void communicationsChannelSources() {
@@ -148,7 +161,7 @@ invalid
     auto* model = window.findChild<QListView*>("feedList")->model();
     search->setText("a");
     QCOMPARE(model->rowCount(), 3);
-    QVERIFY(window.findChild<QLabel*>("feedCount")->text().endsWith("2"));
+    QVERIFY(window.findChild<QLabel*>("feedStatus")->isHidden());
     search->setText("126625");
     QCOMPARE(model->rowCount(), 1);
     QVERIFY(model->index(0, 0).data().toString().contains("from title"));

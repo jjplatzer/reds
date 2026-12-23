@@ -103,6 +103,18 @@ QListWidget#selectionList::item, QListView#feedList::item {
 }
 QListWidget#selectionList::item:hover, QListView#feedList::item:hover { background: #3B3D4A; }
 QListWidget#selectionList::item:selected, QListView#feedList::item:selected { background: #464859; color: #F0F0F0; }
+QLineEdit#communicationsSearch[expanded="true"] {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+QListView#feedList, QLabel#feedStatus {
+    background: #262630;
+    border: 1px solid #1F2029;
+    border-top-color: transparent;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+}
+QLabel#feedStatus { padding: 8px; color: #A9A9C0; }
 QLabel#emptySelection { color: #A9A9C0; padding: 20px 0; }
 QScrollBar:vertical {
     background: #2A2B34;

@@ -10,6 +10,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QRegularExpression>
+#include <QStyle>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <tuple>
@@ -19,6 +20,8 @@
 
 namespace stars::ui {
 namespace {
+constexpr int kFeedHeight = 52;
+
 struct Feed {
   QString title, mount, search;
   QStringList channels, labels;
@@ -109,13 +112,12 @@ class FeedModel final : public QAbstractListModel {
   int rowCount(const QModelIndex& parent = {}) const override {
     return parent.isValid() ? 0 : int(matches_.size());
   }
-  int withFrequencies() const { return withFrequencies_; }
 
   QVariant data(const QModelIndex& index, int role) const override {
     if (!index.isValid() || index.row() >= rowCount()) return {};
     const auto& feed = feeds_[matches_[index.row()]];
     if (role == Qt::UserRole) return feed.mount;
-    if (role == Qt::SizeHintRole) return QSize(0, 52);
+    if (role == Qt::SizeHintRole) return QSize(0, kFeedHeight);
     if (role == Qt::ToolTipRole)
       return (feed.title + '\n' + feed.mount + '\n' + feed.labels.join('\n'))
           .toHtmlEscaped()
@@ -145,7 +147,6 @@ class FeedModel final : public QAbstractListModel {
     }
     beginResetModel();
     matches_.clear();
-    withFrequencies_ = 0;
     if (terms.isEmpty()) {
       endResetModel();
       return;
@@ -161,7 +162,6 @@ class FeedModel final : public QAbstractListModel {
             });
           })) {
         matches_.append(i);
-        if (!feed.channels.isEmpty()) ++withFrequencies_;
       }
     }
     endResetModel();
@@ -170,15 +170,15 @@ class FeedModel final : public QAbstractListModel {
  private:
   QList<Feed> feeds_;
   QList<int> matches_;
-  int withFrequencies_{};
 };
 }  // namespace
 
 void addCommunicationsSearch(QVBoxLayout* layout, const QString& catalogPath) {
   auto* search = addDialogSearch(layout, "communicationsSearch",
                                  QObject::tr("Search Communications"));
+  layout->setSpacing(0);
   auto* status = new QLabel;
-  status->setObjectName("feedCount");
+  status->setObjectName("feedStatus");
   status->setWordWrap(true);
   layout->addWidget(status);
   auto* model = new FeedModel(catalogPath, layout->parentWidget());
@@ -188,12 +188,8 @@ void addCommunicationsSearch(QVBoxLayout* layout, const QString& catalogPath) {
         QObject::tr("No LiveATC feeds loaded. Add a feeds.jsonl catalogue and "
                     "reopen Communications."));
     status->setToolTip(catalogPath);
-    QObject::connect(search, &QLineEdit::textChanged, status,
-                     [status](const QString& text) {
-                       status->setVisible(!text.trimmed().isEmpty());
-                     });
-    layout->addStretch();
-    return;
+  } else {
+    status->setText(QObject::tr("No matches in local catalogue"));
   }
   auto* list = new QListView;
   list->setObjectName("feedList");
@@ -206,14 +202,18 @@ void addCommunicationsSearch(QVBoxLayout* layout, const QString& catalogPath) {
   installOverlayScrollbar(list);
   layout->addWidget(list, 1);
   const auto update = [model, status, search, list] {
-    status->setVisible(!search->text().trimmed().isEmpty());
-    list->setVisible(model->rowCount() > 0);
-    status->setText(
-        model->rowCount()
-            ? QObject::tr("Feeds found: %1  ·  With frequencies: %2")
-                  .arg(model->rowCount())
-                  .arg(model->withFrequencies())
-            : QObject::tr("No matches in local catalogue"));
+    const bool expanded = !search->text().trimmed().isEmpty();
+    if (expanded != search->property("expanded").toBool()) {
+      search->setProperty("expanded", expanded);
+      search->style()->unpolish(search);
+      search->style()->polish(search);
+    }
+    const int rows = model->rowCount();
+    status->setVisible(expanded && !rows);
+    list->setVisible(rows > 0);
+    list->setMaximumHeight(std::min(rows, QWIDGETSIZE_MAX / kFeedHeight) *
+                               kFeedHeight +
+                           2 * list->frameWidth());
   };
   QObject::connect(search, &QLineEdit::textChanged, model, &FeedModel::filter);
   QObject::connect(model, &QAbstractItemModel::modelReset, status, update);
