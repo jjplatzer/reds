@@ -52,30 +52,56 @@ channels in feed titles and marks them “from title”. Numbers embedded in
 mount IDs are ignored for frequency searches. “Frequency unavailable in
 catalogue” means the local metadata is incomplete.
 
-### Playing a local LiveATC recording on macOS
+### LiveATC recordings on macOS
 
 1. Load a radar recording and open **ATC Communications → Play LiveATC
    Recording** (⌘⇧R). Click a feed or press Return for the first result.
-   Selection pauses running playback. A shared receiver can carry more than
-   one frequency.
-2. **Open LiveATC Archive** opens the selected mount in the default browser.
-   Complete any verification there and download the indicated UTC half-hour.
-   Keep the original filename, for example `Feed-Dec-03-2026-1730Z.mp3`.
-3. Use **Open MP3…** to select the file. Check the receiver yourself. The
-   archive filename and search mount can differ, so REDS checks the UTC
-   interval and decoded coverage only. Preparation never starts playback.
-4. Tap Shift or click Play on the radar title bar. The waveform shows the
-   current UTC position on the left and the following 60 seconds. Radar seeks
-   reposition audio. **Mute ATC Communications** silences only that pane's
-   radio stream. Closing the dialog leaves it attached. **Remove** detaches it.
+   Selection pauses running playback. A receiver can carry several frequencies.
+2. REDS checks Downloads for the receiver and UTC half-hour. On a miss it
+   opens LiveATC in the default browser. Verify the receiver, date and time,
+   complete the site's verification and submit. Save the original MP3 in
+   Downloads. REDS watches for completed filenames and prepares audio in the
+   background. Grant Downloads access if macOS asks.
+3. If the archive name differs from the mount, use **Open MP3…** once for
+   the current slot. Check the receiver yourself. REDS remembers that filename
+   prefix for the mount. Automatic matching otherwise treats underscores in
+   the mount as hyphens and ignores case. For example, `kiah2_app_134000`
+   matches `KIAH2-App-134000-Dec-20-2026-2300Z.mp3`.
+4. Tap Shift or click Play on the radar title bar. The waveform spans the next
+   60 seconds. **Mute ATC Communications** silences only that pane's radio.
+   Closing the dialog leaves it attached. **Remove** detaches it.
+5. **Get Next Recording** requests the following UTC slot without pausing.
+   Download before the boundary. REDS prepares the next file automatically
+   when available. Without it, radar continues and radio falls silent.
 
-AudioToolbox decodes one local slot in the background to 8 kHz mono PCM
-(up to 28.8 MB plus 180 kB of peaks). The SDL stream follows radar time.
-Device latency, encoder padding and receiver timestamp errors remain
-uncalibrated. Audio stops at the end of the clip or its UTC half-hour,
-whichever comes first. Open the next file manually. Changing the radar
-recording clears the selection. REDS does not handle browser credentials,
-monitor Downloads or store copies of recordings.
+#### Optional Chrome helper
+
+In `chrome://extensions`, enable Developer mode, select **Load unpacked**
+and choose [tools/liveatc](../tools/liveatc). Use Chrome as the default browser.
+The helper reads the UTC slot from a REDS archive link, fills the date and
+time and follows the matching MP3 link after you click Submit. It leaves
+verification and submission to you. It does not read tokens or cookies.
+If the archive form changes, Chrome asks for a save location, or the MP3
+link is missing, complete the download manually. No extension is needed for
+local import, playback or alignment.
+
+#### Timing and calibration
+
+Radar time drives the SDL audio queue and waveform. **Audio advance** is
+saved per receiver. If a known radio event sounds 500 ms late, enter 500.
+Use a negative value to delay audio and zero to reset. This does not change
+radar time. A controller instruction and the aircraft's response are distinct
+events and cannot establish an absolute time offset.
+
+AudioToolbox decodes up to 32 minutes per file at 8 kHz mono. Two decoded
+slots use at most 61.44 MB of PCM plus 384 kB of peak data per pane. The extra
+tail supports alignment. REDS looks for two distinct, unique, non-quiet
+200 ms PCM matches at least one second apart within ±10 s of the nominal
+boundary. A verified offset carries forward through consecutive recordings.
+Without a match it uses the nominal UTC boundary. Opening a new session starts
+from the selected file's nominal UTC time and saved manual adjustment.
+Overlap establishes relative timing only. Device latency and the original
+receiver's UTC accuracy remain unmeasured.
 
 ## Video maps
 

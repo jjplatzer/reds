@@ -15,10 +15,11 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSignalBlocker>
+#include <QSpinBox>
 #include <QStandardPaths>
 #include <QStyle>
 #include <QTimeZone>
-#include <QUrlQuery>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <tuple>
@@ -279,8 +280,6 @@ class Waveform final : public QWidget {
     QPainter p(this);
     p.fillRect(rect(), QColor("#202029"));
     const auto now = audio_.position();
-    const auto& clip = audio_.clip();
-    const auto& peaks = clip.peaks;
     const int center = (height() + 22) / 2;
     p.setPen(QColor("#474959"));
     p.drawLine(0, center, width(), center);
@@ -297,23 +296,16 @@ class Waveform final : public QWidget {
       p.drawText(std::clamp(x - w / 2, 0, std::max(0, width() - w)), 18, label);
     }
     // Reduce each column to its peak rather than skipping short transmissions.
-    const auto index = [&](int x) {
-      return std::clamp<qint64>(
-          (now - clip.startMs + qint64(x) * 60000 / width()) / 10, 0,
-          peaks.size());
-    };
     p.setPen(QColor(audio_.muted() ? "#848599" : "#79D6C1"));
     for (int x = 0; x < width(); ++x) {
-      int peak = 0;
-      const auto end = index(x + 1);
-      for (auto j = index(x); j < end; ++j)
-        peak = std::max(peak, int(quint8(peaks[j])));
+      const int peak = audio_.peak(now + qint64(x) * 60000 / width(),
+                                   now + qint64(x + 1) * 60000 / width());
       const int h = (height() - 32) * peak / 510;
       if (h) p.drawLine(x, center - h, x, center + h);
     }
     p.setPen(QColor("#F0F0F0"));
     p.drawLine(0, 26, 0, height() - 1);
-    if (!clip.covers(now))
+    if (!audio_.covered())
       p.drawText(rect(), Qt::AlignCenter, tr("Outside recording"));
   }
 
@@ -341,6 +333,18 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
   auto* info = new QLabel;
   info->setWordWrap(true);
   box->addWidget(info);
+  auto* offset = new QSpinBox;
+  offset->setObjectName("atcOffset");
+  offset->setPrefix(QObject::tr("Audio advance  "));
+  offset->setSuffix(" ms");
+  offset->setRange(-60000, 60000);
+  offset->setSingleStep(100);
+  offset->setKeyboardTracking(false);
+  offset->setToolTip(QObject::tr(
+      "Positive values play audio earlier. Saved for this receiver."));
+  QObject::connect(offset, &QSpinBox::valueChanged, &audio,
+                   &AtcAudio::setOffset);
+  box->addWidget(offset);
   auto* actions = new QHBoxLayout;
   box->addLayout(actions);
   auto* archive = new QPushButton(QObject::tr("Open LiveATC Archive"));
@@ -360,51 +364,58 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
     wave->update();
     archive->setVisible(!audio.mount().isEmpty());
     load->setVisible(!audio.mount().isEmpty());
-    load->setEnabled(!audio.preparing());
+    const QSignalBlocker block(offset);
+    offset->setValue(audio.offset());
+    offset->setVisible(!audio.mount().isEmpty());
+    const bool ready = !audio.next().pcm.isEmpty();
+    archive->setText(audio.clip().pcm.isEmpty()
+                         ? QObject::tr("Open LiveATC Archive")
+                         : QObject::tr("Get Next Recording"));
+    archive->setEnabled(!ready && !audio.decoding());
+    load->setEnabled(!ready && !audio.decoding());
     QString message = audio.message();
     if (message.isEmpty()) {
-      if (audio.clip().pcm.isEmpty()) {
-        const auto start = audio.position() / 1800000 * 1800000;
-        message =
-            QObject::tr(
-                "Download the %1 recording, then open the MP3 for this feed.")
-                .arg(QDateTime::fromMSecsSinceEpoch(start, QTimeZone::utc())
-                         .toString("dd MMM yyyy HH:mm 'UTC'"));
-      } else {
-        message = audio.muted()
-                      ? QObject::tr("ATC muted")
-                      : QObject::tr("Synchronized to radar playback · UTC");
-      }
+      const auto utc = QDateTime::fromMSecsSinceEpoch(audio.requestedSlot(),
+                                                      QTimeZone::utc())
+                           .toString("dd MMM HH:mm 'UTC'");
+      if (audio.decoding())
+        message = QObject::tr("Preparing %1…").arg(utc);
+      else if (ready)
+        message = audio.next().aligned
+                      ? QObject::tr("%1 ready · overlap aligned (%2 ms)")
+                            .arg(utc)
+                            .arg(audio.next().correction)
+                      : QObject::tr("%1 ready · nominal handoff").arg(utc);
+      else
+        message = QObject::tr("Watching for %1 in Downloads").arg(utc);
     }
+    if (audio.muted()) message.prepend(QObject::tr("ATC muted · "));
     info->setText(message);
   };
   QObject::connect(&audio, &AtcAudio::changed, panel, refresh);
   QObject::connect(search, &QLineEdit::textChanged, panel, refresh);
+  const auto openArchive = [&audio, info] {
+    if (!QDesktopServices::openUrl(audio.archiveUrl()))
+      info->setText(QObject::tr("Could not open browser."));
+  };
   const auto choose = [=, &audio, &playback](const QModelIndex& idx) {
     if (!idx.isValid()) return;
     audio.select(playback, idx.data(Qt::UserRole).toString(),
                  idx.data().toString());
     search->clear();
     search->clearFocus();
+    if (!audio.mount().isEmpty() && !audio.preparing())
+      emit audio.archiveRequested();
   };
   QObject::connect(list, &QListView::clicked, panel, choose);
   QObject::connect(list, &QListView::activated, panel, choose);
   QObject::connect(search, &QLineEdit::returnPressed, panel,
                    [=] { choose(list->model()->index(0, 0)); });
   QObject::connect(remove, &QPushButton::clicked, &audio, &AtcAudio::clear);
-  QObject::connect(archive, &QPushButton::clicked, panel,
-                   [&audio, &playback, info] {
-                     audio.pause(playback);
-                     QUrl url("https://www.liveatc.net/archive.php");
-                     QUrlQuery query;
-                     query.addQueryItem("m", audio.mount());
-                     url.setQuery(query);
-                     if (!QDesktopServices::openUrl(url))
-                       info->setText(QObject::tr("Could not open browser."));
-                   });
+  QObject::connect(archive, &QPushButton::clicked, panel, openArchive);
   QObject::connect(
       load, &QPushButton::clicked, panel, [panel, &audio, &playback] {
-        audio.pause(playback);
+        if (audio.clip().pcm.isEmpty()) audio.pause(playback);
         auto* picker = new QFileDialog(
             panel, QObject::tr("Choose LiveATC recording"),
             QStandardPaths::writableLocation(QStandardPaths::DownloadLocation),

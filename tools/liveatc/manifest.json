@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "REDS LiveATC archive helper",
+  "version": "1.0",
+  "description": "Set the requested UTC slot and follow the MP3 link after you submit a LiveATC archive request.",
+  "content_scripts": [{
+    "matches": ["https://www.liveatc.net/archive.php*"],
+    "js": ["archive.js"]
+  }]
+}

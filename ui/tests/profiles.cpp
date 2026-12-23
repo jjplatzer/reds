@@ -24,12 +24,14 @@
 #include <QScopeGuard>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSettings>
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTimeZone>
 #include <QTimer>
 #include <QToolButton>
+#include <QUuid>
 #include <QVBoxLayout>
 #include <QtTest>
 #include <algorithm>
@@ -76,6 +78,75 @@ QString labelFor(const QList<SelectionOption>& options, const QString& id) {
 class ProfileUiTest : public QObject {
   Q_OBJECT
  private slots:
+  void atcAlignment() {
+    constexpr int ms = AtcClip::bytesPerMs;
+    QByteArray first((AtcClip::slot + 5000) * ms, '\0');
+    QByteArray second(4000 * ms, '\0');
+    QVERIFY(!AtcClip::alignment(first, second));
+    const auto add = [&](int time, int delta) {
+      QByteArray pattern(200 * ms, char(time / 1000 + 5));
+      pattern[0] = 42;
+      second.replace(time * ms, pattern.size(), pattern);
+      first.replace((AtcClip::slot + time + delta) * ms, pattern.size(),
+                    pattern);
+    };
+    add(1000, -1872);
+    QVERIFY(!AtcClip::alignment(first, second));
+    add(2000, -1872);
+    QCOMPARE(AtcClip::alignment(first, second).value_or(0), -1872);
+    first.fill(0);
+    add(1000, 550);
+    add(2000, 550);
+    QCOMPARE(AtcClip::alignment(first, second).value_or(0), 550);
+    first.fill(0);
+    add(1000, 550);
+    add(2000, 975);
+    QVERIFY(!AtcClip::alignment(first, second));
+    add(2000, 550);
+    QVERIFY(!AtcClip::alignment(first, second));  // Ambiguous second match.
+  }
+  void atcDownloads() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto now = QDateTime::currentSecsSinceEpoch();
+    const auto midnight = QDateTime(
+        QDateTime::fromSecsSinceEpoch(now, QTimeZone::utc()).date().addDays(-1),
+        QTime(), QTimeZone::utc());
+    const auto slot = midnight.addSecs(-1800);
+    const auto stamp = QLocale::c().toString(slot, "MMM-dd-yyyy-hhmm") + "Z";
+    const auto file = [&](QString prefix, QString suffix) {
+      QFile f(directory.filePath(prefix + "-" + stamp + suffix));
+      QVERIFY(f.open(QIODevice::WriteOnly));
+      f.write("not an mp3");
+    };
+    file("other", ".mp3");
+    file("test-app", ".mp3.crdownload");
+    Playback playback;
+    playback.select(slot.toSecsSinceEpoch() + 10, now);
+    playback.dataReady();
+    AtcAudio audio(directory.path());
+    audio.select(playback, "test_app", "Test");
+    QVERIFY(!audio.preparing());
+    QCOMPARE(audio.archiveUrl().fragment(),
+             "reds=" + slot.toString("yyyyMMddhhmm"));
+    file("TEST-App", " (1).mp3");
+    QTRY_VERIFY(!audio.preparing() && !audio.message().isEmpty());
+    QVERIFY(audio.clip().pcm.isEmpty());
+    audio.sync(midnight.toMSecsSinceEpoch(), false);
+    QCOMPARE(audio.requestedSlot(), midnight.toMSecsSinceEpoch());
+    const auto id = QUuid::createUuid().toString();
+    audio.select(playback, id, "Test");
+    audio.setOffset(-450);
+    QCOMPARE(audio.offset(), -450);
+    audio.select(playback, "test_app", "Test");
+    QCOMPARE(audio.offset(), 0);
+    audio.select(playback, id, "Test");
+    QCOMPARE(audio.offset(), -450);
+    QSettings("REDS", "ATC Communications")
+        .remove("liveatc/" + QString::fromLatin1(id.toUtf8().toHex()));
+    audio.clear();
+    QVERIFY(audio.mount().isEmpty());
+  }
   void atcSelection() {
     QTemporaryDir directory;
     QFile file(directory.filePath("feeds.jsonl"));

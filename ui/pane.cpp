@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QColorSpace>
 #include <QDateTimeEdit>
+#include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFontMetrics>
@@ -236,6 +237,8 @@ struct Pane::Impl {
                                         QStandardPaths::AppDataLocation) +
                                         "/feeds.jsonl");
     addRecordingPanel(layout, atc, playback);
+    QObject::connect(&atc, &AtcAudio::archiveRequested, communications.get(),
+                     [this] { QDesktopServices::openUrl(atc.archiveUrl()); });
     QObject::connect(&atc, &AtcAudio::playRequested, communications.get(),
                      [this] { activatePlay(); });
     showSearchDialog(communications.get());
