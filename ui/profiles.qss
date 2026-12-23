@@ -78,7 +78,7 @@ QFrame#selectionPopup {
     border: 1px solid #1F2029;
     border-radius: 3px;
 }
-QLineEdit#selectionSearch, QLineEdit#adaptationSearch, QLineEdit#profileNameInput {
+QLineEdit#selectionSearch, QLineEdit#adaptationSearch, QLineEdit#communicationsSearch, QLineEdit#profileNameInput {
     background: #000000;
     color: #F0F0F0;
     selection-background-color: #5C5F74;
@@ -87,7 +87,7 @@ QLineEdit#selectionSearch, QLineEdit#adaptationSearch, QLineEdit#profileNameInpu
     padding: 0 8px;
     font-size: 14px;
 }
-QLineEdit#selectionSearch:focus, QLineEdit#adaptationSearch:focus, QLineEdit#profileNameInput:focus {
+QLineEdit#selectionSearch:focus, QLineEdit#adaptationSearch:focus, QLineEdit#communicationsSearch:focus, QLineEdit#profileNameInput:focus {
     border-color: #717590;
 }
 QListWidget#selectionList {

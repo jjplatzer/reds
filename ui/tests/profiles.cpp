@@ -712,7 +712,39 @@ class ProfileUiTest : public QObject {
     QTRY_VERIFY(settings());
     QCOMPARE(settings()->findChild<QLineEdit*>("bkcCeiling")->text(),
              "80, 40, 20");
+    const auto dialogSize = settings()->size();
+    const auto searchRect =
+        settings()->findChild<QLineEdit*>("adaptationSearch")->geometry();
     settings()->reject();
+    pane.raise();
+    const auto communications = []() -> QDialog* {
+      for (auto* widget : QApplication::topLevelWidgets())
+        if (widget->isVisible() && widget->objectName() == "communications")
+          return qobject_cast<QDialog*>(widget);
+      return nullptr;
+    };
+    click(14, -12);
+#ifdef __APPLE__
+    click(80, 460);
+#else
+    click(80, 430);  // No USB keyboard row.
+#endif
+    QTRY_VERIFY(communications());
+    QCOMPARE(communications()->size(), dialogSize);
+    auto* search =
+        communications()->findChild<QLineEdit*>("communicationsSearch");
+    QVERIFY(search);
+    QCOMPARE(search->geometry(), searchRect);
+    communications()->reject();
+    pane.raise();
+#ifdef __APPLE__
+    postNativeKey(native, SDLK_R, true);
+#else
+    shortcut.key.key = SDLK_R;
+    SDL_PushEvent(&shortcut);
+#endif
+    QTRY_VERIFY(communications());
+    communications()->reject();
     pane.raise();
     click(10 * 72 + 36, 54);
     key(SDLK_0);

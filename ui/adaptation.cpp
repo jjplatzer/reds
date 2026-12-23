@@ -4,7 +4,6 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QCursor>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFrame>
@@ -14,7 +13,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpressionValidator>
-#include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSpinBox>
@@ -135,13 +133,8 @@ void Adaptation::open() {
   dialog->setWindowTitle("Adaptation Settings");
   dialog->setObjectName("adaptationSettings");
   auto* layout = new QVBoxLayout(dialog);
-  layout->setContentsMargins(16, 14, 16, 12);
-  layout->setSpacing(6);
-  auto* search = new QLineEdit(dialog);
-  search->setObjectName("adaptationSearch");
-  configureSearchField(search, "Search Adaptation Settings");
-  search->setMinimumHeight(30);
-  layout->addWidget(search);
+  auto* search =
+      addDialogSearch(layout, "adaptationSearch", "Search Adaptation Settings");
   const QString paletteTitle = "Color Palette";
   auto* scroll = new QScrollArea(dialog);
   scroll->setWidgetResizable(true);
@@ -639,12 +632,6 @@ void Adaptation::open() {
                                QString::fromUtf8(error.what()));
         }
       });
-  auto* screen = QGuiApplication::screenAt(QCursor::pos());
-  if (!screen) screen = dialog->screen();
-  dialog->resize(QSize(490, 640).boundedTo(screen->availableGeometry().size() -
-                                           QSize(36, 64)));
-  dialog->show();
-  dialog->raise();
-  dialog->activateWindow();
+  showSearchDialog(dialog);
 }
 }  // namespace stars::ui

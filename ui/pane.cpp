@@ -17,6 +17,7 @@
 #include <QProcess>
 #include <QTimeZone>
 #include <QTimer>
+#include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -66,6 +67,7 @@ enum TitleButton {
   adsbButton,
   displayButton,
   keyboardButton,
+  communicationsButton,
   popupBackground
 };
 struct MenuAction {
@@ -108,28 +110,37 @@ constexpr MenuAction menuActions[]{
      QT_TRANSLATE_NOOP("stars::ui::Pane", "Assign USB Keyboard"),
      Qt::Key_unknown},
 #endif
+    {communicationsButton,
+     QT_TRANSLATE_NOOP("stars::ui::Pane", "Play LiveATC Recording"),
+     Qt::CTRL | Qt::SHIFT | Qt::Key_R},
 };
 constexpr int titleStart = 4 * menuWidth;
 constexpr int sectionHeading = 20, separatorHeight = 9, actionHeight = 30,
               sectionGap = 14;
 constexpr int sectionHeight = sectionHeading + separatorHeight + actionHeight;
-constexpr int basePopupHeight = 2 * sectionHeight + sectionGap +
-                                (std::size(menuActions) - 3) * actionHeight;
-int sectionTop(int action) {
-  return barHeight +
-         (action == settingsButton ? 0 : sectionHeight + sectionGap);
+int sectionTop(int action, bool hasItws) {
+  if (action == settingsButton) return barHeight;
+  constexpr int settingsTop = barHeight + sectionHeight + sectionGap;
+  if (action != communicationsButton) return settingsTop;
+  // Exclude the two single-action sections and the optional ITWS row.
+  const int settingsRows = int(std::size(menuActions)) - 3 + int(hasItws);
+  return settingsTop + sectionHeading + separatorHeight +
+         settingsRows * actionHeight + sectionGap;
 }
 QRect actionRect(int action, int width, bool hasItws) {
   const int offset =
-      action >= originalButton
+      action == communicationsButton ? 0
+      : action >= originalButton
           ? (4 + int(hasItws) + action - originalButton) * actionHeight
       : action == itwsButton          ? 4 * actionHeight
       : action == leaderButton        ? 3 * actionHeight
       : action == altitudeButton      ? 2 * actionHeight
       : action == switchProfileButton ? actionHeight
                                       : 0;
-  return {0, sectionTop(action) + sectionHeading + separatorHeight + offset,
-          std::min(width, popupWidth), actionHeight};
+  return {
+      0,
+      sectionTop(action, hasItws) + sectionHeading + separatorHeight + offset,
+      std::min(width, popupWidth), actionHeight};
 }
 qint64 firstRecordingMinute(qint64 now) {
   return ((Playback::earliest(now) + 59) / 60) * 60;
@@ -181,7 +192,8 @@ struct Pane::Impl {
     }
   }
   int popupHeight() const {
-    return basePopupHeight + (itwsSiteId.isEmpty() ? 0 : actionHeight);
+    return sectionTop(communicationsButton, !itwsSiteId.isEmpty()) +
+           sectionHeight - barHeight;
   }
   void toggleItws() {
     if (itwsSiteId.isEmpty() || !persist("itws", !itws)) return;
@@ -199,6 +211,23 @@ struct Pane::Impl {
   double weatherRange{};
   QRectF weatherBounds;
   std::unique_ptr<QDialog> recordingDialog;
+  std::unique_ptr<QDialog> communications;
+  void openCommunications() {
+    setMenuOpen(false);
+    if (communications && communications->isVisible()) {
+      communications->raise();
+      communications->activateWindow();
+      return;
+    }
+    communications = std::make_unique<QDialog>();
+    communications->setWindowTitle(tr("Communications"));
+    communications->setObjectName("communications");
+    auto* layout = new QVBoxLayout(communications.get());
+    addDialogSearch(layout, "communicationsSearch",
+                    tr("Search Communications"));
+    layout->addStretch();
+    showSearchDialog(communications.get());
+  }
   qint64 displayedSecond = -1;
   bool backEnabled = false, playEnabled = true, forwardEnabled = false;
   void openRecording() {
@@ -575,6 +604,11 @@ struct Pane::Impl {
         return;
       }
       constexpr auto shortcutMod = SDL_KMOD_CTRL;
+      if (e.key.key == SDLK_R && (e.key.mod & shortcutMod) &&
+          (e.key.mod & SDL_KMOD_SHIFT) && !(e.key.mod & SDL_KMOD_ALT)) {
+        if (!e.key.repeat) openCommunications();
+        return;
+      }
       if (e.key.key == SDLK_S && (e.key.mod & shortcutMod) &&
           (e.key.mod & SDL_KMOD_SHIFT) && !(e.key.mod & SDL_KMOD_ALT)) {
         if (!e.key.repeat) openSettings();
@@ -764,6 +798,7 @@ struct Pane::Impl {
         if (b == leaderButton) toggleLeaderDirection();
         if (b == altitudeButton) toggleAssignedAltitudes();
         if (b == recordingButton) openRecording();
+        if (b == communicationsButton) openCommunications();
         if (b == switchProfileButton) switchProfile();
         if (b == Minimize) SDL_MinimizeWindow(window);
         if (b == Maximize) maximize();
@@ -877,14 +912,15 @@ struct Pane::Impl {
       painter.fillPath(outline, QColor(61, 61, 76));
       auto headingFont = interBlackFont();
       headingFont.setPixelSize(font.pixelSize() - 1);
-      for (int item : {settingsButton, recordingButton}) {
-        const int top = sectionTop(item);
+      for (int item : {settingsButton, recordingButton, communicationsButton}) {
+        const int top = sectionTop(item, !itwsSiteId.isEmpty());
         painter.setFont(headingFont);
         painter.setPen(QColor(240, 240, 240));
-        painter.drawText(
-            QRect(0, top, popup.width(), sectionHeading),
-            Qt::AlignHCenter | Qt::AlignBottom,
-            item == settingsButton ? tr("Adaptation") : tr("Settings"));
+        painter.drawText(QRect(0, top, popup.width(), sectionHeading),
+                         Qt::AlignHCenter | Qt::AlignBottom,
+                         item == settingsButton         ? tr("Adaptation")
+                         : item == communicationsButton ? tr("ATC")
+                                                        : tr("Settings"));
         // REDS inset separator: a one-pixel rule with four pixels above and
         // below.
         painter.fillRect(12, top + sectionHeading + 4, popup.width() - 24, 1,
@@ -1136,6 +1172,10 @@ Pane::Pane(const QString& title, QObject* parent, const QString& position,
                                       }
                                       if (entry == "SetRecordingStart") {
                                         host.openRecording();
+                                        return true;
+                                      }
+                                      if (entry == "OpenCommunications") {
+                                        host.openCommunications();
                                         return true;
                                       }
                                       if (entry == "OpenAdaptation") {
