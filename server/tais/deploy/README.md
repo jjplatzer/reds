@@ -6,6 +6,31 @@ start the single-queue unit, a parallel service or a manual Go consumer
 against them. Spool locks cannot protect against a second consumer using
 another directory or host.
 
+## Optional TAIS archive headers
+
+New v1 JSONL deliveries include `headers` when Solace supplies recognized
+JMSDD Rev E user properties. The recorder keeps strings, integers and
+booleans as supplied, including zero and false. Read long identifiers with
+an integer-preserving JSON decoder. Missing headers are normal for older
+archives and feeds that omit properties.
+
+- Stream identity uses `msgType`, `tracon`, `srcTracon`, `sendTo`,
+  `blockAtFAA` and `mex`. Compare `msgSeqID` only within this combination.
+  The top-level `sequence` remains the recorder's own counter.
+- Other retained properties are `globalID`, `starsSeqNum`, `starsSourceID`,
+  `starsTime`, `starsTimeSync`, `safaRcvTimestamp`, `safaTimeSync`,
+  `timestamp`, `timeline`, `version`, `srcVersion`, `pubNode`, `ttl`
+  and `persistent`.
+
+These fields do not affect XML routing, subscription selection, acknowledgements
+or playback. No new queue or configuration is required. After updating, check
+which properties reach the subscription using a local copy of a new part.
+This prints only field names and counts.
+
+```sh
+zstd -dc part.jsonl.zst | jq -r '(.headers // {}) | keys[]' | sort | uniq -c
+```
+
 ## Ubuntu 24.04 amd64 release
 
 Open **Actions → Go recorders → Run workflow**, select **main**, choose

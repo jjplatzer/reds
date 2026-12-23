@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"solace.dev/go/messaging/pkg/solace/message/sdt"
 )
 
 func check(t *testing.T, err error) {
@@ -93,11 +95,21 @@ func TestArchiveRecovery(t *testing.T) {
 	at := time.Date(2026, 11, 19, 14, 39, 59, 123, time.UTC)
 	text := "<TATrackAndFlightPlan><src>n90</src>\n\"é\"</TATrackAndFlightPlan>"
 	for i := range 100 {
-		_, err := q.record(incoming{&sample{id: i, text: text, repeat: i == 99}, at})
+		m := &sample{id: i, text: text, repeat: i == 99}
+		if i == 0 {
+			m.props = sdt.Map{
+				"msgType": "FP", "tracon": "PCT", "srcTracon": "N90", "mex": "TAIS",
+				"sendTo": "all", "blockAtFAA": false, "msgSeqID": int64(9007199254740993),
+				"globalID": "00123", "starsSeqNum": int32(0), "timeline": "11,12",
+				"pubNode": "node", "srcVersion": "210", "version": "4.0",
+				"unrelated": "private", "ttl": sdt.Map{"invalid": true},
+			}
+		}
+		_, err := q.record(incoming{m, at})
 		check(t, err)
 	}
 	data := bytes.Repeat([]byte{0xff, 0, '\n'}, 7000)
-	_, err = q.record(incoming{&sample{id: 100, data: data}, at.Add(time.Second)})
+	_, err = q.record(incoming{&sample{id: 100, data: data, props: sdt.Map{"mex": "TAIS_STALE", "srcTracon": "MIA"}}, at.Add(time.Second)})
 	check(t, err)
 	check(t, s.sync())
 	_, err = s.active["unknown"].file.WriteString(strings.Repeat("x", 9000))
@@ -170,7 +182,27 @@ func TestArchiveRecovery(t *testing.T) {
 		}
 		for i, line := range lines[:len(lines)-1] {
 			var d delivery
-			check(t, json.Unmarshal(line, &d))
+			dec := json.NewDecoder(bytes.NewReader(line))
+			dec.UseNumber()
+			check(t, dec.Decode(&d))
+			switch {
+			case binary:
+				if !maps.Equal(d.Headers, sdt.Map{"mex": "TAIS_STALE", "srcTracon": "MIA"}) {
+					t.Fatal("binary headers", d.Headers)
+				}
+			case i == 0:
+				want := sdt.Map{
+					"msgType": "FP", "tracon": "PCT", "srcTracon": "N90", "mex": "TAIS",
+					"sendTo": "all", "blockAtFAA": false, "msgSeqID": json.Number("9007199254740993"),
+					"globalID": "00123", "starsSeqNum": json.Number("0"), "timeline": "11,12",
+					"pubNode": "node", "srcVersion": "210", "version": "4.0",
+				}
+				if !maps.Equal(d.Headers, want) {
+					t.Fatal("text headers", d.Headers)
+				}
+			case bytes.Contains(line, []byte(`"headers":`)):
+				t.Fatal("unexpected headers on legacy record")
+			}
 			if binary {
 				i = 100
 				if d.Body != base64.StdEncoding.EncodeToString(data) || d.Encoding != "base64" || d.Root != nil || d.Facility != "unknown" || !d.Received.Equal(at.Add(time.Second)) {

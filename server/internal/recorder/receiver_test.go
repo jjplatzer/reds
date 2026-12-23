@@ -9,6 +9,7 @@ import (
 
 	"solace.dev/go/messaging/pkg/solace"
 	"solace.dev/go/messaging/pkg/solace/message"
+	"solace.dev/go/messaging/pkg/solace/message/sdt"
 )
 
 type sample struct {
@@ -16,8 +17,11 @@ type sample struct {
 	id               int
 	text             string
 	data             []byte
+	props            sdt.Map
 	repeat, disposed bool
 }
+
+func (m *sample) GetProperties() sdt.Map { return m.props }
 
 func (m *sample) GetPayloadAsString() (string, bool) { return m.text, m.data == nil }
 
