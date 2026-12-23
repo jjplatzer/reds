@@ -46,8 +46,11 @@ PY
 Combine the desired airport exports, one JSON object per line, into
 `feeds.jsonl`. Preserve the previous file until the new export is verified.
 REDS uses `mount_id`, `title`, `icao` and the optional `frequencies` array
-of `title` and `frequency` strings. Only structured channel values participate
-in frequency searches. No audio or URLs are opened.
+of `title` and `frequency` strings. REDS combines channel tables for shared
+mounts. When no table exists, it also searches explicit decimal VHF/UHF
+channels in feed titles and marks them “from title”. Numbers embedded in
+mount IDs are ignored for frequency searches. “Frequency unavailable in
+catalogue” means the local metadata is incomplete. No audio or URLs are opened.
 
 ## Video maps
 

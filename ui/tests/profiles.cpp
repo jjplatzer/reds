@@ -117,6 +117,39 @@ invalid
     QCOMPARE(model->rowCount(), 3);
   }
 
+  void communicationsChannelSources() {
+    QTemporaryDir directory;
+    QFile file(directory.filePath("feeds.jsonl"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(R"({"mount_id":"ord","title":"KORD Dep 126.625"}
+{"mount_id":"pns","title":"KPNS App/Dep 127.35/278.8"}
+{"mount_id":"unlisted_127350","title":"Final 28L/28R"}
+{"mount_id":"shared","title":"Old 121.8/124.25"}
+{"mount_id":"shared","title":"East","frequencies":[{"frequency":"118.9"}]}
+{"mount_id":"shared","title":"West","frequencies":[{"frequency":"120.5"}]}
+{"mount_id":"shared","title":"Backup 125.1"}
+)");
+    file.close();
+    QWidget window;
+    addCommunicationsSearch(new QVBoxLayout(&window), file.fileName());
+    auto* search = window.findChild<QLineEdit*>("communicationsSearch");
+    auto* model = window.findChild<QListView*>("feedList")->model();
+    QCOMPARE(model->rowCount(), 4);
+    QVERIFY(window.findChild<QLabel*>("feedCount")->text().endsWith("3"));
+    search->setText("126625");
+    QCOMPARE(model->rowCount(), 1);
+    QVERIFY(model->index(0, 0).data().toString().contains("from title"));
+    search->setText("127.350");
+    QCOMPARE(model->rowCount(), 1);
+    QVERIFY(model->index(0, 0).data().toString().contains("278.800"));
+    search->setText("West 118900 120.5");
+    QCOMPARE(model->rowCount(), 1);
+    for (const auto& stale : QStringList{"121800", "124250", "125100"}) {
+      search->setText(stale);
+      QCOMPARE(model->rowCount(), 0);
+    }
+  }
+
   void msawAudio() {
     const QByteArray previous = SDL_GetHint(SDL_HINT_AUDIO_DRIVER);
     QVERIFY(SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"));

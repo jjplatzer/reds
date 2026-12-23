@@ -22,10 +22,14 @@ namespace {
 struct Feed {
   QString title, mount, search;
   QStringList channels, labels;
+  bool fromTitle = false;
 };
 
-// Only frequency-table values are channels. Mount names can contain obsolete
-// frequencies, and the snapshot's online flag says nothing about archive dates.
+QString normalizedMHz(const QString& value) {
+  return value.section('.', 0, 0) + '.' +
+         value.section('.', 1).leftJustified(3, '0');
+}
+
 Feed parseFeed(const QJsonObject& row) {
   Feed feed;
   feed.mount = row["mount_id"].toString().trimmed();
@@ -41,12 +45,23 @@ Feed parseFeed(const QJsonObject& row) {
     const auto f = channel.toObject();
     const auto value = f["frequency"].toString().trimmed();
     if (!mhz.match(value).hasMatch()) continue;
-    const auto frequency = value.section('.', 0, 0) + '.' +
-                           value.section('.', 1).leftJustified(3, '0');
+    const auto frequency = normalizedMHz(value);
     const auto label = f["title"].toString().simplified();
     if (!feed.channels.contains(frequency)) feed.channels.append(frequency);
     feed.labels.append(frequency + "  " + label);
     feed.search += ' ' + label;
+  }
+  // Directory-only entries sometimes name the channels explicitly. Mount
+  // numbers can be stale and runway/sector numbers are not frequencies.
+  if (feed.channels.isEmpty()) {
+    static const QRegularExpression namedChannel(
+        R"((?<![\w.])(?:11[89]|12[0-9]|13[0-6]|22[5-9]|2[3-9][0-9]|3[0-9]{2})[.][0-9]{1,3}(?![\w.]))");
+    auto matches = namedChannel.globalMatch(feed.title);
+    while (matches.hasNext()) {
+      const auto frequency = normalizedMHz(matches.next().captured());
+      if (!feed.channels.contains(frequency)) feed.channels.append(frequency);
+    }
+    feed.fromTitle = !feed.channels.isEmpty();
   }
   feed.search = feed.search.toCaseFolded();
   return feed;
@@ -67,16 +82,25 @@ class FeedModel final : public QAbstractListModel {
         feeds_.append(std::move(feed));
         continue;
       }
-      // A shared receiver can appear under several airports. Keep both
-      // search aliases, preferring the more complete channel table.
+      // Airport aliases can list different channels for a shared receiver.
+      // Combine tables, but never mix title guesses into a real table.
       auto& existing = feeds_[*prior];
-      if (feed.channels.size() > existing.channels.size())
+      if (!feed.channels.isEmpty() && (existing.channels.isEmpty() ||
+                                       (existing.fromTitle && !feed.fromTitle)))
         std::swap(feed, existing);
+      if (feed.fromTitle == existing.fromTitle) {
+        for (const auto& channel : feed.channels)
+          if (!existing.channels.contains(channel))
+            existing.channels.append(channel);
+        for (const auto& label : feed.labels)
+          if (!existing.labels.contains(label)) existing.labels.append(label);
+      }
       existing.search += ' ' + feed.search;
     }
     std::sort(feeds_.begin(), feeds_.end(), [](const Feed& a, const Feed& b) {
       if (a.channels.isEmpty() != b.channels.isEmpty())
         return !a.channels.isEmpty();
+      if (a.fromTitle != b.fromTitle) return !a.fromTitle;
       return std::tie(a.title, a.mount) < std::tie(b.title, b.mount);
     });
     filter({});
@@ -85,6 +109,7 @@ class FeedModel final : public QAbstractListModel {
   int rowCount(const QModelIndex& parent = {}) const override {
     return parent.isValid() ? 0 : int(matches_.size());
   }
+  int withFrequencies() const { return withFrequencies_; }
 
   QVariant data(const QModelIndex& index, int role) const override {
     if (!index.isValid() || index.row() >= rowCount()) return {};
@@ -96,9 +121,11 @@ class FeedModel final : public QAbstractListModel {
           .toHtmlEscaped()
           .replace('\n', "<br>");
     if (role != Qt::DisplayRole) return {};
-    const auto channels = feed.channels.isEmpty()
-                              ? tr("Frequency unavailable")
-                              : feed.channels.join("  ·  ") + " MHz";
+    const auto channels =
+        feed.channels.isEmpty()
+            ? tr("Frequency unavailable in catalogue")
+            : feed.channels.join("  ·  ") + " MHz" +
+                  (feed.fromTitle ? tr(" (from title)") : QString{});
     return feed.title + '\n' + channels;
   }
 
@@ -118,6 +145,7 @@ class FeedModel final : public QAbstractListModel {
     }
     beginResetModel();
     matches_.clear();
+    withFrequencies_ = 0;
     for (int i = 0; i < feeds_.size(); ++i) {
       const auto& feed = feeds_[i];
       if (std::ranges::all_of(
@@ -127,8 +155,10 @@ class FeedModel final : public QAbstractListModel {
             return std::ranges::any_of(feed.channels, [&](const auto& f) {
               return f.startsWith(prefix);
             });
-          }))
+          })) {
         matches_.append(i);
+        if (!feed.channels.isEmpty()) ++withFrequencies_;
+      }
     }
     endResetModel();
   }
@@ -136,6 +166,7 @@ class FeedModel final : public QAbstractListModel {
  private:
   QList<Feed> feeds_;
   QList<int> matches_;
+  int withFrequencies_{};
 };
 }  // namespace
 
@@ -166,9 +197,12 @@ void addCommunicationsSearch(QVBoxLayout* layout, const QString& catalogPath) {
   installOverlayScrollbar(list);
   layout->addWidget(list, 1);
   const auto update = [model, status] {
-    status->setText(model->rowCount()
-                        ? QObject::tr("Feeds found: %1").arg(model->rowCount())
-                        : QObject::tr("No matches"));
+    status->setText(
+        model->rowCount()
+            ? QObject::tr("Feeds found: %1  ·  With frequencies: %2")
+                  .arg(model->rowCount())
+                  .arg(model->withFrequencies())
+            : QObject::tr("No matches in local catalogue"));
   };
   QObject::connect(search, &QLineEdit::textChanged, model, &FeedModel::filter);
   QObject::connect(model, &QAbstractItemModel::modelReset, status, update);
