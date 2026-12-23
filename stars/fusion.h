@@ -29,6 +29,7 @@ class Fusion {
   friend struct QualityAudit;
   friend struct PlaybackTrial;
   bool reusePending_{};  // Offline comparison only.
+  bool receiptOnly_{};   // Pre-split control for offline replay.
   std::unique_ptr<Scheduling> trial_;
 
  public:
@@ -65,11 +66,13 @@ class Fusion {
     net::TrajectoryAnchor anchor;
     qint64 receiptNs;
     bool usable, drop, acquisition, coast, frozen, anonymous;
+    quint16 leadMs{};  // Motion only, bounded by the 30 s freshness check.
   };
   using Measurements = QList<Measurement>;
   struct Parsed {
     std::shared_ptr<const net::TaisWindow> source;
     std::shared_ptr<const Measurements> measurements;
+    qint64 watermarkMs{};
   };
   struct Run {
     const Measurement* barrier{};
@@ -78,6 +81,7 @@ class Fusion {
     // Pointers are stable for the lifetime of Index::windows. Keep each raw
     // observation once, even when the playback window moves.
     QList<const Measurement*> points;
+    qint64 motionReadyMs{};
     // First epoch at which this run can no longer supply even a history trail.
     std::optional<qint64> discontinuity;
   };

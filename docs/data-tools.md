@@ -46,6 +46,32 @@ run Go tests through temporary overlays on a compatible historical checkout
 with its own Go dependencies. DCB capture needs a macOS desktop and OpenGL.
 Omit `--font-b` for set A. The geometry reference uses its own pinned manifest.
 
+## TAIS source timing
+
+For a three-minute report using an existing archive root containing `tais/v1`, run
+
+```sh
+cmake --build build --target taischeck
+STARS_TAIS_DIR=/path/to/archive build/net/taischeck --timing N90 2026-12-16T19:00:00Z
+```
+
+The optional report counts decoded records with a STARS sequence and
+synchronized clocks. It compares SAFA receipt minus STARS creation under
+two interpretations of the date-free UTC `recSTARSTimestamp`. JMSDD Rev E
+Table 10 specifies hundredths of a second. Archived AIG210 values can
+exceed 8,639,999 and agree with milliseconds instead. REDS retains the
+raw value. Each comparison requires both sync flags to be true and the
+value to fit within one day in the proposed units. Early UTC values may
+fit both. The nearest-day difference handles midnight and can be negative.
+These differences cannot establish absolute clock accuracy or delays
+longer than half a day.
+
+The STARS sequence belongs to the individual XML record. It is separate
+from the recorder sequence and the JMS stream ID. Multiple records may
+share a sequence. The diagnostic makes no loss or ordering decision.
+Playback still uses archive receipt order, MRT for measurements and
+SAFA receipt with recorder receipt fallback for flight-plan revisions.
+
 ## Validation
 
 ```sh

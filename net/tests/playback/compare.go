@@ -57,6 +57,33 @@ func (r *result) load(file string) {
 			return x
 		}
 		switch f[0] {
+		case "state":
+			if len(f) == 8 {
+				r.causes["advanced"] += n(f[6])
+				r.causes["positionDiff"] += n(f[7])
+			}
+			for i, key := range []string{"shared", "recordedOnly", "trialOnly", "pendingDiff", "ownerDiff"} {
+				r.causes[key] += n(f[i+1])
+			}
+		case "clock":
+			add("clockAdvance", v(1))
+			if f[2] == "1" {
+				r.causes["watermark"]++
+			}
+			if v(5) >= 0 {
+				add("clockAge", v(5))
+			}
+			eventTiming := func(event string, flag string) {
+				if flag == "1" {
+					add("clock"+event+"Advance", v(1))
+					if v(5) >= 0 {
+						add("clock"+event+"Age", v(5))
+					}
+				}
+			}
+			eventTiming("Drop", f[3])
+			eventTiming("Pending", f[4])
+			eventTiming("New", f[6])
 		case "aircraft":
 			key := filepath.Base(filepath.Dir(file))[3:] + "/" + f[1]
 			a := r.ids[key]
@@ -65,7 +92,7 @@ func (r *result) load(file string) {
 			r.ids[key] = a
 			r.count += n(f[2])
 			r.held += n(f[3])
-		case "delay", "onset":
+		case "delay", "onset", "largeStep":
 			add(f[0], v(1))
 		case "denied":
 			r.causes["denied"+f[1]]++
@@ -158,7 +185,7 @@ func compare(dirs []string) {
 		}
 		slices.Sort(keys)
 		for _, k := range keys {
-			if k == "delay" || k == "onset" || mode == "recorded" || k == "jump" || k == "duration" || k == "cpu" || k == "wall" {
+			if strings.HasPrefix(k, "clock") || k == "largeStep" || k == "delay" || k == "onset" || mode == "recorded" || k == "jump" || k == "duration" || k == "cpu" || k == "wall" {
 				fmt.Println(mode, k, r.series[k].summary())
 			}
 		}

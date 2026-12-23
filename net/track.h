@@ -31,9 +31,25 @@ struct FlightPlan {
   bool rnav{}, suspended{}, deleted{}, ifr{}, vfr{};
   Indicators indicators;
 };
+enum class ClockSync : quint8 {
+  Missing,
+  Unknown,
+  Unsynchronized,
+  Synchronized
+};
+enum class StarsTimeUnit { Milliseconds, Hundredths };
+
+// JMSDD Rev E Table 10. These are per-record values, independent of the
+// delivery's recorder sequence and JMS timestamp.
+struct RecordTiming {
+  QString source, starsSourceId;
+  std::optional<int> sequence, starsTimeOfDay;
+  quint16 recordType{};  // AIG 200/210, zero when unavailable.
+  ClockSync starsSync = ClockSync::Missing, safaSync = ClockSync::Missing;
+};
 struct TrackReport {
   QString number, address, status, beacon;
-  qint64 mrtMs{}, sourceMs{};
+  qint64 mrtMs{}, sourceMs{};  // MRT measurement and SAFA receipt (UTC).
   std::optional<QPointF> location;
   std::optional<int> altitude;
   double speed{};
@@ -42,6 +58,9 @@ struct TrackReport {
   std::optional<QPointF> velocity;  // east/north knots
   std::optional<FlightPlan> plan;
   std::optional<double> verticalRate;  // Reported feet per minute.
+  RecordTiming timing;
+  // Signed SAFA receipt minus STARS creation for synchronized records.
+  std::optional<int> safaDelayMs(StarsTimeUnit unit) const;
 };
 QList<TrackReport> parseTrackReports(const QByteArray& body,
                                      const QString& facility);
@@ -68,6 +87,7 @@ struct RadarTrack {
 // return.
 struct ListedPlan {
   FlightPlan plan;
+  RecordTiming timing;
   QString track, owner, formerOwner, beacon;
   QString pendingAddress;
   std::optional<QPointF> pendingLocation;

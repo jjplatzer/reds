@@ -34,6 +34,7 @@ func main() {
 		return
 	}
 	var witness evidence
+	pairedClock := os.Getenv("STARS_CLOCK_PAIR") != ""
 	prev := map[string]last{}
 	ids := map[uint64][2]int{}
 	s := bufio.NewScanner(os.Stdin)
@@ -44,7 +45,7 @@ func main() {
 			continue
 		}
 		switch f[0] {
-		case "delay", "audit", "onset", "terminal", "deletion", "tick":
+		case "state", "clock", "delay", "audit", "onset", "terminal", "deletion", "tick":
 			fmt.Println(s.Text())
 		case "PASS":
 			pass = pass || strings.Contains(s.Text(), "continuityReplay")
@@ -81,8 +82,15 @@ func main() {
 					if len(f) == 16 && f[15] != "0" {
 						fmt.Println("denied", f[15])
 					}
-				} else if p.holds > 0 {
-					fmt.Printf("resume %.1f %.2f\n", float64(p.holds)/2, 111120*math.Hypot((x-p.x)*math.Cos(y*math.Pi/180), y-p.y))
+				} else if pairedClock || p.holds > 0 {
+					d := 111120 * math.Hypot((x-p.x)*math.Cos(y*math.Pi/180), y-p.y)
+					if p.holds > 0 {
+						fmt.Printf("resume %.1f %.2f\n", float64(p.holds)/2, d)
+					}
+					// Include discontinuities with no preceding stationary tick.
+					if pairedClock && d > 410*0.5 {
+						fmt.Printf("largeStep %.2f\n", d)
+					}
 				}
 			}
 			ids[key] = a

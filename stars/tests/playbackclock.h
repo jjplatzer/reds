@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <iostream>
 
 #include "net/archive.h"
@@ -9,9 +10,35 @@ namespace stars::net {
 // Move a batch only as early as its newest measurement. Preserve sequence
 // across late and plan-only messages. No report can leapfrog an earlier event.
 struct PlaybackClock {
-  static void seed(TaisCache& cache, qint64 start, QString mode) {
+  // Keep the delivery atomic. If any record lacks trustworthy timing, keep
+  // the whole delivery at receipt. Never expose a measurement before MRT.
+  static qint64 sourceTime(const QList<TrackReport>& reports, qint64 receiptNs,
+                           bool stars) {
+    qint64 latest = 0;
+    for (const auto& r : reports) {
+      if (!r.sourceMs || r.timing.safaSync != ClockSync::Synchronized)
+        return receiptNs;
+      qint64 time = r.sourceMs;
+      if (stars) {
+        const auto delay = r.safaDelayMs(StarsTimeUnit::Milliseconds);
+        if (!delay || std::abs(*delay) > 1000) return receiptNs;
+        time -= *delay;
+      }
+      if (time > receiptNs / 1000000 || receiptNs / 1000000 - time > 30000)
+        return receiptNs;
+      latest = std::max({latest, time, r.mrtMs});
+    }
+    return latest && latest <= receiptNs / 1000000 ? latest * 1000000
+                                                   : receiptNs;
+  }
+
+  static void seed(TaisCache& cache, qint64 start, QString mode,
+                   TaisCache* recorded = nullptr,
+                   QMap<qint64, qint64>* availability = nullptr) {
     QMap<qint64, std::shared_ptr<TaisWindow>> windows;
-    qint64 prior = 0;
+    // Keep the first seed deliveries inside the available archive. Losing
+    // one would change firstMrtMs for the lifetime of a long-lived track.
+    qint64 prior = recorded ? (start - 300) * 1000000000LL : 0;
     struct Terminal {
       QString address, airport = "-", plan;
       qint64 active{}, coast{}, freeze{};
@@ -20,16 +47,37 @@ struct PlaybackClock {
     QMap<QString, Terminal> tracks;
     QMap<QString, qint64> drops;
     for (auto second : {start - 300, start, start + 300}) {
+      if (recorded && second > start) break;
       auto data = loadWindow(cache.source_, cache.facility_, second, {}, false);
       if (!data || data->parts.isEmpty())
         throw std::runtime_error("missing playback input");
+      if (recorded) recorded->windows_[second].data = data;
       auto& window = windows[second];
       if (!window) window = std::make_shared<TaisWindow>();
       window->parts = data->parts;
       for (const auto& d : data->events) {
         auto receipt = d.receivedNs / 1000000;
         qint64 newest = 0;
-        for (const auto& r : parseTrackReports(d.body, d.facility)) {
+        const auto reports = parseTrackReports(d.body, d.facility);
+        const bool source = mode == "stars" || mode == "safa" || availability;
+        const auto candidate =
+            source ? sourceTime(reports, d.receivedNs, mode != "safa")
+                   : d.receivedNs;
+        const auto effective = std::max(prior, candidate);
+        if (availability) {
+          // Duplicate receipts cannot identify a unique source delivery.
+          auto& stamp = (*availability)[d.receivedNs];
+          stamp = stamp ? d.receivedNs : effective;
+        }
+        for (const auto& r : reports) {
+          if (recorded && second == start && receipt < start * 1000 + 240000) {
+            std::cout << "clock " << (d.receivedNs - effective) / 1000000 << " "
+                      << (effective > candidate) << " " << (r.status == "drop")
+                      << " " << (r.plan && r.plan->ocr == "PENDING") << " "
+                      << (r.mrtMs ? effective / 1000000 - r.mrtMs : -1) << " "
+                      << r.newTrack << "\n";
+          }
+          if (recorded) continue;
           if (r.plan && r.plan->deleted && drops.contains(r.plan->sfpn)) {
             std::cout << "deletion " << receipt - drops.take(r.plan->sfpn)
                       << "\n";
@@ -66,7 +114,7 @@ struct PlaybackClock {
             s.coast = s.freeze = 0;
           }
         }
-        auto scheduled = d.receivedNs;
+        auto scheduled = candidate;
         if (mode == "mrt" || mode == "combined") {
           // Use the observed batch lag for plan-only messages via the preceding
           // watermark. Preserve stale and future batches at their actual

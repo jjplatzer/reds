@@ -23,6 +23,19 @@ Fields fields(QXmlStreamReader& xml) {
 bool flag(const QString& s) {
   return s == "1" || s.compare("true", Qt::CaseInsensitive) == 0;
 }
+ClockSync clockSync(const QString& value) {
+  if (flag(value)) return ClockSync::Synchronized;
+  if (value == "0" || value.compare("false", Qt::CaseInsensitive) == 0)
+    return ClockSync::Unsynchronized;
+  return ClockSync::Unknown;
+}
+constexpr int dayMs = 86400000;
+std::optional<int> nonnegative(const QString& text) {
+  bool ok = false;
+  const int value = text.toInt(&ok);
+  if (!ok || value < 0) return {};
+  return value;
+}
 QString planKey(const std::optional<FlightPlan>& plan) {
   if (!plan) return {};
   if (!plan->sfpn.isEmpty()) return "F" + plan->sfpn;
@@ -86,6 +99,22 @@ FlightPlan flightPlan(const Fields& f) {
   return p;
 }
 }  // namespace
+std::optional<int> TrackReport::safaDelayMs(StarsTimeUnit unit) const {
+  if (!sourceMs || !timing.starsTimeOfDay ||
+      timing.starsSync != ClockSync::Synchronized ||
+      timing.safaSync != ClockSync::Synchronized)
+    return {};
+  // Rev E says hundredths, but archived AIG210 records also use milliseconds.
+  // The field has no date. Compare the nearest UTC day across midnight.
+  const int scale = unit == StarsTimeUnit::Milliseconds ? 1 : 10;
+  const int raw = *timing.starsTimeOfDay;
+  if (raw < 0 || raw >= dayMs / scale) return {};
+  int delta = int(sourceMs % dayMs) - raw * scale;
+  if (delta > dayMs / 2) delta -= dayMs;
+  if (delta < -dayMs / 2) delta += dayMs;
+  return delta;
+}
+
 QList<TrackReport> parseTrackReports(const QByteArray& body,
                                      const QString& facility) {
   QXmlStreamReader xml(body);
@@ -102,7 +131,23 @@ QList<TrackReport> parseTrackReports(const QByteArray& body,
       TrackReport r;
       Fields enhanced;
       while (xml.readNextStartElement()) {
-        if (xml.name() == u"recSAFAReceiptTime") {
+        if (xml.name() == u"recSeqNum") {
+          r.timing.sequence = nonnegative(xml.readElementText());
+        } else if (xml.name() == u"recSrc") {
+          r.timing.source = xml.readElementText().trimmed();
+        } else if (xml.name() == u"recType") {
+          const auto type = xml.readElementText().toUShort();
+          if (type == 200 || type == 210) r.timing.recordType = type;
+        } else if (xml.name() == u"recSTARSSrcID") {
+          r.timing.starsSourceId = xml.readElementText().trimmed();
+        } else if (xml.name() == u"recSTARSTimestamp") {
+          const auto raw = nonnegative(xml.readElementText());
+          if (raw && *raw < dayMs) r.timing.starsTimeOfDay = raw;
+        } else if (xml.name() == u"recSTARSTimeSync") {
+          r.timing.starsSync = clockSync(xml.readElementText().trimmed());
+        } else if (xml.name() == u"recSAFATimeSync") {
+          r.timing.safaSync = clockSync(xml.readElementText().trimmed());
+        } else if (xml.name() == u"recSAFAReceiptTime") {
           const auto stamp =
               QDateTime::fromString(xml.readElementText(), Qt::ISODateWithMs);
           if (stamp.isValid()) r.sourceMs = stamp.toMSecsSinceEpoch();
@@ -253,6 +298,7 @@ void Traffic::updatePlan(const TrackReport& r, qint64 receipt) {
     plans_.erase(current);
   }
   auto& p = plans_[key];
+  p.timing = r.timing;
   p.sourceMs = source;
   if (!p.firstSeen) p.firstSeen = receipt;
   if (fp->vfr && !p.plan.vfr) p.vfrSince = receipt;
