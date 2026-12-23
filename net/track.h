@@ -27,6 +27,7 @@ struct FlightPlan {
   QString runway, flightRules;
   QString aircraftType, rules, category, airport, exitFix, type;
   QString entryFix, origin, destination, gufi, equipmentSuffix;
+  QString ecid, ptdTime;  // UTC HHMM, coordination time for arrivals.
   int assignedAltitude{}, requestedAltitude{};
   bool rnav{}, suspended{}, deleted{}, ifr{}, vfr{};
   Indicators indicators;

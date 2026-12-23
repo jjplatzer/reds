@@ -112,6 +112,27 @@ class TaisTest : public QObject {
     QVERIFY(!report.safaDelayMs(StarsTimeUnit::Milliseconds));
   }
 
+  void flightPlanIdentifiersAndTimes() {
+    const auto decode = [](QString id, QString time) {
+      const auto body =
+          QStringLiteral(
+              "<TATrackAndFlightPlan><src>N90</src><record><flightPlan>"
+              "<ECID>%1</ECID><ptdTime>%2</ptdTime>"
+              "</flightPlan></record></TATrackAndFlightPlan>")
+              .arg(id, time);
+      return *parseTrackReports(body.toUtf8(), "N90").first().plan;
+    };
+    QCOMPARE(decode("00P", "0000").ecid, "00P");
+    QCOMPARE(decode("004", "0000").ptdTime, "0000");
+    QCOMPARE(decode("FFF", "2359").ptdTime, "2359");
+    QCOMPARE(decode("1AB", "2400").ecid, "1AB");
+    for (const auto& id : QStringList{"FFF", "XYZ", "12", "1-2", "1234", ""})
+      QVERIFY(decode(id, "1234").ecid.isEmpty());
+    for (const auto& time :
+         QStringList{"", "930", "2400", "1260", "10:00", "12AB"})
+      QVERIFY(decode("123", time).ptdTime.isEmpty());
+  }
+
   void flightRules() {
     const auto decode = [](QString rule, QString raw) {
       const auto body =
