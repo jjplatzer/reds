@@ -22,6 +22,7 @@
 #include <QTimeZone>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <cmath>
 #include <tuple>
 #include <utility>
 
@@ -270,7 +271,7 @@ namespace {
 class Waveform final : public QWidget {
  public:
   explicit Waveform(const AtcAudio& audio) : audio_(audio) {
-    setMinimumHeight(132);
+    setMinimumHeight(216);
     setAccessibleName(tr("Next 60 seconds of ATC audio"));
     connect(&audio_, &AtcAudio::moved, this, [this] { update(); });
   }
@@ -278,35 +279,61 @@ class Waveform final : public QWidget {
  protected:
   void paintEvent(QPaintEvent*) override {
     QPainter p(this);
-    p.fillRect(rect(), QColor("#202029"));
     const auto now = audio_.position();
-    const int center = (height() + 22) / 2;
-    p.setPen(QColor("#474959"));
-    p.drawLine(0, center, width(), center);
-    for (int i = 0; i <= 6; ++i) {
-      const int x = (width() - 1) * i / 6;
-      p.setPen(QColor("#474959"));
-      p.drawLine(x, 26, x, height() - 1);
-      if (i % 2 && width() < 680) continue;
-      const auto label =
-          QDateTime::fromMSecsSinceEpoch(now + i * 10000, QTimeZone::utc())
-              .toString("HH:mm:ss");
-      p.setPen(QColor("#C4C6D9"));
+    auto font = p.font();
+    font.setPixelSize(11);
+    p.setFont(font);
+    const int axis = p.fontMetrics().horizontalAdvance("-1.0") + 8;
+    const QRect plot = rect().adjusted(axis, 22, 0, 0);
+    if (plot.isEmpty()) return;
+    p.fillRect(plot, QColor("#C0C0C0"));
+    p.fillRect(0, plot.top(), axis, plot.height(), QColor("#D5E3FF"));
+    const int center = plot.center().y();
+    const int radius = plot.height() / 2;
+    p.setPen(Qt::black);
+    const int step = plot.height() >= 320 ? 1 : 2;
+    for (int i = -10; i <= 10; i += step) {
+      const int y =
+          std::clamp(center - i * radius / 10, plot.top(), plot.bottom());
+      p.drawText(
+          QRect(0, std::clamp(y - 7, plot.top(), height() - 14), axis - 5, 14),
+          Qt::AlignRight | Qt::AlignVCenter, QString::number(i / 10.0, 'f', 1));
+      p.drawLine(axis - 3, y, axis - 1, y);
+    }
+    p.drawLine(axis, center, width() - 1, center);
+    p.setPen(QColor("#C4C6D9"));
+    const int ticks = plot.width() >= 620 ? 6 : 3;
+    for (int i = 0; i <= ticks; ++i) {
+      const int x = axis + (plot.width() - 1) * i / ticks;
+      const auto label = QDateTime::fromMSecsSinceEpoch(now + i * 60000 / ticks,
+                                                        QTimeZone::utc())
+                             .toString("HH:mm:ss");
       const int w = p.fontMetrics().horizontalAdvance(label);
-      p.drawText(std::clamp(x - w / 2, 0, std::max(0, width() - w)), 18, label);
+      p.drawText(std::clamp(x - w / 2, axis, std::max(axis, width() - w)), 15,
+                 label);
     }
-    // Reduce each column to its peak rather than skipping short transmissions.
-    p.setPen(QColor(audio_.muted() ? "#848599" : "#79D6C1"));
-    for (int x = 0; x < width(); ++x) {
-      const int peak = audio_.peak(now + qint64(x) * 60000 / width(),
-                                   now + qint64(x + 1) * 60000 / width());
-      const int h = (height() - 32) * peak / 510;
-      if (h) p.drawLine(x, center - h, x, center + h);
+    // Show signed extrema outside and RMS energy inside each column.
+    p.setClipRect(plot);
+    for (int x = 0; x < plot.width(); ++x) {
+      const auto level =
+          audio_.level(now + qint64(x) * 60000 / plot.width(),
+                       now + qint64(x + 1) * 60000 / plot.width());
+      const int high = qRound(radius * level.high / 32768.0);
+      const int low = qRound(-radius * level.low / 32768.0);
+      if (!high && !low) continue;
+      const int rms = qRound(radius * std::sqrt(level.power) / 32768.0);
+      p.setPen(QColor("#3232C8"));
+      p.drawLine(axis + x, center - high, axis + x, center + low);
+      if (rms) {
+        p.setPen(QColor("#6464DC"));
+        p.drawLine(axis + x, center - std::min(rms, high), axis + x,
+                   center + std::min(rms, low));
+      }
     }
-    p.setPen(QColor("#F0F0F0"));
-    p.drawLine(0, 26, 0, height() - 1);
-    if (!audio_.covered())
-      p.drawText(rect(), Qt::AlignCenter, tr("Outside recording"));
+    if (!audio_.covered()) {
+      p.setPen(Qt::black);
+      p.drawText(plot, Qt::AlignCenter, tr("Outside recording"));
+    }
   }
 
  private:

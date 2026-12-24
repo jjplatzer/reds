@@ -4,6 +4,7 @@
 
 #include <QFileSystemWatcher>
 #include <QFutureWatcher>
+#include <QList>
 #include <QObject>
 #include <QTimer>
 #include <QUrl>
@@ -12,12 +13,17 @@
 namespace stars::ui {
 class Playback;
 
+struct WaveLevel {
+  qint16 low{}, high{};
+  quint32 power{};  // Mean square of the signed PCM samples.
+};
+
 struct AtcClip {
   static constexpr int rate = 8000, bytesPerMs = rate * 2 / 1000;
   static constexpr qint64 slot = 1800000;
   qint64 startMs{};
   QByteArray pcm;
-  QByteArray peaks;  // One unsigned peak per 10 ms.
+  QList<WaveLevel> levels;  // One block per 10 ms.
   QString error;
   int correction{};
   bool aligned{};
@@ -54,7 +60,7 @@ class AtcAudio : public QObject {
   qint64 requestedSlot() const;
   QUrl archiveUrl() const;
   bool covered() const;
-  int peak(qint64 from, qint64 to) const;
+  WaveLevel level(qint64 from, qint64 to) const;
  signals:
   void changed();
   void moved();
@@ -64,6 +70,7 @@ class AtcAudio : public QObject {
  private:
   void stop();
   void scan();
+  bool matchesRecording(const QString& fileName, qint64 target) const;
   void prepare(const QString& path, qint64 slot);
   qint64 handoff() const;
   QString mount_, title_, message_, downloads_, directory_, prefix_, manual_,

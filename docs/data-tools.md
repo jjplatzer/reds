@@ -59,11 +59,11 @@ catalogue” means the local metadata is incomplete.
    Selection pauses running playback. A receiver can carry several frequencies.
 2. REDS checks Downloads for the receiver and UTC half-hour. On a miss it
    opens LiveATC in the default browser. Verify the receiver, date and time,
-   complete the site's verification and submit. Save the original MP3 in
-   Downloads. REDS watches for completed filenames and prepares audio in the
-   background. Grant Downloads access if macOS asks.
-3. If the archive name differs from the mount, use **Open MP3…** once for
-   the current slot. Check the receiver yourself. REDS remembers that filename
+   complete the site's verification and submit. With the Chrome helper the
+   MP3 saves automatically. Otherwise save it in Downloads. REDS watches for
+   completed filenames and prepares audio in the background. Grant Downloads access if macOS asks.
+3. For manual downloads, if the archive name differs from the mount,
+   use **Open MP3…** once for the current slot. Check the receiver yourself. REDS remembers that filename
    prefix for the mount. Automatic matching otherwise treats underscores in
    the mount as hyphens and ignores case. For example, `kiah2_app_134000`
    matches `KIAH2-App-134000-Dec-20-2026-2300Z.mp3`.
@@ -77,13 +77,18 @@ catalogue” means the local metadata is incomplete.
 #### Optional Chrome helper
 
 In `chrome://extensions`, enable Developer mode, select **Load unpacked**
-and choose [tools/liveatc](../tools/liveatc). Use Chrome as the default browser.
-The helper reads the UTC slot from a REDS archive link, fills the date and
-time and follows the matching MP3 link after you click Submit. It leaves
-verification and submission to you. It does not read tokens or cookies.
-If the archive form changes, Chrome asks for a save location, or the MP3
-link is missing, complete the download manually. No extension is needed for
-local import, playback or alignment.
+and choose [tools/liveatc](../tools/liveatc). After updating, reload the
+extension and allow the Downloads permission. Set Chrome as the default
+browser and use the standard Downloads directory. Open a fresh archive
+page from REDS.
+
+The helper fills the date and time and waits for you to verify and click
+Submit. It asks Chrome to save the matching MP3 as
+`REDS-<mount>-<UTC stamp>.mp3` so archive aliases work without manual
+mapping. It does not read tokens, cookies or download history. If the
+form changes or the signed link is missing, use the manual workflow.
+Run `node tools/liveatc/test.cjs` for an offline simulation of the form
+and download service. Node is only needed for this optional check.
 
 #### Timing and calibration
 
@@ -94,7 +99,8 @@ radar time. A controller instruction and the aircraft's response are distinct
 events and cannot establish an absolute time offset.
 
 AudioToolbox decodes up to 32 minutes per file at 8 kHz mono. Two decoded
-slots use at most 61.44 MB of PCM plus 384 kB of peak data per pane. The extra
+slots use at most 61.44 MB of PCM plus 3.072 MB of waveform data per pane.
+Dark blue shows signed peaks and light blue shows RMS amplitude. The extra
 tail supports alignment. REDS looks for two distinct, unique, non-quiet
 200 ms PCM matches at least one second apart within ±10 s of the nominal
 boundary. A verified offset carries forward through consecutive recordings.

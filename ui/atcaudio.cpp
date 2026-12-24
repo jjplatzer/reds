@@ -72,9 +72,10 @@ AtcClip AtcClip::decode(const QString& path) {
   constexpr int limit = 1920 * rate;
   QByteArray pcm;
   pcm.reserve(2 * limit);
-  QByteArray peaks;
-  peaks.reserve(192000);
-  int peak = 0;
+  QList<WaveLevel> levels;
+  levels.reserve(192000);
+  WaveLevel block;
+  quint64 squares = 0;
   std::array<qint16, 4096> samples;
   while (pcm.size() < 2 * limit) {
     UInt32 count = std::min<int>(samples.size(), limit - pcm.size() / 2);
@@ -84,15 +85,19 @@ AtcClip AtcClip::decode(const QString& path) {
     const auto offset = pcm.size() / 2;
     pcm.append(reinterpret_cast<const char*>(samples.data()), count * 2);
     for (UInt32 i = 0; i < count; ++i) {
-      peak = std::max(peak, std::abs(int(samples[i])));
+      block.low = std::min(block.low, samples[i]);
+      block.high = std::max(block.high, samples[i]);
+      squares += int(samples[i]) * samples[i];
       if ((offset + i + 1) % (rate / 100) == 0) {
-        peaks.append(char(std::min(255, peak / 128)));
-        peak = 0;
+        block.power = quint32(squares / (rate / 100));
+        levels.push_back(block);
+        block = {};
+        squares = 0;
       }
     }
   }
-  if (peaks.isEmpty()) return result;
-  result = {*startMs, std::move(pcm), std::move(peaks), {}};
+  if (levels.empty()) return result;
+  result = {*startMs, std::move(pcm), std::move(levels), {}};
 #else
   Q_UNUSED(path);
   result.error = QObject::tr("MP3 decoding requires macOS.");
@@ -253,8 +258,7 @@ void AtcAudio::load(const QString& path, Playback& playback) {
   if (clip_.pcm.isEmpty()) pause(playback);
   const auto start = AtcClip::start(path);
   if (!clip_.pcm.isEmpty() &&
-      !QFileInfo(path).fileName().startsWith(
-          prefix_ + "-" + stamp(requestedSlot()), Qt::CaseInsensitive)) {
+      !matchesRecording(QFileInfo(path).fileName(), requestedSlot())) {
     message_ = tr("Choose the next recording from the same receiver.");
     emit changed();
     return;
@@ -287,6 +291,13 @@ QUrl AtcAudio::archiveUrl() const {
   return url;
 }
 
+bool AtcAudio::matchesRecording(const QString& name, qint64 target) const {
+  // Chrome saves by mount because archive keys can differ from stream IDs.
+  const auto suffix = "-" + stamp(target);
+  return name.startsWith("REDS-" + mount_ + suffix, Qt::CaseInsensitive) ||
+         name.startsWith(prefix_ + suffix, Qt::CaseInsensitive);
+}
+
 void AtcAudio::scan() {
   if (mount_.isEmpty() || pending_ || decoder_.isRunning() ||
       !next_.pcm.isEmpty() || directory_.isEmpty() || prefix_.isEmpty())
@@ -295,13 +306,12 @@ void AtcAudio::scan() {
   if (!watcher_.directories().contains(directory_))
     watcher_.addPath(directory_);
   const auto suffix = stamp(target);
-  const auto expected = prefix_ + "-" + suffix;
   const auto files =
       QDir(directory_)
           .entryInfoList({"*-" + suffix + "*.mp3"},
                          QDir::Files | QDir::NoSymLinks, QDir::Time);
   for (const auto& file : files) {
-    if (!file.fileName().startsWith(expected, Qt::CaseInsensitive) ||
+    if (!matchesRecording(file.fileName(), target) ||
         AtcClip::start(file.fileName()) != target || file.size() == 0)
       continue;
     if (fingerprint(file) != failed_) prepare(file.absoluteFilePath(), target);
@@ -362,16 +372,24 @@ bool AtcAudio::covered() const {
   return clip_.covers(position_ + offset_ - clip_.correction);
 }
 
-int AtcAudio::peak(qint64 from, qint64 to) const {
-  int result = 0;
+WaveLevel AtcAudio::level(qint64 from, qint64 to) const {
+  WaveLevel result;
+  quint64 sum = 0;
+  int count = 0;
   const auto boundary = handoff();
   for (auto t = from + offset_; t < to + offset_;) {
     const auto& c = t < boundary ? clip_ : next_;
     const auto local = t - c.startMs - c.correction;
-    if (local >= 0 && local / 10 < c.peaks.size())
-      result = std::max(result, int(quint8(c.peaks[local / 10])));
+    if (local >= 0 && local / 10 < c.levels.size()) {
+      const auto& block = c.levels[local / 10];
+      result.low = std::min(result.low, block.low);
+      result.high = std::max(result.high, block.high);
+      sum += block.power;
+      ++count;
+    }
     t += 10;
   }
+  if (count) result.power = quint32(sum / count);
   return result;
 }
 

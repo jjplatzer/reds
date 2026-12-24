@@ -120,6 +120,7 @@ class ProfileUiTest : public QObject {
       f.write("not an mp3");
     };
     file("other", ".mp3");
+    file("REDS-other", ".mp3");
     file("test-app", ".mp3.crdownload");
     Playback playback;
     playback.select(slot.toSecsSinceEpoch() + 10, now);
@@ -129,7 +130,7 @@ class ProfileUiTest : public QObject {
     QVERIFY(!audio.preparing());
     QCOMPARE(audio.archiveUrl().fragment(),
              "reds=" + slot.toString("yyyyMMddhhmm"));
-    file("TEST-App", " (1).mp3");
+    file("REDS-test_app", " (1).mp3");
     QTRY_VERIFY(!audio.preparing() && !audio.message().isEmpty());
     QVERIFY(audio.clip().pcm.isEmpty());
     audio.sync(midnight.toMSecsSinceEpoch(), false);
@@ -165,10 +166,12 @@ class ProfileUiTest : public QObject {
     addCommunicationsSearch(layout, file.fileName());
     addRecordingPanel(layout, audio, playback);
     auto* search = window.findChild<QLineEdit*>("communicationsSearch");
+    QSignalSpy request(&audio, &AtcAudio::archiveRequested);
     search->setText("123.45");
     QTest::keyClick(search, Qt::Key_Return);
     QVERIFY(!playback.playing());
     QCOMPARE(audio.mount(), "test");
+    QCOMPARE(request.count(), 1);
     QVERIFY(search->text().isEmpty());
     QVERIFY(window.findChild<QLabel*>("atcFeed")->text().contains("123.450"));
     QSignalSpy play(&audio, &AtcAudio::playRequested);
