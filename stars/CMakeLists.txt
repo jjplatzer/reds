@@ -10,6 +10,7 @@ add_library(stars_scope STATIC
     prefs.cpp prefs.h
     dcb.cpp dcb.h
     videomap.cpp
+    ../aviation/callsigns.cpp
     ../aviation/cifp.cpp
     ../aviation/finals.cpp
     ../aviation/terrain.cpp ../aviation/terrain.h

@@ -109,6 +109,30 @@ from the selected file's nominal UTC time and saved manual adjustment.
 Overlap establishes relative timing only. Device latency and the original
 receiver's UTC accuracy remain unmeasured.
 
+## Spoken callsigns
+
+The sole source is [FAA JO 7340.2, Chapter 3, Section 3](https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html).
+The HTML snapshot identifies itself as 7340.2P. It may lag the
+[current order](https://www.faa.gov/regulations_policies/orders_notices/index.cfm/go/document.current/documentNumber/7340.2)
+and subsequent notices. Assignments are not keyed by playback date.
+
+```sh
+go test ./cmd/callsigns
+go run ./cmd/callsigns
+zstd -dc resources/meta/callsigns.csv.zst > /tmp/callsigns.csv
+```
+
+Use `-input path/to/chap3_section_3.html` to rebuild from a saved FAA page.
+The sorted CSV contains 5,703 three-letter identifiers with a telephony name.
+The generator skips 540 blank assignments and checks table structure, duplicate
+codes, alphabet coverage and minimum row count before replacing the resource.
+
+REDS builds two in-memory indexes on first use. Pass the operator phrase alone
+to `aviation::airlineDesignators` and handle multiple candidates. It ignores
+case, spacing, periods, hyphens and apostrophes, preferring the exact spelling
+when possible (RYAN AIR → RYA, RYANAIR → RYR). Use `aviation::airlineTelephony`
+for the reverse lookup. Flight-number parsing and speech recognition are separate.
+
 ## Video maps
 
 ```sh

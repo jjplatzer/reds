@@ -43,6 +43,7 @@
 #include "adaptation.h"
 #include "alertaudio.h"
 #include "atcaudio.h"
+#include "aviation/callsigns.h"
 #include "catalog.h"
 #include "communications.h"
 #include "net/tais.h"
@@ -79,6 +80,17 @@ QString labelFor(const QList<SelectionOption>& options, const QString& id) {
 class ProfileUiTest : public QObject {
   Q_OBJECT
  private slots:
+  void callsignLookup() {
+    using stars::aviation::airlineDesignators;
+    QCOMPARE(stars::aviation::airlineTelephony(u" aal "), QString("AMERICAN"));
+    QCOMPARE(airlineDesignators(u"  sky west "), QStringList{"SKW"});
+    QCOMPARE(airlineDesignators(u"Blue-Streak"), QStringList{"JIA"});
+    QCOMPARE(airlineDesignators(u"Ryan Air"), (QStringList{"RYA", "RYR"}));
+    QCOMPARE(airlineDesignators(u"Ryanair"), (QStringList{"RYR", "RYA"}));
+    QVERIFY(airlineDesignators(u"United 123").isEmpty());
+    QVERIFY(airlineDesignators(u"").isEmpty());
+    QVERIFY(stars::aviation::airlineTelephony(u"???").isEmpty());
+  }
   void atcAlignment() {
     constexpr int ms = AtcClip::bytesPerMs;
     QByteArray first((AtcClip::slot + 5000) * ms, '\0');
