@@ -28,6 +28,7 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QTemporaryDir>
+#include <QTextDocument>
 #include <QTimeZone>
 #include <QTimer>
 #include <QToolButton>
@@ -174,7 +175,11 @@ class ProfileUiTest : public QObject {
     QCOMPARE(request.count(), 1);
     QVERIFY(search->text().isEmpty());
     auto* heading = window.findChild<QLabel*>("atcFeed");
-    QCOMPARE(heading->text(), "Test Tower (123.450 MHz)");
+    QTextDocument text;
+    text.setHtml(heading->text());
+    QCOMPARE(text.toPlainText(), "Test Tower (123.450 MHz)");
+    QVERIFY(text.find("Test Tower").charFormat().fontWeight() >
+            text.find("123.450").charFormat().fontWeight());
     QVERIFY(heading->wordWrap());
     auto* offset = window.findChild<QSpinBox*>("atcOffset");
     QVERIFY(offset->prefix().isEmpty());
@@ -182,6 +187,7 @@ class ProfileUiTest : public QObject {
     window.activateWindow();
     search->setFocus();
     QTRY_VERIFY(search->hasFocus());
+    QCOMPARE(offset->geometry().right(), heading->geometry().right());
     QTest::mouseClick(heading, Qt::LeftButton);
     QVERIFY(!search->hasFocus());
     QSignalSpy play(&audio, &AtcAudio::playRequested);

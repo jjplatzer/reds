@@ -134,9 +134,8 @@ void applyTheme(QApplication& app) {
   // changes its size. Name both embedded families explicitly in the sheet.
   app.setStyleSheet(
       QString::fromUtf8(style.readAll()) +
-      QStringLiteral(
-          "\nQWidget { font-family: \"%1\"; }\nQLabel#heading, "
-          "QLabel#fieldLabel, QLabel#atcFeed { font-family: \"%2\"; }")
+      QStringLiteral("\nQWidget { font-family: \"%1\"; }\nQLabel#heading, "
+                     "QLabel#fieldLabel { font-family: \"%2\"; }")
           .arg(family, boldFamily) +
       QStringLiteral(
           "\nQLabel#profileName { font-family: \"%1\"; font-weight: 600; }")

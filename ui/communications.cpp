@@ -180,8 +180,13 @@ class FeedModel final : public QAbstractListModel {
     const auto& feed = feeds_[matches_[index.row()]];
     if (role == Qt::UserRole) return feed.mount;
     if (role == kHeadingRole) {
-      if (feed.channels.isEmpty()) return feed.facility;
-      return feed.facility + " (" + feed.channels.join(", ") + " MHz)";
+      auto heading =
+          QStringLiteral(
+              "<span style=\"font-family: %1; font-weight: 900\">%2</span>")
+              .arg(interBlackFont().family(), feed.facility.toHtmlEscaped());
+      if (!feed.channels.isEmpty())
+        heading += " (" + feed.channels.join(", ") + " MHz)";
+      return heading;
     }
     if (role == Qt::SizeHintRole) return QSize(0, kFeedHeight);
     if (role == Qt::ToolTipRole)
@@ -360,7 +365,7 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
   box->setContentsMargins(0, 16, 0, 0);
   auto* title = new QLabel;
   title->setObjectName("atcFeed");
-  title->setTextFormat(Qt::PlainText);
+  title->setTextFormat(Qt::RichText);
   title->setWordWrap(true);
   box->addWidget(title);
   auto* wave = new Waveform(audio);
@@ -382,9 +387,8 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
   QObject::connect(offset, &QSpinBox::valueChanged, &audio,
                    &AtcAudio::setOffset);
   auto* timing = new QHBoxLayout;
-  timing->addWidget(offsetLabel);
+  timing->addWidget(offsetLabel, 1);
   timing->addWidget(offset);
-  timing->addStretch();
   box->addLayout(timing);
   auto* actions = new QHBoxLayout;
   box->addLayout(actions);

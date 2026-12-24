@@ -115,7 +115,6 @@ QListView#feedList, QLabel#feedStatus {
     border-bottom-right-radius: 3px;
 }
 QLabel#feedStatus { padding: 8px; color: #A9A9C0; }
-QLabel#atcFeed { font-weight: 900; }
 QLabel#emptySelection { color: #A9A9C0; padding: 20px 0; }
 QScrollBar:vertical {
     background: #2A2B34;
