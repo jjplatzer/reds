@@ -36,16 +36,21 @@ namespace {
 constexpr int kFeedHeight = 52;
 // The radar pane handles native Shift taps only while its SDL window has
 // focus. Watch the dialog's controls too, cancelling on chords and clicks.
-class ShiftTap final : public QObject {
+class DialogInput final : public QObject {
  public:
-  ShiftTap(QWidget* window, AtcAudio& audio) : QObject(window), audio_(audio) {
+  DialogInput(QWidget* window, AtcAudio& audio, QLineEdit* search)
+      : QObject(window), audio_(audio), search_(search) {
     window->installEventFilter(this);
     for (auto* child : window->findChildren<QWidget*>())
       child->installEventFilter(this);
   }
 
  private:
-  bool eventFilter(QObject*, QEvent* event) override {
+  bool eventFilter(QObject* target, QEvent* event) override {
+    if (event->type() == QEvent::MouseButtonPress && search_->hasFocus() &&
+        target != search_ &&
+        !search_->isAncestorOf(qobject_cast<QWidget*>(target)))
+      search_->clearFocus();
     if (event->type() == QEvent::WindowDeactivate ||
         event->type() == QEvent::MouseButtonPress)
       pending_ = false;
@@ -65,11 +70,13 @@ class ShiftTap final : public QObject {
     return true;
   }
   AtcAudio& audio_;
+  QLineEdit* search_;
   bool pending_{};
 };
 
+constexpr int kHeadingRole = Qt::UserRole + 1;
 struct Feed {
-  QString title, mount, search;
+  QString title, facility, mount, search;
   QStringList channels, labels;
   bool fromTitle = false;
 };
@@ -85,6 +92,10 @@ Feed parseFeed(const QJsonObject& row) {
   feed.title = row["title"].toString().simplified();
   if (feed.title.isEmpty() || feed.mount.isEmpty()) return {};
   const auto airport = row["icao"].toString().simplified().toUpper();
+  feed.facility = feed.title;
+  if (!airport.isEmpty() &&
+      feed.facility.startsWith(airport + ' ', Qt::CaseInsensitive))
+    feed.facility.remove(0, airport.size() + 1);
   if (!airport.isEmpty() &&
       !feed.title.startsWith(airport, Qt::CaseInsensitive))
     feed.title.prepend(airport + "  ·  ");
@@ -112,6 +123,11 @@ Feed parseFeed(const QJsonObject& row) {
     }
     feed.fromTitle = !feed.channels.isEmpty();
   }
+  // Some directory titles repeat the channel at the end of the name.
+  static const QRegularExpression trailingChannels(
+      R"((?:\s+\(?\d{3}\.\d{1,4}(?:\s*/\s*\d{3}\.\d{1,4})*\s*(?:MHz)?\)?)$)",
+      QRegularExpression::CaseInsensitiveOption);
+  if (!feed.channels.isEmpty()) feed.facility.remove(trailingChannels);
   feed.search = feed.search.toCaseFolded();
   return feed;
 }
@@ -163,6 +179,10 @@ class FeedModel final : public QAbstractListModel {
     if (!index.isValid() || index.row() >= rowCount()) return {};
     const auto& feed = feeds_[matches_[index.row()]];
     if (role == Qt::UserRole) return feed.mount;
+    if (role == kHeadingRole) {
+      if (feed.channels.isEmpty()) return feed.facility;
+      return feed.facility + " (" + feed.channels.join(", ") + " MHz)";
+    }
     if (role == Qt::SizeHintRole) return QSize(0, kFeedHeight);
     if (role == Qt::ToolTipRole)
       return (feed.title + '\n' + feed.mount + '\n' + feed.labels.join('\n'))
@@ -283,34 +303,22 @@ class Waveform final : public QWidget {
     auto font = p.font();
     font.setPixelSize(11);
     p.setFont(font);
-    const int axis = p.fontMetrics().horizontalAdvance("-1.0") + 8;
-    const QRect plot = rect().adjusted(axis, 22, 0, 0);
+    const QRect plot = rect().adjusted(0, 22, 0, 0);
     if (plot.isEmpty()) return;
     p.fillRect(plot, QColor("#C0C0C0"));
-    p.fillRect(0, plot.top(), axis, plot.height(), QColor("#D5E3FF"));
     const int center = plot.center().y();
     const int radius = plot.height() / 2;
     p.setPen(Qt::black);
-    const int step = plot.height() >= 320 ? 1 : 2;
-    for (int i = -10; i <= 10; i += step) {
-      const int y =
-          std::clamp(center - i * radius / 10, plot.top(), plot.bottom());
-      p.drawText(
-          QRect(0, std::clamp(y - 7, plot.top(), height() - 14), axis - 5, 14),
-          Qt::AlignRight | Qt::AlignVCenter, QString::number(i / 10.0, 'f', 1));
-      p.drawLine(axis - 3, y, axis - 1, y);
-    }
-    p.drawLine(axis, center, width() - 1, center);
+    p.drawLine(0, center, width() - 1, center);
     p.setPen(QColor("#C4C6D9"));
     const int ticks = plot.width() >= 620 ? 6 : 3;
     for (int i = 0; i <= ticks; ++i) {
-      const int x = axis + (plot.width() - 1) * i / ticks;
+      const int x = (plot.width() - 1) * i / ticks;
       const auto label = QDateTime::fromMSecsSinceEpoch(now + i * 60000 / ticks,
                                                         QTimeZone::utc())
                              .toString("HH:mm:ss");
       const int w = p.fontMetrics().horizontalAdvance(label);
-      p.drawText(std::clamp(x - w / 2, axis, std::max(axis, width() - w)), 15,
-                 label);
+      p.drawText(std::clamp(x - w / 2, 0, std::max(0, width() - w)), 15, label);
     }
     // Show signed extrema outside and RMS energy inside each column.
     p.setClipRect(plot);
@@ -323,10 +331,10 @@ class Waveform final : public QWidget {
       if (!high && !low) continue;
       const int rms = qRound(radius * std::sqrt(level.power) / 32768.0);
       p.setPen(QColor("#3232C8"));
-      p.drawLine(axis + x, center - high, axis + x, center + low);
+      p.drawLine(x, center - high, x, center + low);
       if (rms) {
         p.setPen(QColor("#6464DC"));
-        p.drawLine(axis + x, center - std::min(rms, high), axis + x,
+        p.drawLine(x, center - std::min(rms, high), x,
                    center + std::min(rms, low));
       }
     }
@@ -359,10 +367,12 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
   box->addWidget(wave);
   auto* info = new QLabel;
   info->setWordWrap(true);
+  info->setMinimumHeight(2 * info->fontMetrics().height() + 2);
   box->addWidget(info);
   auto* offset = new QSpinBox;
   offset->setObjectName("atcOffset");
-  offset->setPrefix(QObject::tr("Audio advance  "));
+  auto* offsetLabel = new QLabel(QObject::tr("Audio Advance"));
+  offsetLabel->setBuddy(offset);
   offset->setSuffix(" ms");
   offset->setRange(-60000, 60000);
   offset->setSingleStep(100);
@@ -371,7 +381,11 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
       "Positive values play audio earlier. Saved for this receiver."));
   QObject::connect(offset, &QSpinBox::valueChanged, &audio,
                    &AtcAudio::setOffset);
-  box->addWidget(offset);
+  auto* timing = new QHBoxLayout;
+  timing->addWidget(offsetLabel);
+  timing->addWidget(offset);
+  timing->addStretch();
+  box->addLayout(timing);
   auto* actions = new QHBoxLayout;
   box->addLayout(actions);
   auto* archive = new QPushButton(QObject::tr("Open LiveATC Archive"));
@@ -382,7 +396,7 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
     button->setMinimumHeight(30);
     actions->addWidget(button);
   }
-  new ShiftTap(window, audio);
+  new DialogInput(window, audio, search);
   const auto refresh = [=, &audio] {
     panel->setVisible(!audio.title().isEmpty() &&
                       search->text().trimmed().isEmpty());
@@ -393,6 +407,7 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
     load->setVisible(!audio.mount().isEmpty());
     const QSignalBlocker block(offset);
     offset->setValue(audio.offset());
+    offsetLabel->setVisible(!audio.mount().isEmpty());
     offset->setVisible(!audio.mount().isEmpty());
     const bool ready = !audio.next().pcm.isEmpty();
     archive->setText(audio.clip().pcm.isEmpty()
@@ -406,17 +421,17 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
                                                       QTimeZone::utc())
                            .toString("dd MMM HH:mm 'UTC'");
       if (audio.decoding())
-        message = QObject::tr("Preparing %1…").arg(utc);
+        message = QObject::tr("Preparing Recording\n%1").arg(utc);
       else if (ready)
         message = audio.next().aligned
-                      ? QObject::tr("%1 ready · overlap aligned (%2 ms)")
+                      ? QObject::tr("%1 Ready\nOverlap Aligned (%2 ms)")
                             .arg(utc)
                             .arg(audio.next().correction)
-                      : QObject::tr("%1 ready · nominal handoff").arg(utc);
+                      : QObject::tr("%1 Ready\nNominal Handoff").arg(utc);
       else
-        message = QObject::tr("Watching for %1 in Downloads").arg(utc);
+        message = QObject::tr("Watching Downloads\n%1").arg(utc);
     }
-    if (audio.muted()) message.prepend(QObject::tr("ATC muted · "));
+    if (audio.muted()) message.prepend(QObject::tr("ATC Muted  "));
     info->setText(message);
   };
   QObject::connect(&audio, &AtcAudio::changed, panel, refresh);
@@ -428,7 +443,7 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
   const auto choose = [=, &audio, &playback](const QModelIndex& idx) {
     if (!idx.isValid()) return;
     audio.select(playback, idx.data(Qt::UserRole).toString(),
-                 idx.data().toString());
+                 idx.data(kHeadingRole).toString());
     search->clear();
     search->clearFocus();
     if (!audio.mount().isEmpty() && !audio.preparing())

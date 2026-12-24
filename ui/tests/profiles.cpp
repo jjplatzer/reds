@@ -153,7 +153,7 @@ class ProfileUiTest : public QObject {
     QFile file(directory.filePath("feeds.jsonl"));
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write(
-        R"({"mount_id":"test","title":"Test Tower","frequencies":[{"frequency":"123.45"}]})");
+        R"json({"mount_id":"test","icao":"KABC","title":"KABC Test Tower (123.45)","frequencies":[{"frequency":"123.45"}]})json");
     file.close();
     Playback playback;
     const auto now = QDateTime::currentSecsSinceEpoch();
@@ -173,7 +173,17 @@ class ProfileUiTest : public QObject {
     QCOMPARE(audio.mount(), "test");
     QCOMPARE(request.count(), 1);
     QVERIFY(search->text().isEmpty());
-    QVERIFY(window.findChild<QLabel*>("atcFeed")->text().contains("123.450"));
+    auto* heading = window.findChild<QLabel*>("atcFeed");
+    QCOMPARE(heading->text(), "Test Tower (123.450 MHz)");
+    QVERIFY(heading->wordWrap());
+    auto* offset = window.findChild<QSpinBox*>("atcOffset");
+    QVERIFY(offset->prefix().isEmpty());
+    window.show();
+    window.activateWindow();
+    search->setFocus();
+    QTRY_VERIFY(search->hasFocus());
+    QTest::mouseClick(heading, Qt::LeftButton);
+    QVERIFY(!search->hasFocus());
     QSignalSpy play(&audio, &AtcAudio::playRequested);
     QTest::keyClick(search, Qt::Key_W, Qt::ShiftModifier);
     QCOMPARE(play.count(), 0);
