@@ -109,6 +109,49 @@ from the selected file's nominal UTC time and saved manual adjustment.
 Overlap establishes relative timing only. Device latency and the original
 receiver's UTC accuracy remain unmeasured.
 
+## Private transmission review
+
+This optional research tool runs separately from the desktop app. Use local MP3s
+you have permission to process. Keep recordings, drafts and labels private.
+On Apple silicon with Python 3.11 and uv, run from the repository root.
+
+```sh
+uv venv --python 3.11 build/atcreview/env
+py=build/atcreview/env/bin/python
+uv pip install --python "$py" silero-vad==6.3 onnxruntime imageio-ffmpeg mlx-whisper==0.4.3
+export HF_HOME="$PWD/build/atcreview/hf"
+"$py" cmd/atcreview/review.py prepare --facility I90 --icao KIAH --split train ~/Downloads/KIAH2-App-134000-Dec-20-2026-2300Z.mp3
+"$py" cmd/atcreview/review.py draft --model mlx-community/whisper-small.en-mlx
+python3 cmd/atcreview/review.py serve
+```
+
+Open [the review page](http://127.0.0.1:8765). Only preparation and drafting
+need the optional packages. Use one server per dataset. Stop it before adding
+sessions, then restart. The server alone can also run with system Python 3.11.
+Run `python3 -m unittest discover -s cmd/atcreview` for offline HTTP tests.
+
+- Assign entire sessions to `train`, `validation` or `test` before drafting.
+  The tool groups each facility's UTC date and rejects conflicting assignments.
+  Reserve independent dates and facilities and check for rebroadcast or overlapping
+  feeds manually. Keep a representative blind test sample separate from hard cases.
+- Input names must end with a LiveATC timestamp such as `-Dec-20-2026-2300Z.mp3`.
+  FFmpeg decodes mono 16 kHz PCM. Silero ONNX uses 440 ms minimum silence
+  and 200 ms padding. Retain 0.7–28 s clips entirely inside the nominal half
+  hour. Offsets are exact sample indices [start, end) in that PCM. UTC assumes
+  the filename clock and excludes REDS Audio Advance. Damaged frames, feed
+  drift, missed speech and merged transmissions require separate checks.
+- Drafting skips reviewed clips, existing drafts and all non-training sessions.
+  Use `--limit 20` for a small batch. A local converted MLX model directory
+  also works. A PEFT adapter alone cannot be loaded by this command.
+- Follow the inline guide. Escape replays and Cmd+Enter approves. Edits save
+  automatically. Uncertain, skipped and unfinished items stay out of exports.
+  Export downloads approved speech and confirmed noise for the selected split
+  across all sessions. The JSONL contains references to audio, not audio bytes.
+- Back up the entire ignored `.atcreview/` directory, especially `reviews.jsonl`.
+  PCM takes about 55 MiB per half hour. A session is identified by its MP3
+  SHA-256. Its `<session>.pcm` contains signed little-endian 16-bit samples.
+  Set `--data DIRECTORY` before each subcommand to use another private corpus.
+
 ## Spoken callsigns
 
 The generator reads FAA JO 7340.2 Chapter 3

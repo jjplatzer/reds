@@ -80,3 +80,5 @@ feeds.jsonl.*
 *.[mM][hH][tT]
 *.[mM][hH][tT][mM][lL]
 *.webarchive
+/.atcreview/
+/cmd/atcreview/__pycache__/

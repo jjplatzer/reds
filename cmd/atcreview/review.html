@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>REDS · Transmission review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #10171d;
+      color: #eef4f7;
+      font: 15px/1.5 system-ui;
+      --accent: #8ce5ce;
+    }
+    main {
+      width: min(920px, 94%);
+      margin: 5vh auto;
+    }
+    header,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 16px 0;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+    }
+    b,
+    a {
+      color: var(--accent);
+    }
+    header b,
+    label {
+      font:
+        bold 12px ui-monospace,
+        monospace;
+      letter-spacing: 1.3px;
+    }
+    h1 {
+      font-size: 23px;
+      margin: 6px 0;
+    }
+    small,
+    footer,
+    summary,
+    label,
+    #meta {
+      color: #a7bac8;
+    }
+    article {
+      background: #19242e;
+      border: 1px solid #32414e;
+      border-radius: 16px;
+      padding: 22px;
+    }
+    canvas {
+      width: 100%;
+      height: 130px;
+      background: #0e1920;
+      cursor: crosshair;
+      border-radius: 8px;
+      display: block;
+      margin: 20px 0 0;
+    }
+    button,
+    select,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+      background: #263743;
+      border: 1px solid #415461;
+      border-radius: 8px;
+      padding: 8px 13px;
+      max-width: 100%;
+    }
+    button,
+    select,
+    summary {
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      border-color: var(--accent);
+    }
+    :focus-visible {
+      outline: 2px solid var(--accent);
+    }
+    input,
+    textarea {
+      width: 100%;
+      margin: 7px 0;
+      background: #101a21;
+    }
+    textarea {
+      font-size: 21px;
+      line-height: 1.5;
+      resize: vertical;
+    }
+    #approve {
+      background: var(--accent);
+      color: #08251d;
+      font-weight: 650;
+      margin-left: auto;
+    }
+    #progress {
+      height: 4px;
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    #save {
+      margin-left: auto;
+      color: var(--accent);
+    }
+    #save.error {
+      color: #ffa18f;
+    }
+    #clock {
+      font:
+        14px ui-monospace,
+        monospace;
+    }
+    #guide {
+      margin: 14px 0;
+      color: #cbdae2;
+    }
+    #source {
+      overflow-wrap: anywhere;
+    }
+  </style>
+  <main>
+    <header><b>REDS / TRANSMISSION REVIEW</b><span id="counts"></span></header>
+    <progress id="progress"></progress>
+    <nav>
+      <select id="session" aria-label="Recording"></select>
+      <select id="jump" aria-label="Clip"></select>
+      <button id="resume">Next open</button>
+    </nav>
+    <article>
+      <div id="meta"></div>
+      <h1 id="source">Loading clips…</h1>
+      <canvas id="wave" aria-label="Click to seek"></canvas>
+      <nav>
+        <button id="play">Play</button><button id="restart">Replay</button>
+        <select id="speed" aria-label="Playback speed">
+          <option>0.6</option>
+          <option>0.8</option>
+          <option selected>1</option>
+          <option>1.2</option></select
+        >×
+        <label
+          ><input id="loop" type="checkbox" style="width: auto" /> Loop</label
+        >
+        <span id="clock"></span><span id="save" role="status"></span>
+      </nav>
+      <label for="transcript">TRANSCRIPT</label>
+      <textarea
+        id="transcript"
+        rows="3"
+        spellcheck="false"
+        placeholder="Type exactly what you hear"
+      ></textarea>
+      <details id="original">
+        <summary>Original draft</summary>
+        <p id="draft"></p>
+      </details>
+      <input
+        id="note"
+        aria-label="Review notes"
+        placeholder="Optional notes · clipped start, overlapping voices, uncertain digits"
+      />
+      <nav>
+        <button id="prev">← Back</button><button id="skip">Skip</button>
+        <button id="uncertain">Uncertain</button
+        ><button id="noise">No speech</button>
+        <button id="approve">Approve & next ↵</button>
+      </nav>
+      <small
+        >⌘/Ctrl + Space toggles playback · ⌘/Ctrl + Enter approves · Escape
+        restarts audio</small
+      >
+    </article>
+    <footer>
+      <span id="model"></span
+      ><a id="download" download>Export accepted JSONL ↓</a>
+    </footer>
+    <details id="guide">
+      <summary>Transcription guide</summary>
+      <p>
+        Keep the spoken operator name and use digits for clear number groups.
+        Preserve leading zeros, runway side, flight level, “heavy”,
+        “correction”, restarts and incomplete words. Example: “United 052,
+        correction, United 052 heavy, cleared ILS runway 27 left.”
+      </p>
+      <p>
+        Transcribe what you hear. Never infer a missing digit from context. Mark
+        unclear speech, clipping or simultaneous transmissions uncertain and
+        explain briefly. Reserve no speech for pure noise. Skip duplicates. Only
+        approved speech and confirmed noise are exported, separately per split.
+      </p>
+    </details>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const audio = new Audio(),
+      canvas = $("wave"),
+      ctx = canvas.getContext("2d");
+    let rows = [],
+      queue = [],
+      index = 0,
+      row,
+      pcm,
+      timer,
+      dirty = false,
+      busy = false,
+      frame;
+    function message(text, error = false) {
+      $("save").textContent = text;
+      $("save").classList.toggle("error", error);
+    }
+    function paint() {
+      const w = canvas.width,
+        h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      if (!pcm) return;
+      const xNow = (audio.currentTime * row.rate * w) / pcm.length;
+      for (let x = 0; x < w; x++) {
+        let peak = 0,
+          sum = 0;
+        const a = Math.floor((x * pcm.length) / w),
+          b = Math.floor(((x + 1) * pcm.length) / w);
+        for (let i = a; i < b; i++) {
+          peak = Math.max(peak, Math.abs(pcm[i]));
+          sum += pcm[i] * pcm[i];
+        }
+        function bar(v, color) {
+          ctx.fillStyle = color;
+          const size = Math.max(1, (v * h) / 65536);
+          ctx.fillRect(x, h / 2 - size, 1, 2 * size);
+        }
+        bar(peak, x < xNow ? "#317e71" : "#386bae");
+        bar(Math.sqrt(sum / (b - a)) || 0, x < xNow ? "#95eed6" : "#87bfff");
+      }
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(xNow, 0, 2, h);
+      $("clock").textContent =
+        audio.currentTime.toFixed(2) +
+        " / " +
+        (pcm.length / row.rate).toFixed(2) +
+        " s";
+    }
+    function tick() {
+      paint();
+      if (!audio.paused) frame = requestAnimationFrame(tick);
+    }
+    audio.onplay = () => {
+      $("play").textContent = "Pause";
+      cancelAnimationFrame(frame);
+      tick();
+    };
+    audio.onpause = () => {
+      $("play").textContent = "Play";
+      cancelAnimationFrame(frame);
+      paint();
+    };
+    canvas.onclick = (e) => {
+      if (pcm) {
+        audio.currentTime =
+          ((e.offsetX / canvas.clientWidth) * pcm.length) / row.rate;
+        paint();
+      }
+    };
+    $("speed").onchange = () => (audio.playbackRate = +$("speed").value);
+    $("loop").onchange = () => (audio.loop = $("loop").checked);
+    function play() {
+      if (pcm) audio.play().catch(() => message("Press Play"));
+    }
+    $("play").onclick = () => (audio.paused ? play() : audio.pause());
+    $("restart").onclick = () => {
+      audio.currentTime = 0;
+      play();
+    };
+    function done(r) {
+      return r.review && r.review.status !== "editing";
+    }
+    function progress() {
+      const n = queue.filter(done).length;
+      $("counts").textContent =
+        n +
+        " / " +
+        queue.length +
+        " reviewed · " +
+        queue.filter((r) => r.review?.status === "approved").length +
+        " approved";
+      $("progress").max = queue.length;
+      $("progress").value = n;
+      $("jump").replaceChildren(
+        ...queue.map(
+          (r, i) =>
+            new Option(
+              i +
+                1 +
+                " · " +
+                r.utc.slice(11, 19) +
+                " " +
+                (r.review?.status || ""),
+              i,
+            ),
+        ),
+      );
+      $("jump").value = index;
+    }
+    async function show(i, autoplay) {
+      index = i;
+      row = queue[i];
+      const current = row;
+      audio.pause();
+      pcm = null;
+      paint();
+      progress();
+      $("source").textContent =
+        row.facility + " / " + row.icao + " · " + row.utc.slice(0, 23) + "Z";
+      $("meta").textContent = row.split.toUpperCase() + "   /   " + row.source;
+      $("model").textContent =
+        row.model?.match(/models--([^/]+)/)?.[1].replace("--", "/") ||
+        row.model ||
+        (row.split === "train" ? "Manual transcription" : "Blind review");
+      $("original").hidden = !row.draft;
+      $("original").open = false;
+      $("draft").textContent = row.draft || "";
+      $("transcript").value = row.review?.text ?? row.draft ?? "";
+      $("note").value = row.review?.note || "";
+      $("download").href = "/export/" + row.split;
+      $("download").download = "reds-" + row.split + ".jsonl";
+      $("download").textContent = "Export accepted " + row.split + " JSONL ↓";
+      message(row.review?.status || "Unreviewed");
+      $("transcript").focus();
+      const response = await fetch("/audio/" + row.id);
+      if (!response.ok) throw Error("Missing audio");
+      const bytes = await response.arrayBuffer();
+      if (current !== row) return;
+      if (audio.src) URL.revokeObjectURL(audio.src);
+      audio.src = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+      audio.playbackRate = +$("speed").value;
+      pcm = new Int16Array(bytes, 44);
+      paint();
+      if (autoplay) play();
+    }
+    function edit() {
+      dirty = true;
+      message("Editing");
+      clearTimeout(timer);
+      timer = setTimeout(() => action("editing"), 650);
+    }
+    $("transcript").oninput = $("note").oninput = edit;
+    window.onbeforeunload = (e) => {
+      if (dirty || busy) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    function nextOpen() {
+      for (let k = 1; k <= queue.length; k++)
+        if (!done(queue[(index + k) % queue.length]))
+          return (index + k) % queue.length;
+      return -1;
+    }
+    async function action(status, to) {
+      if (busy) return;
+      clearTimeout(timer);
+      let text = $("transcript").value;
+      if (status === "approved" && !text.trim())
+        return message("Enter speech first", true);
+      if (
+        status === "noise" &&
+        text.trim() &&
+        !confirm("Mark as no speech and clear transcript?")
+      )
+        return;
+      busy = true;
+      const autosave = status === "editing";
+      const fields = document.querySelectorAll(
+        autosave ? "button,select" : "button,textarea,input,select",
+      );
+      fields.forEach((f) => (f.disabled = true));
+      try {
+        if (status || dirty) {
+          const res = await fetch("/save", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: row.id,
+              status: status || "editing",
+              text: status === "noise" ? "" : text,
+              note: $("note").value,
+              revision: row.review?.revision || 0,
+            }),
+          });
+          if (!res.ok)
+            throw Error(
+              res.status === 409
+                ? "Changed in another tab. Copy edits and reload."
+                : "Save failed",
+            );
+          row.review = await res.json();
+          dirty =
+            autosave &&
+            (text !== $("transcript").value ||
+              row.review.note !== $("note").value.trim());
+          progress();
+          message(dirty ? "Editing" : "Saved · " + row.review.status);
+          if (status === "noise") $("transcript").value = "";
+        }
+        if (to === "session") {
+          queue = rows.filter((r) => r.session === $("session").value);
+          to = Math.max(
+            0,
+            queue.findIndex((r) => !done(r)),
+          );
+        }
+        if (to === "open") to = nextOpen();
+        if (to === -1) {
+          audio.pause();
+          message("Session reviewed");
+        } else if (to !== undefined) await show(to, true);
+      } catch (e) {
+        message(e.message, true);
+      } finally {
+        busy = false;
+        fields.forEach((f) => (f.disabled = false));
+        if (!autosave) $("transcript").focus();
+      }
+    }
+    $("session").onchange = () => action(null, "session");
+    $("jump").onchange = () => action(null, +$("jump").value);
+    $("prev").onclick = () => action(null, Math.max(0, index - 1));
+    $("resume").onclick = () => action(null, "open");
+    for (const [id, status] of Object.entries({
+      approve: "approved",
+      uncertain: "uncertain",
+      skip: "skip",
+      noise: "noise",
+    })) {
+      $(id).onclick = () => action(status, "open");
+    }
+    document.onkeydown = (e) => {
+      if (e.key === "Escape") $("restart").click();
+      if (e.metaKey || e.ctrlKey) {
+        if (e.code === "Space") {
+          e.preventDefault();
+          $("play").click();
+        }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          $("approve").click();
+        }
+      }
+    };
+    new ResizeObserver(() => {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+      paint();
+    }).observe(canvas);
+    async function init() {
+      rows = await (await fetch("/queue")).json();
+      if (!rows.length) throw Error("Prepare a recording first");
+      const sessions = new Map(rows.map((r) => [r.session, r]));
+      for (const r of sessions.values())
+        $("session").add(new Option(r.split + " · " + r.source, r.session));
+      queue = rows.filter((r) => r.session === $("session").value);
+      await show(
+        Math.max(
+          0,
+          queue.findIndex((r) => !done(r)),
+        ),
+        false,
+      );
+    }
+    init().catch((e) => message(e.message, true));
+  </script>
+</html>
