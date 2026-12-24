@@ -82,6 +82,16 @@ class ProfileUiTest : public QObject {
  private slots:
   void callsignLookup() {
     using stars::aviation::airlineDesignators;
+    QCOMPARE(stars::aviation::airlineTelephony(u"ALW"),
+             QString("ALPHA LIMA WHISKY"));
+    QCOMPARE(airlineDesignators(u"Alfa Lima Whiskey"), QStringList{"ALW"});
+    QCOMPARE(airlineDesignators(u"Air Six"), QStringList{"ARSIX"});
+    QCOMPARE(airlineDesignators(u"NASA"), QStringList{"NASA"});
+    QCOMPARE(airlineDesignators(u"NOAA"), QStringList{"NOAA"});
+    QCOMPARE(stars::aviation::airlineTelephony(u"NOA"), QString("NOAA"));
+    QVERIFY(stars::aviation::knownTelephony(u"Alpok"));
+    QVERIFY(airlineDesignators(u"Alpok").isEmpty());
+    QVERIFY(!stars::aviation::knownTelephony(u"???"));
     QCOMPARE(stars::aviation::airlineTelephony(u" aal "), QString("AMERICAN"));
     QCOMPARE(airlineDesignators(u"  sky west "), QStringList{"SKW"});
     QCOMPARE(airlineDesignators(u"Blue-Streak"), QStringList{"JIA"});

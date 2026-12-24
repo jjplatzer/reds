@@ -9,5 +9,7 @@ namespace stars::aviation {
 // Spacing can be ambiguous, so prefer the exact spelling and keep alternatives.
 QStringList airlineDesignators(QStringView spoken);
 QString airlineTelephony(QStringView designator);
+// Includes FAA telephony-only assignments that have no identifier.
+bool knownTelephony(QStringView spoken);
 
 }  // namespace stars::aviation

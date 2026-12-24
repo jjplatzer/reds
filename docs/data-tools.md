@@ -111,7 +111,9 @@ receiver's UTC accuracy remain unmeasured.
 
 ## Spoken callsigns
 
-The sole source is [FAA JO 7340.2, Chapter 3, Section 3](https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html).
+The generator reads FAA JO 7340.2 Chapter 3
+[operator assignments](https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_1.html)
+and [US special callsigns](https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_4.html).
 The HTML snapshot identifies itself as 7340.2P. It may lag the
 [current order](https://www.faa.gov/regulations_policies/orders_notices/index.cfm/go/document.current/documentNumber/7340.2)
 and subsequent notices. Assignments are not keyed by playback date.
@@ -122,15 +124,19 @@ go run ./cmd/callsigns
 zstd -dc resources/meta/callsigns.csv.zst > /tmp/callsigns.csv
 ```
 
-Use `-input path/to/chap3_section_3.html` to rebuild from a saved FAA page.
-The sorted CSV contains 5,703 three-letter identifiers with a telephony name.
-The generator skips 540 blank assignments and checks table structure, duplicate
-codes, alphabet coverage and minimum row count before replacing the resource.
+Use `-input directory` with saved `chap3_section_1.html` and `chap3_section_4.html`.
+Section 1 includes all 6,243 Section 3 identifiers. For the 540 blank phrases
+REDS generates phonetic spellings (ALW → ALPHA LIMA WHISKY) as recognition
+hints. Section 4 adds 22 special identifiers, including NASA and FEMA.
+The remaining 98 phrases without IDs are available through `knownTelephony`
+and have an empty CSV identifier. Special assignment expiration dates are
+not evaluated during lookup.
 
 REDS builds two in-memory indexes on first use. Pass the operator phrase alone
 to `aviation::airlineDesignators` and handle multiple candidates. It ignores
 case, spacing, periods, hyphens and apostrophes, preferring the exact spelling
-when possible (RYAN AIR → RYA, RYANAIR → RYR). Use `aviation::airlineTelephony`
+when possible (RYAN AIR → RYA, RYANAIR → RYR). Identical phrases prefer the
+longest identifier (NOAA → NOAA). Use `aviation::airlineTelephony`
 for the reverse lookup. Flight-number parsing and speech recognition are separate.
 
 ## Video maps

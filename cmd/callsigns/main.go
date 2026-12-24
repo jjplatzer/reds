@@ -20,55 +20,74 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-const faaURL = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_3.html"
+const faaBase = "https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/"
 
 var (
-	// Match the identifier and telephony columns explicitly. A missing cell
-	// must never shift the remaining assignments by one row.
 	faaRow     = regexp.MustCompile(`(?s)<tr class="row">.*?</tr>`)
-	faaCell    = regexp.MustCompile(`<td class="entry" headers="chap3_section_3__[a-z]__entry__([14])">(?:<p class="p">([^<]*)</p>)?</td>`)
 	identifier = regexp.MustCompile(`^[A-Z]{3}$`)
+	specialID  = regexp.MustCompile(`^[A-Z]{4,5}$`)
 	spoken     = regexp.MustCompile(`^[A-Z][A-Z0-9 '-]*$`)
+	alphabet   = strings.Fields("ALPHA BRAVO CHARLIE DELTA ECHO FOXTROT GOLF HOTEL INDIA JULIETT KILO LIMA MIKE NOVEMBER OSCAR PAPA QUEBEC ROMEO SIERRA TANGO UNIFORM VICTOR WHISKY X-RAY YANKEE ZULU")
 )
 
-type assignments map[string]string
-
-func (a assignments) add(id, name string) error {
-	name = strings.Join(strings.Fields(html.UnescapeString(name)), " ")
-	if !identifier.MatchString(id) || (name != "" && !spoken.MatchString(name)) {
-		return fmt.Errorf("invalid assignment %q / %q", id, name)
-	}
-	if _, ok := a[id]; ok {
-		return fmt.Errorf("duplicate identifier %s", id)
-	}
-	a[id] = name
-	return nil
+func phonetic(id string) string {
+	return alphabet[id[0]-'A'] + " " + alphabet[id[1]-'A'] + " " + alphabet[id[2]-'A']
 }
 
-func parseFAA(page []byte) (assignments, error) {
-	a := assignments{}
+type assignments struct {
+	names      map[string]string
+	unassigned map[string]bool
+}
+
+func parseFAA(page []byte, section int) (assignments, error) {
+	a := assignments{map[string]string{}, map[string]bool{}}
+	// Section 1 is ordered by operator, Section 4 by telephony.
+	columns := `1__[a-z]+__entry__([34])`
+	first := "3"
+	if section == 4 {
+		columns = `4__entry__([12])`
+		first = "1"
+	}
+	cell := regexp.MustCompile(`<td class="entry" headers="chap3_section_` + columns + `">(?:<p class="p">([^<]*)</p>)?</td>`)
+	rows := 0
 	for _, row := range faaRow.FindAll(page, -1) {
 		if !bytes.Contains(row, []byte("<td")) {
 			continue
 		}
-		cells := faaCell.FindAllSubmatch(row, -1)
-		if bytes.Count(row, []byte("<td")) != 4 || len(cells) != 2 || string(cells[0][1]) != "1" || string(cells[1][1]) != "4" {
-			return nil, fmt.Errorf("unexpected FAA row after %d assignments", len(a))
+		rows++
+		cells := cell.FindAllSubmatch(row, -1)
+		if bytes.Count(row, []byte("<td")) != 4 || len(cells) != 2 || string(cells[0][1]) != first || bytes.Equal(cells[0][1], cells[1][1]) {
+			return a, fmt.Errorf("unexpected FAA row %d in section %d", rows, section)
 		}
-		if err := a.add(string(cells[0][2]), string(cells[1][2])); err != nil {
-			return nil, err
+		name := strings.Join(strings.Fields(html.UnescapeString(string(cells[0][2]))), " ")
+		id := string(cells[1][2])
+		if name != "" && !spoken.MatchString(name) {
+			return a, fmt.Errorf("invalid telephony %q", name)
 		}
+		if section == 1 && (id == "..." || id == "--") && name != "" {
+			a.unassigned[name] = true
+			continue
+		}
+		if section == 1 && !identifier.MatchString(id) || section == 4 && (!specialID.MatchString(id) || name == "") {
+			return a, fmt.Errorf("invalid assignment %q / %q", id, name)
+		}
+		if _, ok := a.names[id]; ok {
+			return a, fmt.Errorf("duplicate identifier %s", id)
+		}
+		a.names[id] = name
 	}
-	if len(a) == 0 || 4*len(a) != bytes.Count(page, []byte(`<td`)) || !bytes.Contains(page, []byte("</html>")) {
-		return nil, fmt.Errorf("incomplete FAA table")
+	if rows == 0 || 4*rows != bytes.Count(page, []byte("<td")) || !bytes.Contains(page, []byte("</html>")) {
+		return a, fmt.Errorf("incomplete FAA table")
 	}
 	return a, nil
 }
 
-func source(file string) ([]byte, error) {
-	if file != "" {
-		return os.ReadFile(file)
+func source(dir string, section int) ([]byte, error) {
+	file := fmt.Sprintf("chap3_section_%d.html", section)
+	if dir != "" {
+		return os.ReadFile(filepath.Join(dir, file))
 	}
+	faaURL := faaBase + file
 	client := http.Client{Timeout: 30 * time.Second}
 	response, err := client.Get(faaURL)
 	if err != nil {
@@ -86,29 +105,45 @@ func source(file string) ([]byte, error) {
 	return data, err
 }
 
-func encode(a assignments) ([]byte, int, error) {
-	var ids []string
+func encode(a, special assignments) ([]byte, int, error) {
+	var ids, unassigned []string
 	var initials [26]bool
-	for id, name := range a {
-		if name != "" {
-			ids = append(ids, id)
-			initials[id[0]-'A'] = true
-		}
+	for id := range a.names {
+		ids = append(ids, id)
+		initials[id[0]-'A'] = true
 	}
-	sort.Strings(ids)
-	var out bytes.Buffer
-	writer := csv.NewWriter(&out)
-	writer.Write([]string{"icao", "telephony"})
-	for _, id := range ids {
-		writer.Write([]string{id, a[id]})
-	}
-	writer.Flush()
 	for i, ok := range initials {
 		if !ok {
 			return nil, 0, fmt.Errorf("missing letter %c", 'A'+i)
 		}
 	}
-	return out.Bytes(), len(ids), writer.Error()
+	for id := range special.names {
+		ids = append(ids, id)
+	}
+	for name := range a.unassigned {
+		unassigned = append(unassigned, name)
+	}
+	sort.Strings(ids)
+	sort.Strings(unassigned)
+	var out bytes.Buffer
+	writer := csv.NewWriter(&out)
+	writer.Write([]string{"identifier", "telephony"})
+	generated := 0
+	for _, id := range ids {
+		name, ok := a.names[id]
+		if !ok {
+			name = special.names[id]
+		} else if name == "" {
+			name = phonetic(id)
+			generated++
+		}
+		writer.Write([]string{id, name})
+	}
+	for _, name := range unassigned {
+		writer.Write([]string{"", name})
+	}
+	writer.Flush()
+	return out.Bytes(), generated, writer.Error()
 }
 
 func save(path string, data []byte) error {
@@ -138,26 +173,34 @@ func save(path string, data []byte) error {
 }
 
 func main() {
-	input := flag.String("input", "", "read a saved FAA Chapter 3 Section 3 HTML file instead of downloading")
+	input := flag.String("input", "", "directory with saved FAA chap3_section_1.html and chap3_section_4.html")
 	out := flag.String("out", "resources/meta/callsigns.csv.zst", "output CSV, compressed if the name ends in .zst")
 	flag.Parse()
-	page, err := source(*input)
+	load := func(section int) assignments {
+		page, err := source(*input, section)
+		if err != nil {
+			log.Fatal(err)
+		}
+		a, err := parseFAA(page, section)
+		if err != nil {
+			log.Fatal(err)
+		}
+		return a
+	}
+	a, special := load(1), load(4)
+	// Section 4 supplies identifiers for some name-only entries in Section 1.
+	for _, name := range special.names {
+		delete(a.unassigned, name)
+	}
+	data, generated, err := encode(a, special)
 	if err != nil {
 		log.Fatal(err)
 	}
-	a, err := parseFAA(page)
-	if err != nil {
-		log.Fatal(err)
-	}
-	data, count, err := encode(a)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if count < 5500 {
-		log.Fatalf("only %d spoken designators, refusing to replace catalogue", count)
+	if len(a.names)-generated < 5500 || len(special.names) < 20 {
+		log.Fatal("incomplete assignments, refusing to replace catalogue")
 	}
 	if err := save(*out, data); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("%d assignments, %d spoken, %d without telephony\n", len(a), count, len(a)-count)
+	fmt.Printf("%d three-letter assignments (%d phonetic), %d special, %d name-only\n", len(a.names), generated, len(special.names), len(a.unassigned))
 }
