@@ -334,7 +334,7 @@
       $("state").textContent = {
         waiting: "Waiting for " + job.message,
         slicing: "Detecting speech…",
-        drafting: "Transcribing locally…",
+        drafting: `Transcribing locally… ${job.completed} / ${job.total} clips complete`,
         starting: "Starting…",
       }[job.state];
       setTimeout(() => poll().catch(fail), 1800);

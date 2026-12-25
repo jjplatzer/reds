@@ -202,6 +202,8 @@ def draft(args):
             path_or_hf_repo=args.model,
             language="en",
             condition_on_previous_text=False,
+            # VAD clips fit one window. Avoid re-seeking on a zero timestamp.
+            without_timestamps=True,
             temperature=0.0,
             verbose=None,
         )
@@ -209,12 +211,9 @@ def draft(args):
             dict(id=row["id"], model=args.model, draft=result["text"].strip())
         )
         count += 1
-        if count % 10 == 0:
-            write(path, jsonl(drafts))
-            print(count, "drafts", flush=True)
+        write(path, jsonl(drafts))
         if count == args.limit:
             break
-    write(path, jsonl(drafts))
     print("New drafts", count)
 
 
@@ -275,6 +274,19 @@ class Review(BaseHTTPRequestHandler):
                 ).encode()
             )
         if self.path == "/job":
+            if job["state"] == "drafting":
+                root = self.server.root
+                clips = read(root / (job["session"] + ".jsonl"))
+                seen = {
+                    r["id"]
+                    for name in ("drafts.jsonl", "reviews.jsonl")
+                    for r in read(root / name)
+                }
+                job = dict(
+                    job,
+                    completed=sum(r["id"] in seen for r in clips),
+                    total=len(clips),
+                )
             return self.send(json.dumps(job).encode())
         if self.path == "/":
             return self.send(
