@@ -170,6 +170,45 @@ Run `python3 -m unittest discover -s cmd/atcreview` for offline HTTP tests.
   SHA-256. Its `<session>.pcm` contains signed little-endian 16-bit samples.
   Set `--data DIRECTORY` before each subcommand to use another private corpus.
 
+### Offline draft suggestions
+
+Run alongside review from the repository root with a testing-enabled CMake
+build and Python 3.11+. This step uses existing drafts and training clip
+metadata only. It never reads reviews, downloads data or changes exports.
+
+```sh
+cmake --build build --target atc_context
+python3 cmd/atcreview/resolve.py
+open .atcreview/suggestions.html
+```
+
+Use `--session HASH_PREFIX` to limit processing to one recording. Each run
+replaces the private HTML report and `suggestions.jsonl` for the selected
+input. Supply `--context PATH` for another build, `--adsb PATH` for the REDS
+cache containing `indexes/` and `traces/`, or `--tais PATH` for a local
+archive containing `tais/v1/`. The default ADS-B path is
+`~/Library/Caches/STARS/adsb/v1`. TAIS is optional.
+
+The native helper uses the same FAA dictionary, airport data, procedure
+branches and archive decoders as REDS. It collects nearby ADS-B and ADS-R
+identities and active TAIS reports with inline plans within 80 NM of the
+airport and 30 seconds either side of the clip midpoint. Signed offsets in
+the report use the recording clock. Missing or partial caches cannot rule
+out a callsign. A nearby identity does not establish frequency or speaker.
+
+- Exact telephony matches keep all FAA candidate codes until local evidence
+  disambiguates them. Unique tail suffixes and number-only suggestions are
+  marked separately. Number-only guesses cannot guide navigation or readbacks.
+- Explicit phrase cues identify numeric fields. Bare ambiguous values stay
+  untyped. A correction can supersede an earlier field of the same kind.
+  Possible readbacks require adjacent clips within 35 seconds, the same
+  identifier at opposite ends and agreement on shared typed fields.
+- Spoken fix candidates come from the airport's compiled STARs and approaches.
+  A spoken runway narrows the search to matching approaches. Spelling,
+  approximate pronunciation, aircraft distance and track rank candidates.
+  Close scores stay unresolved. The procedure cycle may differ from the
+  recording date. No suggestion establishes a clearance.
+
 ## Spoken callsigns
 
 The generator reads FAA JO 7340.2 Chapter 3

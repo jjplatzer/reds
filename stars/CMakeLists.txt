@@ -27,6 +27,8 @@ target_include_directories(stars_scope PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(stars_scope PRIVATE Qt6::Gui ZLIB::ZLIB stars_zstd PUBLIC stars_net stars_renderer stars_resources stars_radar)
 
 if(BUILD_TESTING)
+    add_executable(atc_context EXCLUDE_FROM_ALL ../cmd/atcreview/context.cpp)
+    target_link_libraries(atc_context PRIVATE stars_scope)
     # Give clang-tidy a compile command for the standalone RNAV reader.
     # The benchmark builds its executables separately, including the legacy one.
     add_library(cifp_benchmark_reader OBJECT EXCLUDE_FROM_ALL ../cmd/cifp2stars/benchmark/reader.cpp)
