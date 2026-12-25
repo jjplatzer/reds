@@ -3,9 +3,8 @@
 Run these commands from the repository root with Go 1.25 or newer. Desktop
 builds use Go to install maps. The renderer-only CMake configuration
 (`STARS_UI=OFF`) does not need it. The desktop runtime has no interpreter
-dependency. The only remaining project Python scripts are the five optional
-BARCO calibration and reporting tools in `cmd/barco`. Their scientific stack
-includes NumPy, SciPy with HiGHS, Matplotlib and scikit-image.
+dependency. Optional Python research tools include BARCO calibration,
+track-quality experiments and local transcription review.
 
 ## Communications search
 
@@ -120,14 +119,33 @@ uv venv --python 3.11 build/atcreview/env
 py=build/atcreview/env/bin/python
 uv pip install --python "$py" silero-vad==6.3 onnxruntime imageio-ffmpeg mlx-whisper==0.4.3
 export HF_HOME="$PWD/build/atcreview/hf"
-"$py" cmd/atcreview/review.py prepare --facility I90 --icao KIAH --split train ~/Downloads/KIAH2-App-134000-Dec-20-2026-2300Z.mp3
-"$py" cmd/atcreview/review.py draft --model mlx-community/whisper-small.en-mlx
-python3 cmd/atcreview/review.py serve
+"$py" cmd/atcreview/review.py serve --model mlx-community/whisper-small.en-mlx
 ```
 
-Open [the review page](http://127.0.0.1:8765). Only preparation and drafting
-need the optional packages. Use one server per dataset. Stop it before adding
-sessions, then restart. The server alone can also run with system Python 3.11.
+Open [Add recordings](http://127.0.0.1:8765/recordings) in Chrome. Use one
+server per dataset. The planner uses the local feed catalogue and the zstd
+CLI to associate airports with CRC configurations. Override with `serve --feeds
+PATH`. Without a catalogue use the local MP3 picker. The small English model
+downloads on first use unless you pass a local MLX directory to `--model`.
+
+Select a suggested feed or search by facility, title, receiver or MHz.
+Explicit initial and feeder titles are preferred. Phase is an editable hint.
+The planner rotates UTC slots over four recent days and prefers facilities
+with fewer imported sessions. Check the date, phase and split before opening
+the archive. The Chrome helper above fills the request. Complete verification
+and press Submit. The local server watches Downloads for ten minutes for the
+exact REDS receiver and UTC filename (including Chrome duplicate suffixes).
+It also accepts an existing matching file. Stop watching to choose another.
+One import runs at a time, with a 32 MiB MP3 limit.
+
+Choose 10, 20, 40 or all eligible clips. Sampling takes consecutive groups
+of five spread across the session. Reimporting reuses the first selection.
+The local review page offers optional speaker labels. Prior text appears
+only for immediately adjacent, approved training clips less than a minute
+apart. It can be unrelated traffic. Avoid inferring missing words.
+
+The standalone commands `prepare --facility I90 --icao KIAH --split train
+--phase Final --sample 20 FILE` and `draft` also work with the server stopped.
 Run `python3 -m unittest discover -s cmd/atcreview` for offline HTTP tests.
 
 - Assign entire sessions to `train`, `validation` or `test` before drafting.

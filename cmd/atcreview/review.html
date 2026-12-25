@@ -135,7 +135,10 @@
     }
   </style>
   <main>
-    <header><b>REDS / TRANSMISSION REVIEW</b><span id="counts"></span></header>
+    <header>
+      <b>REDS / TRANSMISSION REVIEW</b><a href="/recordings">Add recordings</a
+      ><span id="counts"></span>
+    </header>
     <progress id="progress"></progress>
     <nav>
       <select id="session" aria-label="Recording"></select>
@@ -169,6 +172,20 @@
       <details id="original">
         <summary>Original draft</summary>
         <p id="draft"></p>
+      </details>
+      <nav>
+        <label for="speaker">Speaker</label>
+        <select id="speaker">
+          <option value="">Unspecified</option>
+          <option value="controller">Controller</option>
+          <option value="pilot">Pilot</option>
+          <option value="mixed">Multiple</option>
+          <option value="other">Other</option>
+        </select>
+      </nav>
+      <details id="context" hidden>
+        <summary>Previous approved transmission</summary>
+        <p id="prior"></p>
       </details>
       <input
         id="note"
@@ -336,6 +353,19 @@
       $("draft").textContent = row.draft || "";
       $("transcript").value = row.review?.text ?? row.draft ?? "";
       $("note").value = row.review?.note || "";
+      $("speaker").value = row.review?.speaker || "";
+      const prev = queue[i - 1];
+      const gap = prev ? row.offset_start_s - prev.offset_end_s : Infinity;
+      $("context").hidden = !(
+        prev?.review?.status === "approved" &&
+        gap >= 0 &&
+        gap < 60 &&
+        row.split === "train" &&
+        (row.ordinal === undefined || row.ordinal === prev.ordinal + 1)
+      );
+      $("prior").textContent = $("context").hidden
+        ? ""
+        : gap.toFixed(1) + " s earlier · " + prev.review.text;
       $("download").href = "/export/" + row.split;
       $("download").download = "reds-" + row.split + ".jsonl";
       $("download").textContent = "Export accepted " + row.split + " JSONL ↓";
@@ -358,7 +388,7 @@
       clearTimeout(timer);
       timer = setTimeout(() => action("editing"), 650);
     }
-    $("transcript").oninput = $("note").oninput = edit;
+    $("transcript").oninput = $("note").oninput = $("speaker").onchange = edit;
     window.onbeforeunload = (e) => {
       if (dirty || busy) {
         e.preventDefault();
@@ -399,6 +429,7 @@
               status: status || "editing",
               text: status === "noise" ? "" : text,
               note: $("note").value,
+              speaker: status === "noise" ? "" : $("speaker").value,
               revision: row.review?.revision || 0,
             }),
           });
@@ -469,10 +500,15 @@
     }).observe(canvas);
     async function init() {
       rows = await (await fetch("/queue")).json();
-      if (!rows.length) throw Error("Prepare a recording first");
+      if (!rows.length) {
+        location.replace("/recordings");
+        return;
+      }
       const sessions = new Map(rows.map((r) => [r.session, r]));
       for (const r of sessions.values())
         $("session").add(new Option(r.split + " · " + r.source, r.session));
+      if (sessions.has(location.hash.slice(1)))
+        $("session").value = location.hash.slice(1);
       queue = rows.filter((r) => r.session === $("session").value);
       await show(
         Math.max(

@@ -11,7 +11,9 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from urllib.parse import urlsplit, parse_qs
 import wave
+import recordings
 
 RATE = 16000
 SPLITS = ("train", "validation", "test")
@@ -47,6 +49,17 @@ def origin(path):
 
 def utc(start, sample):
     return (start + timedelta(seconds=sample / RATE)).isoformat().replace("+00:00", "Z")
+
+
+def sample(rows, count):
+    # Spread short runs over the recording, retaining neighboring readbacks.
+    if not count or len(rows) <= count:
+        return rows
+    result = []
+    for i in range(count // 5):
+        middle = (2 * i + 1) * len(rows) * 5 // (2 * count)
+        result.extend(rows[middle - 2 : middle + 3])
+    return result
 
 
 def prepare(args):
@@ -85,12 +98,16 @@ def prepare(args):
             [
                 imageio_ffmpeg.get_ffmpeg_exe(),
                 "-nostdin",
+                "-protocol_whitelist",
+                "file",
+                "-f",
+                "mp3",
                 "-v",
                 "error",
                 "-i",
                 str(path),
                 "-t",
-                "1921",
+                "1920",
                 "-ac",
                 "1",
                 "-ar",
@@ -113,7 +130,7 @@ def prepare(args):
             max_speech_duration_s=28,
         )
         rows = []
-        for seg in segments:
+        for ordinal, seg in enumerate(segments):
             a, b = int(seg["start"]), int(seg["end"])
             if b > 1800 * RATE or not 0.7 * RATE <= b - a <= 28 * RATE:
                 continue
@@ -126,6 +143,9 @@ def prepare(args):
                     icao=args.icao,
                     source_utc=utc(start, 0),
                     split=args.split,
+                    phase=args.phase,
+                    ordinal=ordinal,
+                    mount=args.mount,
                     start=a,
                     end=b,
                     samples=size,
@@ -138,7 +158,7 @@ def prepare(args):
         if not rows:
             raise ValueError("No eligible clips detected")
         write(args.data / (session + ".pcm"), pcm)
-        write(manifest, jsonl(rows))
+        write(manifest, jsonl(sample(rows, args.sample)))
         print(
             path.name,
             len(rows),
@@ -172,6 +192,8 @@ def draft(args):
     seen = {d["id"] for d in drafts + read(args.data / "reviews.jsonl")}
     count = 0
     for row in clips(args.data):
+        if args.session and row["session"] != args.session:
+            continue
         if row["split"] != "train" or row["id"] in seen:
             continue
         pcm = samples(args.data, row, row["start"], row["end"])
@@ -205,8 +227,12 @@ def validate(row, edit):
         raise ValueError("Check transcript and status")
     if row["split"] != "train" and edit.get("draft"):
         raise ValueError("Blind review required")
+    speaker = edit.get("speaker", "")
+    if speaker not in ("", "controller", "pilot", "mixed", "other"):
+        raise ValueError("Invalid speaker")
     return dict(
         id=row["id"],
+        speaker=speaker,
         text=text,
         status=status,
         note=edit["note"].strip(),
@@ -229,6 +255,27 @@ class Review(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host") != self.server.host:
             return self.send_error(403)
+        job = self.server.importer.status
+        if job["state"] in ("ready", "error") and job is not self.server.published:
+            self.server.rows = load_rows(self.server.root)
+            self.server.published = job
+        if self.path == "/recordings":
+            return self.send(
+                Path(__file__).with_name("recordings.html").read_bytes(),
+                "text/html; charset=utf-8",
+            )
+        if self.path == "/catalogue":
+            feeds = self.server.feeds
+            plan = recordings.plan(
+                feeds, self.server.rows.values(), datetime.now(timezone.utc).date()
+            )
+            return self.send(
+                json.dumps(
+                    dict(feeds=feeds, plan=plan, phases=recordings.PHASES)
+                ).encode()
+            )
+        if self.path == "/job":
+            return self.send(json.dumps(job).encode())
         if self.path == "/":
             return self.send(
                 Path(__file__).with_name("review.html").read_bytes(),
@@ -265,15 +312,32 @@ class Review(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
+        route = urlsplit(self.path)
         if (
-            self.path != "/save"
+            route.path not in ("/save", "/import", "/cancel")
             or self.headers.get("Host") != self.server.host
             or self.headers.get("Origin") != "http://" + self.server.host
-            or self.headers.get("Content-Type") != "application/json"
+            or self.headers.get("Content-Type")
+            != ("audio/mpeg" if route.path == "/import" else "application/json")
         ):
             return self.send_error(403)
         try:
             n = int(self.headers["Content-Length"])
+            if route.path == "/cancel":
+                self.server.importer.stop.set()
+                return self.send(b"{}")
+            if route.path == "/import":
+                if not 0 <= n <= 32 * 1024**2:
+                    return self.send_error(413)
+                meta = {k: v[0] for k, v in parse_qs(route.query).items()}
+                meta["draft"] = meta.get("draft") == "yes"
+                try:
+                    self.server.importer.start(
+                        meta, self.rfile.read(n), self.server.feeds
+                    )
+                except ValueError as exc:
+                    return self.send(json.dumps({"error": str(exc)}).encode())
+                return self.send(b"{}")
             if not 0 < n <= 16384:
                 raise ValueError
             edit = json.loads(self.rfile.read(n))
@@ -298,22 +362,32 @@ class Review(BaseHTTPRequestHandler):
         self.send(json.dumps(review).encode())
 
 
-def server_for(root, port):
-    server = HTTPServer(("127.0.0.1", port), Review)
-    server.host = f"127.0.0.1:{server.server_port}"
-    server.root = root
-    server.rows = {r["id"]: r for r in clips(root)}
+def load_rows(root):
+    rows = {r["id"]: r for r in clips(root)}
     for d in read(root / "drafts.jsonl"):
-        row = server.rows[d["id"]]
+        row = rows[d["id"]]
         if row["split"] == "train":
             row.update(d)
     for review in read(root / "reviews.jsonl"):
-        server.rows[review["id"]]["review"] = review
+        rows[review["id"]]["review"] = review
+    return rows
+
+
+def server_for(root, port, model="mlx-community/whisper-small.en-mlx", feeds=()):
+    server = HTTPServer(("127.0.0.1", port), Review)
+    server.host = f"127.0.0.1:{server.server_port}"
+    server.root = root
+    server.rows = load_rows(root)
+    server.feeds = feeds
+    server.importer = recordings.Importer(root, model)
+    server.published = None
     return server
 
 
 def serve(args):
-    with server_for(args.data, args.port) as server:
+    with server_for(
+        args.data, args.port, args.model, recordings.catalogue(args.feeds)
+    ) as server:
         print("http://" + server.host, len(server.rows), "clips", flush=True)
         server.serve_forever()
 
@@ -326,12 +400,18 @@ if __name__ == "__main__":
     p.add_argument("--facility", type=str.upper, required=True)
     p.add_argument("--icao", type=str.upper, required=True)
     p.add_argument("--split", choices=SPLITS, required=True)
+    p.add_argument("--phase", choices=recordings.PHASES)
+    p.add_argument("--mount", default="")
+    p.add_argument("--sample", type=int, choices=(0, 10, 20, 40), default=0)
     p.add_argument("files", nargs="+", type=Path)
     p = commands.add_parser("draft")
     p.add_argument("--model", default="mlx-community/whisper-small.en-mlx")
     p.add_argument("--limit", type=int, default=0)
+    p.add_argument("--session")
     p = commands.add_parser("serve")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--model", default="mlx-community/whisper-small.en-mlx")
+    p.add_argument("--feeds", type=Path, default=recordings.FEEDS)
     options = cli.parse_args()
     options.data.mkdir(parents=True, exist_ok=True, mode=0o700)
     {"serve": serve, "prepare": prepare, "draft": draft}[options.command](options)
