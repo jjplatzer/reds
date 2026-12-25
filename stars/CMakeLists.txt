@@ -12,6 +12,7 @@ add_library(stars_scope STATIC
     videomap.cpp
     ../aviation/callsigns.cpp
     ../aviation/cifp.cpp
+    ../aviation/procedures.cpp ../aviation/procedures.h
     ../aviation/finals.cpp
     ../aviation/terrain.cpp ../aviation/terrain.h
     ../aviation/packages.cpp ../aviation/packages.h

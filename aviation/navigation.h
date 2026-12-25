@@ -6,6 +6,8 @@
 #include <optional>
 
 namespace stars::aviation {
+double arincDegrees(qint32 encoded);
+
 // Immutable views into one decompressed database, shared by both lazy readers.
 class Navigation {
  public:
