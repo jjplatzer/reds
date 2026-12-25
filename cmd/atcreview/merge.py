@@ -77,7 +77,7 @@ def main():
     parser.add_argument(
         "--converter",
         type=Path,
-        default=Path("build/_deps/whisper_cpp-src/models/convert-h5-to-ggml.py"),
+        default=Path("stt/whisper.cpp/models/convert-h5-to-ggml.py"),
     )
     args = parser.parse_args()
     if args.output.exists() or not args.converter.is_file():

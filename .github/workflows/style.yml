@@ -23,7 +23,7 @@ jobs:
 
       - name: Check Google formatting
         run: |
-          git ls-files -z -- '*.cpp' '*.h' '*.hpp' '*.mm' ':!renderer/vendor/**' |
+          git ls-files -z -- '*.cpp' '*.h' '*.hpp' '*.mm' ':!renderer/vendor/**' ':!stt/whisper.cpp' |
             xargs -0 clang-format --style=file --dry-run --Werror
 
       - uses: jurplel/install-qt-action@v4
@@ -48,5 +48,5 @@ jobs:
 
       - name: Check clang-tidy
         run: |
-          git ls-files -z -- '*.cpp' '*.mm' ':!renderer/vendor/**' |
+          git ls-files -z -- '*.cpp' '*.mm' ':!renderer/vendor/**' ':!stt/whisper.cpp' |
             xargs -0 -P 3 -n 1 clang-tidy -p build --warnings-as-errors='*'

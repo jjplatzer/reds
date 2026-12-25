@@ -1,8 +1,10 @@
 # Local ATC captions
 
-Build REDS normally with the Qt UI enabled. CMake fetches the pinned
-whisper.cpp source archive, verifies its SHA-256 and links the engine
-statically. The macOS bundle includes the upstream license and embedded
+Build REDS normally with the Qt UI enabled. CMake initializes the
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/v1.9.6) Git submodule
+in `stt/whisper.cpp` if missing and links the engine statically. After switching
+branches or updating REDS, run `git submodule update --init -- stt/whisper.cpp`
+to match the pinned commit. The macOS bundle includes the upstream license and embedded
 Metal kernels. No model ships with REDS.
 
 In ATC Communications load a recording and click **Transcribe**. Choose a
