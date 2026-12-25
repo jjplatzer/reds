@@ -47,6 +47,10 @@ class ReviewTest(unittest.TestCase):
                     return json.load(urlopen(request))
 
                 try:
+                    server.importer.status = {"state": "drafting", "session": "0" * 64}
+                    job = json.load(urlopen(url + "/job"))
+                    self.assertEqual((job["completed"], job["total"]), (1, 1))
+                    server.importer.status = {"state": "idle"}
                     rows = json.load(urlopen(url + "/queue"))
                     self.assertEqual(["draft" in r for r in rows], [True, False, False])
                     with wave.open(

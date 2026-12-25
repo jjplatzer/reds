@@ -272,7 +272,7 @@ class Importer:
                     path,
                 )
                 if m["split"] == "train" and m.get("draft") is True:
-                    self.status = {"state": "drafting"}
+                    self.status = {"state": "drafting", "session": session}
                     run("draft", "--session", session, "--model", self.model)
                 self.status = {"state": "ready", "session": session}
         except (ValueError, OSError, subprocess.SubprocessError) as error:
