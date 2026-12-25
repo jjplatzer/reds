@@ -182,9 +182,19 @@ QJsonObject context(const QJsonObject& input) {
   if (!root.isEmpty()) s.traces(QDir(root));
   s.tais(input["tais"].toString(), input["facility"].toString());
   QJsonArray traffic;
+  QJsonObject telephony;
   for (const auto& frame : s.frames) {
     QJsonArray observations;
-    for (const auto& obj : frame.evidence) observations.append(obj);
+    for (const auto& obj : frame.evidence) {
+      observations.append(obj);
+      const auto flight = obj["flight"].toString();
+      qsizetype letters = 0;
+      while (letters < flight.size() && flight[letters].isLetter()) ++letters;
+      if (letters < 3 || letters == flight.size()) continue;
+      const auto prefix = flight.left(letters);
+      if (!telephony.contains(prefix))
+        telephony[prefix] = aviation::airlineTelephony(prefix);
+    }
     traffic.append(observations);
   }
   QJsonObject names;
@@ -194,7 +204,10 @@ QJsonObject context(const QJsonObject& input) {
       names[name] =
           QJsonArray::fromStringList(aviation::airlineDesignators(name));
   }
-  return {{"traffic", traffic}, {"operators", names}, {"routes", routes(site)}};
+  return {{"traffic", traffic},
+          {"operators", names},
+          {"telephony", telephony},
+          {"routes", routes(site)}};
 }
 }  // namespace
 

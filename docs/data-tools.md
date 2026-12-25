@@ -198,7 +198,11 @@ out a callsign. A nearby identity does not establish frequency or speaker.
 
 - Exact telephony matches keep all FAA candidate codes until local evidence
   disambiguates them. Unique tail suffixes and number-only suggestions are
-  marked separately. Number-only guesses cannot guide navigation or readbacks.
+  marked separately. A leading three- or four-digit flight number can resolve
+  to a single nearby ADS-B or ADS-R flight, even if the operator is missing.
+  Another matching flight or aircraft address blocks the suggestion. The report
+  shows the FAA spoken name when available. Number-only guesses cannot guide
+  navigation or readbacks.
 - Explicit phrase cues identify numeric fields. Bare ambiguous values stay
   untyped. A correction can supersede an earlier field of the same kind.
   Possible readbacks require adjacent clips within 35 seconds, the same

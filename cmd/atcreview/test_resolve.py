@@ -62,6 +62,21 @@ class ResolverTest(unittest.TestCase):
             "ambiguous",
         )
 
+    def test_bare_flight_number(self):
+        united = plane("UAL4510")
+        context = dict(operators=OPS, routes=[], telephony={"UAL": "UNITED"})
+        for text in ["4510", "four five one zero", "4510 turn heading 270"]:
+            call = r.resolve(r.normalize(text), context, [united])["call"]
+            self.assertEqual(call["flight"], "UAL4510")
+            self.assertEqual(call["spoken"], "United 4510")
+            self.assertEqual(call["kind"], "number only")
+        for other in [plane("AAL4510", "ace456"), plane("UAL4510", "ace456")]:
+            self.assertEqual(self.call("4510", united, other)["kind"], "ambiguous")
+        self.assertFalse(self.call("4510", plane("UAL14510"), plane("N4510")))
+        self.assertFalse(self.call("4510", dict(united, source="TAIS")))
+        for text in ["4510 feet", "squawk 4510", "maintain 4510", "4510.2"]:
+            self.assertFalse(self.call(text, united))
+
     def test_tail(self):
         for text in [
             "November four Quebec Sierra",
@@ -173,6 +188,7 @@ class ResolverTest(unittest.TestCase):
                 )
             )
             self.assertIn("UAL", data["operators"]["UNITED"])
+            self.assertEqual(data["telephony"]["UAL"], "UNITED")
             self.assertIn("NASA", data["operators"]["NASA"])
             self.assertTrue(data["routes"])
             self.assertEqual([p["flight"] for p in data["traffic"][0]], ["UAL1"])

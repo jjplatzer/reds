@@ -47,7 +47,7 @@ def normalize(text):
 
 
 def mentions(text):
-    """Only allow weak number matching at the start, never inside a clearance."""
+    """Collect spoken operator candidates separately from bare flight numbers."""
     words = text.removeprefix("THE ").split()
     for i, number in enumerate(words):
         if not re.fullmatch(r"\d{1,4}", number):
@@ -58,14 +58,34 @@ def mentions(text):
             prefix = words[start:i]
             if not all(w.isalpha() for w in prefix):
                 continue
-            weak = (
-                not start
-                and len(prefix) <= 3
-                and len(number) >= 3
-                and not COMMAND.intersection(prefix)
-                and words[i + 1 : i + 2] not in [["KNOTS"], ["FEET"], ["MILES"]]
-            )
-            yield " ".join(prefix), number, "end" if start else "start", weak
+            yield " ".join(prefix), number, "end" if start else "start"
+
+
+def flight_number(text):
+    # Only use a leading number or a short garbled operator. Do not search
+    # through instructions for numbers that happen to match nearby traffic.
+    words = text.split()
+    for i, word in enumerate(words[:4]):
+        if word.isalpha():
+            continue
+        if not re.fullmatch(r"\d{3,4}", word):
+            return None
+        prefix = words[:i]
+        if len(prefix) > 1 and prefix[0] == "TOWER":
+            prefix = prefix[1:]
+        if COMMAND.intersection(prefix):
+            return None
+        if i + 1 < len(words) and words[i + 1] in {
+            "KNOTS",
+            "FEET",
+            "MILES",
+            "DEGREES",
+            "POINT",
+            "THOUSAND",
+        }:
+            return None
+        return word
+    return None
 
 
 def identify(text, operators, traffic):
@@ -82,8 +102,7 @@ def identify(text, operators, traffic):
             evidence=sorted(matches, key=lambda p: abs(p["delta"])),
         )
 
-    options = list(mentions(text))
-    for phrase, num, side, _ in options:
+    for phrase, num, side in mentions(text):
         if phrase in operators:
             codes = operators[phrase]
             if not codes:
@@ -123,15 +142,16 @@ def identify(text, operators, traffic):
                 )
         if tail:
             return result([tokens[0]], "registration", "start")
-    for _, num, side, weak in options:
-        if weak:
-            ids = {
-                p["flight"]
-                for p in traffic
-                if re.fullmatch("[A-Z]{3}" + num, p["flight"])
-            }
-            if ids:
-                return result(ids, "number only", side)
+    if num := flight_number(text):
+        ids = {
+            p["flight"]
+            for p in traffic
+            if re.fullmatch("[A-Z]{3,4}" + num, p["flight"])
+        }
+        if any(
+            p["flight"] in ids and p["source"] in ("ADS-B", "ADS-R") for p in traffic
+        ):
+            return result(ids, "number only", "start")
     return {}
 
 
@@ -237,6 +257,12 @@ def rank_fix(word, routes, runway, plane):
 
 def resolve(text, context, traffic):
     call = identify(text, context["operators"], traffic)
+    if call.get("kind") == "number only":
+        flight = call["flight"]
+        prefix = flight.rstrip("0123456789")
+        name = context.get("telephony", {}).get(prefix)
+        if name:
+            call["spoken"] = name.title() + " " + flight[len(prefix) :]
     evidence = call.get("evidence")
     plane = evidence[0] if evidence and call["kind"] != "number only" else None
     values = slots(text)
@@ -340,6 +366,7 @@ def report(rows):
                 None,
                 [
                     a.get("flight", " / ".join(a.get("candidates", []))),
+                    a.get("spoken"),
                     a.get("kind", "unresolved"),
                     sources,
                 ],
