@@ -30,6 +30,7 @@
 #include "playback.h"
 #include "scrollbar.h"
 #include "theme.h"
+#include "transcript.h"
 
 namespace stars::ui {
 namespace {
@@ -74,9 +75,10 @@ class DialogInput final : public QObject {
   bool pending_{};
 };
 
+constexpr int kAirportRole = Qt::UserRole + 2;
 constexpr int kHeadingRole = Qt::UserRole + 1;
 struct Feed {
-  QString title, facility, mount, search;
+  QString title, facility, mount, search, airport;
   QStringList channels, labels;
   bool fromTitle = false;
 };
@@ -92,6 +94,7 @@ Feed parseFeed(const QJsonObject& row) {
   feed.title = row["title"].toString().simplified();
   if (feed.title.isEmpty() || feed.mount.isEmpty()) return {};
   const auto airport = row["icao"].toString().simplified().toUpper();
+  feed.airport = airport;
   feed.facility = feed.title;
   if (!airport.isEmpty() &&
       feed.facility.startsWith(airport + ' ', Qt::CaseInsensitive))
@@ -153,6 +156,7 @@ class FeedModel final : public QAbstractListModel {
       if (!feed.channels.isEmpty() && (existing.channels.isEmpty() ||
                                        (existing.fromTitle && !feed.fromTitle)))
         std::swap(feed, existing);
+      if (feed.airport != existing.airport) existing.airport.clear();
       if (feed.fromTitle == existing.fromTitle) {
         for (const auto& channel : feed.channels)
           if (!existing.channels.contains(channel))
@@ -179,6 +183,7 @@ class FeedModel final : public QAbstractListModel {
     if (!index.isValid() || index.row() >= rowCount()) return {};
     const auto& feed = feeds_[matches_[index.row()]];
     if (role == Qt::UserRole) return feed.mount;
+    if (role == kAirportRole) return feed.airport;
     if (role == kHeadingRole) {
       auto heading =
           QStringLiteral(
@@ -354,8 +359,8 @@ class Waveform final : public QWidget {
 };
 }  // namespace
 
-void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
-                       Playback& playback) {
+void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio, Playback& playback,
+                       const STARSPane* scope) {
   auto* window = layout->parentWidget();
   auto* search = window->findChild<QLineEdit*>("communicationsSearch");
   auto* list = window->findChild<QListView*>("feedList");
@@ -395,11 +400,13 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
   auto* archive = new QPushButton(QObject::tr("Open LiveATC Archive"));
   auto* load = new QPushButton(QObject::tr("Open MP3…"));
   auto* remove = new QPushButton(QObject::tr("Remove"));
-  for (auto* button : {archive, load, remove}) {
+  auto* transcribe = new QPushButton(QObject::tr("Transcribe"));
+  for (auto* button : {archive, load, transcribe, remove}) {
     button->setAutoDefault(false);
     button->setMinimumHeight(30);
     actions->addWidget(button);
   }
+  new Transcript(audio, box, transcribe, scope);
   new DialogInput(window, audio, search);
   const auto refresh = [=, &audio] {
     panel->setVisible(!audio.title().isEmpty() &&
@@ -447,7 +454,8 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio,
   const auto choose = [=, &audio, &playback](const QModelIndex& idx) {
     if (!idx.isValid()) return;
     audio.select(playback, idx.data(Qt::UserRole).toString(),
-                 idx.data(kHeadingRole).toString());
+                 idx.data(kHeadingRole).toString(),
+                 idx.data(kAirportRole).toString());
     search->clear();
     search->clearFocus();
     if (!audio.mount().isEmpty() && !audio.preparing())

@@ -51,6 +51,8 @@
 #include "playback.h"
 #include "select.h"
 #include "stars/cursors.h"
+#include "stt/context.h"
+#include "stt/engine.h"
 #include "theme.h"
 #include "window.h"
 
@@ -170,6 +172,77 @@ class ProfileUiTest : public QObject {
         .remove("liveatc/" + QString::fromLatin1(id.toUtf8().toHex()));
     audio.clear();
     QVERIFY(audio.mount().isEmpty());
+  }
+  void atcContext() {
+    const stars::stt::Aircraft united{"UAL4510", "UAL4510", {}};
+    const stars::stt::Aircraft other{"AAL4510", {}, {}};
+    QCOMPARE(stars::stt::hint("United four five one zero.", {}, {}), "UAL4510");
+    QCOMPARE(stars::stt::hint("4510, turn right", {}, {united}), "UAL4510");
+    QVERIFY(stars::stt::hint("4510", {}, {united, other}).isEmpty());
+    QVERIFY(stars::stt::hint("4510", {}, {other}).isEmpty());
+    QVERIFY(
+        stars::stt::hint("4510", {}, {{"AAL123", "UAL4510", {}}}).isEmpty());
+    QVERIFY(
+        stars::stt::hint("Heading 270", {}, {{"", "UAL270", {}}}).isEmpty());
+    QVERIFY(stars::stt::hint("250 knots", {}, {{"", "UAL250", {}}}).isEmpty());
+    QCOMPARE(stars::stt::hint("Direct Jelly runway 8 right", "KIAH", {}),
+             "JELLI");
+    QVERIFY(stars::stt::hint("Direct Jelly", "", {}).isEmpty());
+    stars::stt::Engine engine;
+    std::atomic_bool stop{false};
+    QVERIFY(!engine.decode({}, {}, 8000, stop).error.isEmpty());
+    stop = true;
+    QVERIFY(
+        engine.decode({}, QByteArray(16000, 0), 8000, stop).error.isEmpty());
+  }
+  void atcTranscription() {
+    const auto path = qEnvironmentVariable("REDS_TEST_MP3");
+    if (path.isEmpty() || qEnvironmentVariableIsEmpty("REDS_WHISPER_MODEL"))
+      QSKIP("Local speech recording and model required");
+    const auto start = AtcClip::start(path);
+    QVERIFY(start);
+    QTemporaryDir directory;
+    Playback playback;
+    playback.select(*start / 1000 + 340, *start / 1000 + 86400);
+    playback.dataReady();
+    AtcAudio audio(directory.path());
+    const auto id = QUuid::createUuid().toString();
+    const auto cleanup = qScopeGuard([&] {
+      QSettings("REDS", "ATC Communications")
+          .remove("liveatc/" + QString::fromLatin1(id.toUtf8().toHex()));
+    });
+    audio.select(playback, id, "Test");
+    audio.load(path, playback);
+    QTRY_VERIFY_WITH_TIMEOUT(audio.covered(), 30000);
+    QDialog window;
+    auto* layout = new QVBoxLayout(&window);
+    addCommunicationsSearch(layout, directory.filePath("missing"));
+    addRecordingPanel(layout, audio, playback);
+    auto* button = window.findChild<QPushButton*>("atcTranscribe");
+    auto* label = window.findChild<QLabel*>("atcTranscript");
+    QVERIFY(button && label);
+    button->click();
+    QCOMPARE(label->text(), "Transcribing…");
+    QTRY_VERIFY_WITH_TIMEOUT(label->text() != "Transcribing…", 90000);
+    QVERIFY2(button->isChecked(), qPrintable(label->text()));
+    QVERIFY(!playback.playing());
+    bool speech = false;
+    for (int ms = 336000; ms < 360000; ms += 100) {
+      audio.sync(*start + ms, false);
+      if (label->text().isEmpty()) continue;
+      speech = true;
+      const auto original = label->text();
+      audio.setOffset(500);
+      audio.sync(*start + ms - 500, false);
+      QCOMPARE(label->text(), original);
+      break;
+    }
+    QVERIFY(speech);
+    audio.sync(*start + 900000, false);
+    QCOMPARE(label->text(), "Transcribing…");
+    window.reject();
+    QVERIFY(!button->isChecked());
+    QVERIFY(label->isHidden());
   }
   void atcSelection() {
     QTemporaryDir directory;

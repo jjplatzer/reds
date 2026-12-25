@@ -218,16 +218,18 @@ void AtcAudio::clear() {
   failed_.clear();
   manual_.clear();
   title_.clear();
+  airport_.clear();
   mount_.clear();
   message_.clear();
   emit changed();
 }
 
 void AtcAudio::select(Playback& playback, const QString& id,
-                      const QString& label) {
+                      const QString& label, const QString& airport) {
   clear();
   pause(playback);
   title_ = label;
+  airport_ = airport;
   directory_ = downloads_;
   if (playback.selected()) {
     mount_ = id;

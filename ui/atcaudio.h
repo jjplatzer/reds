@@ -41,7 +41,8 @@ class AtcAudio : public QObject {
   explicit AtcAudio(QString directory = {});
   ~AtcAudio() override;
   void pause(Playback& playback);
-  void select(Playback& playback, const QString& id, const QString& label);
+  void select(Playback& playback, const QString& id, const QString& label,
+              const QString& airport = {});
   void clear();
   void load(const QString& path, Playback& playback);
   void sync(qint64 ms, bool playing);
@@ -50,6 +51,7 @@ class AtcAudio : public QObject {
   bool decoding() const { return pending_ != 0; }
   bool preparing() const { return pending_ && pending_ == slot_; }
   const QString& mount() const { return mount_; }
+  const QString& airport() const { return airport_; }
   const QString& title() const { return title_; }
   const QString& message() const { return message_; }
   const AtcClip& clip() const { return clip_; }
@@ -73,8 +75,8 @@ class AtcAudio : public QObject {
   bool matchesRecording(const QString& fileName, qint64 target) const;
   void prepare(const QString& path, qint64 slot);
   qint64 handoff() const;
-  QString mount_, title_, message_, downloads_, directory_, prefix_, manual_,
-      failed_;
+  QString airport_, mount_, title_, message_, downloads_, directory_, prefix_,
+      manual_, failed_;
   AtcClip clip_, next_;
   QFutureWatcher<AtcClip> decoder_;
   QFileSystemWatcher watcher_;

@@ -172,6 +172,8 @@ Run `python3 -m unittest discover -s cmd/atcreview` for offline HTTP tests.
 
 ### Private Whisper fine-tuning
 
+See [local ATC captions](../stt/README.md) for native playback, adapter conversion and validation results.
+
 The [LoRA notebook](../cmd/atcreview/whisper.ipynb) runs independently of
 labeling. Use a private GPU runtime only for audio you have permission to
 upload and train on. Nothing in REDS uploads a recording or starts a cloud job.

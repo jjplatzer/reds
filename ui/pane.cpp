@@ -236,7 +236,7 @@ struct Pane::Impl {
     addCommunicationsSearch(layout, QStandardPaths::writableLocation(
                                         QStandardPaths::AppDataLocation) +
                                         "/feeds.jsonl");
-    addRecordingPanel(layout, atc, playback);
+    addRecordingPanel(layout, atc, playback, scope.get());
     QObject::connect(&atc, &AtcAudio::archiveRequested, communications.get(),
                      [this] { QDesktopServices::openUrl(atc.archiveUrl()); });
     QObject::connect(&atc, &AtcAudio::playRequested, communications.get(),
