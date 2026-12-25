@@ -86,3 +86,4 @@ feeds.jsonl.*
 reds-runs/
 whisper-*.zip
 whisper-*.bin
+predictions-*.json

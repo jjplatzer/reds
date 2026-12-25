@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -10,6 +11,7 @@ import tempfile
 import zipfile
 
 import review
+from phraseology import canonical
 
 
 def freeze(root, pilot=None):
@@ -53,8 +55,19 @@ def freeze(root, pilot=None):
                 seen.add(key)
                 archive.writestr(zipfile.ZipInfo(key + ".pcm"), pcm)
                 manifest.append(
-                    dict(audio=key, split=split, facility=site, day=group[1], text=text)
+                    dict(
+                        audio=key,
+                        split=split,
+                        facility=site,
+                        day=group[1],
+                        text=canonical(text) if split == "train" else text,
+                    )
                 )
+                if split == "validation":
+                    start = datetime.fromisoformat(clip["source_utc"])
+                    manifest[-1].update(
+                        start_utc=review.utc(start, a), end_utc=review.utc(start, b)
+                    )
             counts = Counter(r["split"] for r in manifest)
             if not counts["train"] or not counts["validation"]:
                 raise ValueError(
@@ -63,7 +76,7 @@ def freeze(root, pilot=None):
             archive.writestr(
                 zipfile.ZipInfo("manifest.json"),
                 json.dumps(
-                    dict(version=1, pilot=pilot, clips=manifest), sort_keys=True
+                    dict(version=2, pilot=pilot, clips=manifest), sort_keys=True
                 ),
             )
         with path.open("rb") as f:

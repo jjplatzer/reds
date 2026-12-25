@@ -190,18 +190,48 @@ upload and train on. Nothing in REDS uploads a recording or starts a cloud job.
    private persistent storage for OUTPUT or save the entire run directory
    before disconnecting. Rerunning the same configuration resumes after the
    last completed epoch. A changed snapshot starts a new run from the base.
-4. Compare the downloaded `progress-*.json` files after each round, initially
+4. Compare the downloaded private `predictions-*.json` files after each round, initially
    every 100 additional approved clips. Check that the validation fingerprint
    and recipe match. Compare word error, exact numeric sequences and empty
    decodes against epoch zero. A lower WER can still hide wrong callsigns and
    clearances. Review numeric errors before adopting any adapter.
 
 The standard-library exporter uses Python 3.11+. It copies only approved
-speech excerpts, transcripts, facility, date and split into a content-addressed
+speech excerpts, transcripts, facility, date, validation clip UTC boundaries
+and split into a content-addressed
 ZIP under `.atcreview/`. Bracketed or ellipsis-marked speech, noise, incomplete
 reviews, test audio, notes, drafts and contextual guesses stay out. Identical
 audio and mixed facility-day assignments fail export. Check rebroadcasts
 manually. Keep all snapshots and checkpoints private.
+
+Version 2 normalizes common spoken digit sequences, grouped numbers, altitudes,
+frequencies and runway sides in training copies. Original reviews and validation
+references stay intact. Rebuild older ZIPs. The notebook keeps strict raw scores
+and exports validation predictions for every completed epoch, including epoch
+zero. The timestamps bound the whole clip. Keep the matching ZIP and local PCM.
+
+### Local validation scoring
+
+```sh
+cmake --build build --target atc_context
+python3 cmd/atcreview/score.py ~/Downloads/predictions-RUN.json
+```
+
+Replace RUN with the notebook run ID. Use the same local `--adsb` and `--tais`
+directories across rounds. The scorer matches audio hashes and timestamps,
+normalizes both sides and reports normalized WER and numeric sequence accuracy
+per epoch and facility. Compare epoch zero to subsequent epochs on the same
+validation set. Test audio stays out of this workflow.
+
+For each recognized reference field, `total` counts clips, and `raw` and
+`context` count exact ordered matches before and after the resolver. Both use
+the same number parser and FAA dictionary. Only the assisted predictions use
+nearby traffic and procedure ranking. `fixed` and `broken` count changes from
+incorrect to correct and vice versa. Extra fields are reported separately
+because the reference parser can miss them. These are parser-based diagnostic
+scores, not human annotations of every command. Context supplies candidate
+callsigns and fixes without rewriting prose. Check available surveillance
+coverage and review errors before selecting a model.
 
 ### Offline draft suggestions
 

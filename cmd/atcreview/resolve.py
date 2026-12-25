@@ -12,6 +12,7 @@ import re
 import subprocess
 
 import review
+from phraseology import DIGITS, canonical
 
 NATO = dict(
     zip(
@@ -20,10 +21,6 @@ NATO = dict(
     )
 )
 NATO.update(ALPHA="A", JULIET="J", WHISKY="W")
-DIGITS = dict(
-    zip("ZERO ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE".split(), "0123456789")
-)
-DIGITS.update(NINER="9", TREE="3", FIFE="5")
 COMMAND = set(
     "TURN HEADING MAINTAIN DESCEND CLIMB SPEED REDUCE SQUAWK ALTITUDE CONTACT APPROACH RUNWAY EXPECT DIRECT FLIGHT LEVEL TOWER FREQUENCY DEPARTURE CLEARED CROSS ABOVE BELOW".split()
 )
@@ -31,18 +28,7 @@ COMMAND = set(
 
 def normalize(text):
     text = re.sub(r"(?<=\d)(?:-|,\s*)(?=\d)", "", text.upper())
-    digits = "|".join(DIGITS)
-    text = re.sub(
-        rf"\b(?:{digits})(?:\s+(?:{digits}))+\b",
-        lambda m: "".join(DIGITS[w] for w in m[0].split()),
-        text,
-    )
-    text = re.sub(
-        rf"\b({digits}|\d{{1,2}}) THOUSAND\b",
-        lambda m: DIGITS.get(m[1], m[1]) + "000",
-        text,
-    )
-    text = re.sub(rf"\bRUNWAY ({digits})\b", lambda m: "RUNWAY " + DIGITS[m[1]], text)
+    text = canonical(text)
     return " ".join(re.findall(r"[A-Z0-9]+(?:\.\d+)?", text))
 
 
@@ -306,9 +292,7 @@ def readback(previous, current):
     return bool(shared) and not any(k in shared for k, _ in before ^ after)
 
 
-def recording(args, rows, drafts):
-    rows.sort(key=lambda r: r["start"])
-    texts = [normalize(drafts.get(r["id"], "")) for r in rows]
+def load_context(args, rows, texts):
     request = dict(
         icao=rows[0]["icao"],
         facility=rows[0]["facility"],
@@ -326,9 +310,15 @@ def recording(args, rows, drafts):
             for r in rows
         ],
     )
-    context = json.loads(
+    return json.loads(
         subprocess.check_output([str(args.context)], input=json.dumps(request).encode())
     )
+
+
+def recording(args, rows, drafts):
+    rows.sort(key=lambda r: r["start"])
+    texts = [normalize(drafts.get(r["id"], "")) for r in rows]
+    context = load_context(args, rows, texts)
     previous = None
     for i, (r, text, traffic) in enumerate(
         zip(rows, texts, context["traffic"], strict=True)
