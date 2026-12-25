@@ -109,6 +109,16 @@
       font-weight: 650;
       margin-left: auto;
     }
+    #minutes {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px 16px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: #19242e;
+      font-variant-numeric: tabular-nums;
+    }
     #progress {
       height: 4px;
       width: 100%;
@@ -139,6 +149,12 @@
       <b>REDS / TRANSMISSION REVIEW</b><a href="/recordings">Add recordings</a
       ><span id="counts"></span>
     </header>
+    <div id="minutes" role="status" aria-atomic="true">
+      <span>Approved audio</span>
+      <span>Training <b id="train"></b></span>
+      <span>Validation <b id="validation"></b></span>
+      <span>Test <b id="test"></b></span>
+    </div>
     <progress id="progress"></progress>
     <nav>
       <select id="session" aria-label="Recording"></select>
@@ -307,6 +323,14 @@
       return r.review && r.review.status !== "editing";
     }
     function progress() {
+      const seconds = { train: 0, validation: 0, test: 0 };
+      for (const r of rows) {
+        if (r.review?.status === "approved")
+          seconds[r.split] += (r.end - r.start) / r.rate;
+      }
+      for (const [split, duration] of Object.entries(seconds))
+        $(split).textContent = (duration / 60).toFixed(2) + " min";
+
       const n = queue.filter(done).length;
       $("counts").textContent =
         n +
