@@ -64,7 +64,9 @@ def mentions(text):
 def flight_number(text):
     # Only use a leading number or a short garbled operator. Do not search
     # through instructions for numbers that happen to match nearby traffic.
-    words = text.split()
+    # Whisper can attach an abbreviated operator directly to the digits.
+    # Leave full ICAO identifiers, flight levels and US registrations intact.
+    words = re.sub(r"^(?!FL|RW)([A-Z]{2})(\d{3,4})\b", r"\1 \2", text).split()
     for i, word in enumerate(words[:4]):
         if word.isalpha():
             continue
