@@ -1,6 +1,6 @@
 (library
  (name navigation)
- (modules arinc procedure database))
+ (modules arinc procedure database terminal))
 
 (executable
  (name compile)

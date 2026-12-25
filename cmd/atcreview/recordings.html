@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>REDS · Add recordings</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #10171d;
+      color: #eef4f7;
+      font: 15px/1.5 system-ui;
+      margin: 0;
+    }
+    main {
+      width: min(980px, 94%);
+      margin: 4vh auto;
+    }
+    nav,
+    .line {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    nav {
+      justify-content: space-between;
+    }
+    b,
+    a,
+    output {
+      color: #8ce5ce;
+    }
+    section {
+      padding: 20px;
+      margin: 18px 0;
+      background: #19242e;
+      border: 1px solid #32414e;
+      border-radius: 14px;
+    }
+    h1,
+    h2 {
+      margin: 0 0 6px;
+      font-size: 21px;
+    }
+    p,
+    small,
+    label {
+      color: #b4c6d1;
+    }
+    label {
+      display: grid;
+      gap: 5px;
+    }
+    .line {
+      margin: 12px 0;
+    }
+    input,
+    select,
+    button {
+      padding: 9px 11px;
+      background: #253643;
+      color: inherit;
+      border: 1px solid #415461;
+      border-radius: 7px;
+      font: inherit;
+      min-width: 0;
+      max-width: 100%;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    tr:hover {
+      background: #34515e;
+    }
+    button.primary {
+      color: #10251c;
+      background: #8ce5ce;
+      font-weight: 600;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    fieldset {
+      border: 0;
+      padding: 0;
+      min-width: 0;
+      margin: 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid #32414e;
+    }
+    th {
+      color: #a7bac8;
+    }
+    td button {
+      padding: 5px 10px;
+    }
+    #feed {
+      width: 100%;
+    }
+    #state {
+      overflow-wrap: anywhere;
+    }
+  </style>
+  <main>
+    <nav><b>REDS / RECORDINGS</b><a href="/">Review clips →</a></nav>
+    <section>
+      <h1>Add a recording</h1>
+      <p>
+        Choose a suggested session below or pick your own feed. Check the
+        facility and phase before importing. A receiver can carry several
+        frequencies.
+      </p>
+      <fieldset id="controls">
+        <div class="line">
+          <label
+            >Filter feeds<input
+              id="search"
+              type="search"
+              placeholder="D01, initial, 119.300…"
+          /></label>
+          <label>UTC date<input type="date" id="day" /></label
+          ><label>UTC time<select id="slot"></select></label>
+        </div>
+        <select id="feed" aria-label="Feed"></select>
+        <div class="line">
+          <label>Facility<input id="facility" size="6" maxlength="4" /></label>
+          <label>Airport<input id="icao" size="6" maxlength="4" /></label>
+          <label>Phase<select id="phase"></select></label>
+          <label
+            >Split<select id="split">
+              <option value="train">Train</option>
+              <option value="validation">Validation · blind</option>
+              <option value="test">Test · blind</option>
+            </select></label
+          >
+          <label
+            >Clips<select id="sample">
+              <option>10</option>
+              <option selected>20</option>
+              <option>40</option>
+              <option value="0">All</option>
+            </select></label
+          >
+        </div>
+        <label style="display: block"
+          ><input id="draft" type="checkbox" checked /> Generate local Whisper
+          drafts for training</label
+        >
+        <p>
+          Sampling takes groups of five neighboring transmissions across the
+          session. The first import fixes its sample and split. Keep validation
+          and test sessions blind.
+        </p>
+        <button id="archive" class="primary">
+          Open LiveATC & watch Downloads
+        </button>
+        <p>
+          Use Chrome with the REDS helper. Verify and click Submit in the
+          archive tab. An existing matching MP3 in Downloads will be reused.
+        </p>
+        <details id="manual">
+          <summary>Use a local MP3 instead</summary>
+          <p>
+            Set the facility, airport and phase above. The filename supplies
+            UTC, e.g. KIAH-App-Dec-20-2026-2300Z.mp3.
+          </p>
+          <input id="file" type="file" accept=".mp3,audio/mpeg" />
+          <button id="import">Import MP3</button>
+        </details>
+      </fieldset>
+      <div class="line">
+        <output id="state" role="status"></output
+        ><button hidden id="cancel">Stop watching</button
+        ><a id="open" hidden>Review this session →</a>
+      </div>
+    </section>
+    <section>
+      <h2>Suggested sessions</h2>
+      <p id="summary"></p>
+      <small
+        >One per facility, favoring missing coverage and explicit initial or
+        feeder channels. Times rotate across UTC periods. Archive availability
+        and actual traffic are unverified.</small
+      >
+      <div style="overflow: auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Facility</th>
+              <th>Phase</th>
+              <th>Receiver</th>
+              <th>UTC</th>
+              <th>Imported</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="plan"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let feeds = [],
+      active = false;
+    for (let n = 0; n < 48; n++) {
+      const time =
+        String(n >> 1).padStart(2, "0") + ":" + (n % 2 ? "30" : "00");
+      $("slot").add(new Option(time, time.replace(":", "")));
+    }
+    const name = (f) =>
+      [f.facility, f.icao, f.title, f.frequencies.join(" / ")].join(" · ");
+    function select() {
+      const f = feeds[$("feed").value];
+      $("archive").disabled = !f;
+      if (!f) return;
+      for (const k of ["facility", "icao", "phase"]) $(k).value = f[k];
+    }
+    function filter() {
+      const terms = $("search").value.toLowerCase().split(/\s+/);
+      $("feed").replaceChildren();
+      feeds.forEach((f, i) => {
+        const label = name(f);
+        if (
+          terms.every((t) =>
+            (label + " " + f.phase + " " + f.mount).toLowerCase().includes(t),
+          )
+        )
+          $("feed").add(new Option(label, i));
+      });
+      select();
+    }
+    function pick(f) {
+      if (active) return;
+      $("search").value = "";
+      filter();
+      $("feed").value = feeds.findIndex(
+        (x) => x.mount === f.mount && x.icao === f.icao,
+      );
+      select();
+      const s = f.stamp;
+      $("day").value =
+        s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8);
+      $("slot").value = s.slice(8);
+      window.scrollTo(0, 0);
+    }
+    $("split").onchange = () => {
+      $("draft").disabled = $("split").value !== "train";
+      $("draft").checked = !$("draft").disabled;
+    };
+    $("search").oninput = filter;
+    $("feed").onchange = select;
+    async function catalogue() {
+      const data = await (await fetch("/catalogue")).json();
+      feeds = data.feeds;
+      $("phase").replaceChildren(...data.phases.map((p) => new Option(p, p)));
+      $("plan").replaceChildren();
+      for (const f of data.plan) {
+        const tr = $("plan").insertRow(),
+          s = f.stamp;
+        for (const v of [
+          f.facility,
+          f.phase,
+          f.title,
+          s.slice(4, 6) +
+            "/" +
+            s.slice(6, 8) +
+            " " +
+            s.slice(8, 10) +
+            ":" +
+            s.slice(10),
+          f.sessions,
+        ])
+          tr.insertCell().textContent = v;
+        const btn = document.createElement("button");
+        btn.textContent = "Select";
+        btn.onclick = () => pick(f);
+        tr.insertCell().append(btn);
+      }
+      $("summary").textContent =
+        feeds.length +
+        " catalogue entries across " +
+        new Set(feeds.map((f) => f.facility)).size +
+        " facilities. " +
+        data.plan.length +
+        " suggestions with unused receivers.";
+      filter();
+      if (data.plan.length) pick(data.plan[0]);
+    }
+    function lock(on) {
+      active = on;
+      $("controls").disabled = on;
+      $("plan")
+        .querySelectorAll("button")
+        .forEach((b) => (b.disabled = on));
+    }
+    function fail(e) {
+      lock(false);
+      $("state").textContent = e.message;
+      $("cancel").hidden = true;
+    }
+    async function poll() {
+      const job = await (await fetch("/job")).json();
+      $("cancel").hidden = job.state !== "waiting";
+      if (job.state === "idle") {
+        lock(false);
+        return;
+      }
+      if (job.state === "error") throw Error(job.message);
+      if (job.state === "ready") {
+        const refresh = active;
+        lock(false);
+        $("state").textContent = "Ready";
+        $("open").href = "/#" + job.session;
+        $("open").hidden = false;
+        if (refresh) await catalogue();
+        return;
+      }
+      lock(true);
+      $("state").textContent = {
+        waiting: "Waiting for " + job.message,
+        slicing: "Detecting speech…",
+        drafting: "Transcribing locally…",
+        starting: "Starting…",
+      }[job.state];
+      setTimeout(() => poll().catch(fail), 1800);
+    }
+    async function start(local) {
+      const params = new URLSearchParams();
+      for (const key of ["facility", "icao", "phase", "sample", "split"])
+        params.set(key, $(key).value.trim());
+      for (const key of ["facility", "icao"])
+        params.set(key, params.get(key).toUpperCase());
+      if ($("draft").checked && !$("draft").disabled)
+        params.set("draft", "yes");
+      let body, tab;
+      if (local) {
+        body = $("file").files[0];
+        if (!body || !body.size || body.size > 32 * 1024 * 1024)
+          throw Error("Choose an MP3 up to 32 MiB.");
+        params.set("file", body.name);
+      } else {
+        const f = feeds[$("feed").value],
+          stamp = $("day").value.replaceAll("-", "") + $("slot").value;
+        if (!f || stamp.length !== 12) throw Error("Select a feed and date.");
+        params.set("mount", f.mount);
+        params.set("stamp", stamp);
+        tab = window.open("about:blank", "_blank");
+        if (!tab) throw Error("Allow the archive tab to open.");
+        tab.opener = null;
+      }
+      lock(true);
+      $("open").hidden = true;
+      $("state").textContent = "Starting…";
+      try {
+        const response = await fetch("/import?" + params, {
+          method: "POST",
+          headers: { "Content-Type": "audio/mpeg" },
+          body,
+        });
+        if (!response.ok) throw Error("Import rejected. Check inputs.");
+        const result = await response.json();
+        if (result.error) throw Error(result.error);
+        if (tab)
+          tab.location.replace(
+            "https://www.liveatc.net/archive.php?m=" +
+              encodeURIComponent(params.get("mount")) +
+              "#reds=" +
+              params.get("stamp"),
+          );
+      } catch (e) {
+        tab?.close();
+        throw e;
+      }
+      await poll();
+    }
+    $("archive").onclick = () => start(false).catch(fail);
+    $("import").onclick = () => start(true).catch(fail);
+    $("cancel").onclick = () =>
+      fetch("/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+    catalogue().then(poll).catch(fail);
+  </script>
+</html>

@@ -91,6 +91,14 @@ NativeMouse::NativeMouse(SDL_Window* window, void* context, Hook hook, KeyHook k
                                        if (modifiers == (NSEventModifierFlagCommand |
                                                          NSEventModifierFlagShift) &&
                                            [event.charactersIgnoringModifiers.lowercaseString
+                                               isEqualToString:@"r"]) {
+                                         if (!event.isARepeat)
+                                           key(state->context, "OpenCommunications");
+                                         return nil;
+                                       }
+                                       if (modifiers == (NSEventModifierFlagCommand |
+                                                         NSEventModifierFlagShift) &&
+                                           [event.charactersIgnoringModifiers.lowercaseString
                                                isEqualToString:@"s"]) {
                                          if (!event.isARepeat)
                                            key(state->context, "OpenAdaptation");

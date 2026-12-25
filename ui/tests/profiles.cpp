@@ -24,11 +24,16 @@
 #include <QScopeGuard>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSettings>
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QTemporaryDir>
+#include <QTextDocument>
+#include <QTimeZone>
 #include <QTimer>
 #include <QToolButton>
+#include <QUuid>
+#include <QVBoxLayout>
 #include <QtTest>
 #include <algorithm>
 #include <stdexcept>
@@ -37,12 +42,17 @@
 #include "../stars/font.h"
 #include "adaptation.h"
 #include "alertaudio.h"
+#include "atcaudio.h"
+#include "aviation/callsigns.h"
 #include "catalog.h"
+#include "communications.h"
 #include "net/tais.h"
 #include "pane.h"
 #include "playback.h"
 #include "select.h"
 #include "stars/cursors.h"
+#include "stt/context.h"
+#include "stt/engine.h"
 #include "theme.h"
 #include "window.h"
 
@@ -72,6 +82,377 @@ QString labelFor(const QList<SelectionOption>& options, const QString& id) {
 class ProfileUiTest : public QObject {
   Q_OBJECT
  private slots:
+  void callsignLookup() {
+    using stars::aviation::airlineDesignators;
+    QCOMPARE(stars::aviation::airlineTelephony(u"ALW"),
+             QString("ALPHA LIMA WHISKY"));
+    QCOMPARE(airlineDesignators(u"Alfa Lima Whiskey"), QStringList{"ALW"});
+    QCOMPARE(airlineDesignators(u"Air Six"), QStringList{"ARSIX"});
+    QCOMPARE(airlineDesignators(u"NASA"), QStringList{"NASA"});
+    QCOMPARE(airlineDesignators(u"NOAA"), QStringList{"NOAA"});
+    QCOMPARE(stars::aviation::airlineTelephony(u"NOA"), QString("NOAA"));
+    QVERIFY(stars::aviation::knownTelephony(u"Alpok"));
+    QVERIFY(airlineDesignators(u"Alpok").isEmpty());
+    QVERIFY(!stars::aviation::knownTelephony(u"???"));
+    QCOMPARE(stars::aviation::airlineTelephony(u" aal "), QString("AMERICAN"));
+    QCOMPARE(airlineDesignators(u"  sky west "), QStringList{"SKW"});
+    QCOMPARE(airlineDesignators(u"Blue-Streak"), QStringList{"JIA"});
+    QCOMPARE(airlineDesignators(u"Ryan Air"), (QStringList{"RYA", "RYR"}));
+    QCOMPARE(airlineDesignators(u"Ryanair"), (QStringList{"RYR", "RYA"}));
+    QVERIFY(airlineDesignators(u"United 123").isEmpty());
+    QVERIFY(airlineDesignators(u"").isEmpty());
+    QVERIFY(stars::aviation::airlineTelephony(u"???").isEmpty());
+  }
+  void atcAlignment() {
+    constexpr int ms = AtcClip::bytesPerMs;
+    QByteArray first((AtcClip::slot + 5000) * ms, '\0');
+    QByteArray second(4000 * ms, '\0');
+    QVERIFY(!AtcClip::alignment(first, second));
+    const auto add = [&](int time, int delta) {
+      QByteArray pattern(200 * ms, char(time / 1000 + 5));
+      pattern[0] = 42;
+      second.replace(time * ms, pattern.size(), pattern);
+      first.replace((AtcClip::slot + time + delta) * ms, pattern.size(),
+                    pattern);
+    };
+    add(1000, -1872);
+    QVERIFY(!AtcClip::alignment(first, second));
+    add(2000, -1872);
+    QCOMPARE(AtcClip::alignment(first, second).value_or(0), -1872);
+    first.fill(0);
+    add(1000, 550);
+    add(2000, 550);
+    QCOMPARE(AtcClip::alignment(first, second).value_or(0), 550);
+    first.fill(0);
+    add(1000, 550);
+    add(2000, 975);
+    QVERIFY(!AtcClip::alignment(first, second));
+    add(2000, 550);
+    QVERIFY(!AtcClip::alignment(first, second));  // Ambiguous second match.
+  }
+  void atcDownloads() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto now = QDateTime::currentSecsSinceEpoch();
+    const auto midnight = QDateTime(
+        QDateTime::fromSecsSinceEpoch(now, QTimeZone::utc()).date().addDays(-1),
+        QTime(), QTimeZone::utc());
+    const auto slot = midnight.addSecs(-1800);
+    const auto stamp = QLocale::c().toString(slot, "MMM-dd-yyyy-hhmm") + "Z";
+    const auto file = [&](QString prefix, QString suffix) {
+      QFile f(directory.filePath(prefix + "-" + stamp + suffix));
+      QVERIFY(f.open(QIODevice::WriteOnly));
+      f.write("not an mp3");
+    };
+    file("other", ".mp3");
+    file("REDS-other", ".mp3");
+    file("test-app", ".mp3.crdownload");
+    Playback playback;
+    playback.select(slot.toSecsSinceEpoch() + 10, now);
+    playback.dataReady();
+    AtcAudio audio(directory.path());
+    audio.select(playback, "test_app", "Test");
+    QVERIFY(!audio.preparing());
+    QCOMPARE(audio.archiveUrl().fragment(),
+             "reds=" + slot.toString("yyyyMMddhhmm"));
+    file("REDS-test_app", " (1).mp3");
+    QTRY_VERIFY(!audio.preparing() && !audio.message().isEmpty());
+    QVERIFY(audio.clip().pcm.isEmpty());
+    audio.sync(midnight.toMSecsSinceEpoch(), false);
+    QCOMPARE(audio.requestedSlot(), midnight.toMSecsSinceEpoch());
+    const auto id = QUuid::createUuid().toString();
+    audio.select(playback, id, "Test");
+    audio.setOffset(-450);
+    QCOMPARE(audio.offset(), -450);
+    audio.select(playback, "test_app", "Test");
+    QCOMPARE(audio.offset(), 0);
+    audio.select(playback, id, "Test");
+    QCOMPARE(audio.offset(), -450);
+    QSettings("REDS", "ATC Communications")
+        .remove("liveatc/" + QString::fromLatin1(id.toUtf8().toHex()));
+    audio.clear();
+    QVERIFY(audio.mount().isEmpty());
+  }
+  void atcContext() {
+    const stars::stt::Aircraft united{"UAL4510", "UAL4510", {}};
+    const stars::stt::Aircraft other{"AAL4510", {}, {}};
+    QCOMPARE(stars::stt::hint("United four five one zero.", {}, {}), "UAL4510");
+    QCOMPARE(stars::stt::hint("4510, turn right", {}, {united}), "UAL4510");
+    QVERIFY(stars::stt::hint("4510", {}, {united, other}).isEmpty());
+    QVERIFY(stars::stt::hint("4510", {}, {other}).isEmpty());
+    QVERIFY(
+        stars::stt::hint("4510", {}, {{"AAL123", "UAL4510", {}}}).isEmpty());
+    QVERIFY(
+        stars::stt::hint("Heading 270", {}, {{"", "UAL270", {}}}).isEmpty());
+    QVERIFY(stars::stt::hint("250 knots", {}, {{"", "UAL250", {}}}).isEmpty());
+    QCOMPARE(stars::stt::hint("Direct Jelly runway 8 right", "KIAH", {}),
+             "JELLI");
+    QVERIFY(stars::stt::hint("Direct Jelly", "", {}).isEmpty());
+    stars::stt::Engine engine;
+    std::atomic_bool stop{false};
+    QVERIFY(!engine.decode({}, {}, 8000, stop).error.isEmpty());
+    stop = true;
+    QVERIFY(
+        engine.decode({}, QByteArray(16000, 0), 8000, stop).error.isEmpty());
+  }
+  void atcTranscription() {
+    const auto path = qEnvironmentVariable("REDS_TEST_MP3");
+    if (path.isEmpty() || qEnvironmentVariableIsEmpty("REDS_WHISPER_MODEL"))
+      QSKIP("Local speech recording and model required");
+    const auto start = AtcClip::start(path);
+    QVERIFY(start);
+    QTemporaryDir directory;
+    Playback playback;
+    playback.select(*start / 1000 + 340, *start / 1000 + 86400);
+    playback.dataReady();
+    AtcAudio audio(directory.path());
+    const auto id = QUuid::createUuid().toString();
+    const auto cleanup = qScopeGuard([&] {
+      QSettings("REDS", "ATC Communications")
+          .remove("liveatc/" + QString::fromLatin1(id.toUtf8().toHex()));
+    });
+    audio.select(playback, id, "Test");
+    audio.load(path, playback);
+    QTRY_VERIFY_WITH_TIMEOUT(audio.covered(), 30000);
+    QDialog window;
+    auto* layout = new QVBoxLayout(&window);
+    addCommunicationsSearch(layout, directory.filePath("missing"));
+    addRecordingPanel(layout, audio, playback);
+    auto* button = window.findChild<QPushButton*>("atcTranscribe");
+    auto* label = window.findChild<QLabel*>("atcTranscript");
+    QVERIFY(button && label);
+    button->click();
+    QCOMPARE(label->text(), "Transcribing…");
+    QTRY_VERIFY_WITH_TIMEOUT(label->text() != "Transcribing…", 90000);
+    QVERIFY2(button->isChecked(), qPrintable(label->text()));
+    QVERIFY(!playback.playing());
+    bool speech = false;
+    for (int ms = 336000; ms < 360000; ms += 100) {
+      audio.sync(*start + ms, false);
+      if (label->text().isEmpty()) continue;
+      speech = true;
+      const auto original = label->text();
+      audio.setOffset(500);
+      audio.sync(*start + ms - 500, false);
+      QCOMPARE(label->text(), original);
+      break;
+    }
+    QVERIFY(speech);
+    audio.sync(*start + 900000, false);
+    QCOMPARE(label->text(), "Transcribing…");
+    window.reject();
+    QVERIFY(!button->isChecked());
+    QVERIFY(label->isHidden());
+  }
+  void atcSelection() {
+    QTemporaryDir directory;
+    QFile file(directory.filePath("feeds.jsonl"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(
+        R"json({"mount_id":"test","icao":"KABC","title":"KABC Test Tower (123.45)","frequencies":[{"frequency":"123.45"}]})json");
+    file.close();
+    Playback playback;
+    const auto now = QDateTime::currentSecsSinceEpoch();
+    playback.select(Playback::latest(now) - 120, now);
+    playback.dataReady();
+    playback.toggle(now);
+    AtcAudio audio;
+    QWidget window;
+    auto* layout = new QVBoxLayout(&window);
+    addCommunicationsSearch(layout, file.fileName());
+    addRecordingPanel(layout, audio, playback);
+    auto* search = window.findChild<QLineEdit*>("communicationsSearch");
+    QSignalSpy request(&audio, &AtcAudio::archiveRequested);
+    search->setText("123.45");
+    QTest::keyClick(search, Qt::Key_Return);
+    QVERIFY(!playback.playing());
+    QCOMPARE(audio.mount(), "test");
+    QCOMPARE(request.count(), 1);
+    QVERIFY(search->text().isEmpty());
+    auto* heading = window.findChild<QLabel*>("atcFeed");
+    QTextDocument text;
+    text.setHtml(heading->text());
+    QCOMPARE(text.toPlainText(), "Test Tower (123.450 MHz)");
+    QVERIFY(text.find("Test Tower").charFormat().fontWeight() >
+            text.find("123.450").charFormat().fontWeight());
+    QVERIFY(heading->wordWrap());
+    auto* offset = window.findChild<QSpinBox*>("atcOffset");
+    QVERIFY(offset->prefix().isEmpty());
+    window.show();
+    window.activateWindow();
+    search->setFocus();
+    QTRY_VERIFY(search->hasFocus());
+    QCOMPARE(offset->geometry().right(), heading->geometry().right());
+    QTest::mouseClick(heading, Qt::LeftButton);
+    QVERIFY(!search->hasFocus());
+    QSignalSpy play(&audio, &AtcAudio::playRequested);
+    QTest::keyClick(search, Qt::Key_W, Qt::ShiftModifier);
+    QCOMPARE(play.count(), 0);
+    QTest::keyClick(search, Qt::Key_Shift);
+    QCOMPARE(play.count(), 1);
+  }
+  void atcRecording() {
+    const auto now = QDateTime::currentSecsSinceEpoch();
+    const auto slot = (Playback::latest(now) - 3600) / 1800 * 1800;
+    Playback playback;
+    AtcAudio audio;
+    audio.select(playback, "feed", "Test");
+    QVERIFY(audio.mount().isEmpty());
+    QVERIFY(!audio.message().isEmpty());
+    playback.select(slot + 5, now);
+    playback.dataReady();
+    audio.select(playback, "feed", "Test");
+    QVERIFY(!playback.playing());
+    playback.toggle(now);
+    QVERIFY(playback.playing());
+    audio.select(playback, "other", "Other");
+    QVERIFY(!playback.playing());
+    QCOMPARE(audio.position(), playback.currentMs(now));
+    playback.toggle(now);
+    audio.toggleMute();
+    QVERIFY(audio.muted());
+    QVERIFY(playback.playing());
+    audio.load("wrong.mp3", playback);
+    QVERIFY(!playback.playing());
+    QVERIFY(!audio.message().isEmpty());
+    QVERIFY(!AtcClip::start("a-Dec-03-2026-1710Z.mp3"));
+    const auto start = AtcClip::start("a-Dec-03-2026-1730Z (1).mp3");
+    QVERIFY(start);
+    QCOMPARE(*start,
+             QDateTime(QDate(2026, 12, 3), QTime(17, 30), QTimeZone::utc())
+                 .toMSecsSinceEpoch());
+    AtcClip clip;
+    clip.startMs = *start;
+    clip.pcm.resize(AtcClip::rate * 2);
+    QVERIFY(!clip.covers(*start - 1));
+    QVERIFY(clip.covers(*start));
+    QVERIFY(clip.covers(*start + 999));
+    QVERIFY(!clip.covers(*start + 1000));
+
+    QTemporaryDir directory;
+    const auto stamp = QLocale::c().toString(
+        QDateTime::fromSecsSinceEpoch(slot, QTimeZone::utc()),
+        "MMM-dd-yyyy-hhmm");
+    QFile bad(directory.filePath("feed-" + stamp + "Z.mp3"));
+    QVERIFY(bad.open(QIODevice::WriteOnly));
+    bad.write("invalid");
+    bad.close();
+    audio.load(bad.fileName(), playback);
+    QVERIFY(audio.preparing());
+    QTRY_VERIFY(!audio.preparing());
+    QVERIFY(!audio.message().isEmpty());
+    QVERIFY(audio.clip().pcm.isEmpty());
+    QVERIFY(!playback.playing());
+    audio.load(bad.fileName(), playback);
+    audio.clear();
+    QVERIFY(!audio.preparing());
+    QVERIFY(audio.title().isEmpty());
+  }
+  void communicationsSearch() {
+    QTemporaryDir directory;
+    QFile file(directory.filePath("feeds.jsonl"));
+    QWidget empty;
+    addCommunicationsSearch(new QVBoxLayout(&empty), file.fileName());
+    QVERIFY(empty.findChild<QLabel*>("feedStatus")->isHidden());
+    empty.findChild<QLineEdit*>("communicationsSearch")->setText("KSFO");
+    QVERIFY(!empty.findChild<QLabel*>("feedStatus")->isHidden());
+    QVERIFY(
+        empty.findChild<QLabel*>("feedStatus")->text().contains("No LiveATC"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(
+        R"({"mount_id":"bay","icao":"KSFO","title":"NorCal Approach","frequencies":[{"title":"Foster","frequency":"120.350"},{"title":"Woodside","frequency":"135.65"}]}
+invalid
+{"mount_id":"bay","icao":"KOAK","title":"Oakland Departure"}
+{"mount_id":"backup_135650","title":"Backup","icao":"KSFO","frequencies":[{"frequency":"bad"}]}
+{"mount_id":"jfk","icao":"KJFK","title":"Tower","frequencies":[{"title":"Local","frequency":"119.1"}]}
+)");
+    file.close();
+    QWidget window;
+    addCommunicationsSearch(new QVBoxLayout(&window), file.fileName());
+    auto* search = window.findChild<QLineEdit*>("communicationsSearch");
+    auto* list = window.findChild<QListView*>("feedList");
+    QVERIFY(search && list);
+    auto* model = list->model();
+    QCOMPARE(model->rowCount(), 0);
+    QVERIFY(list->isHidden());
+    QVERIFY(window.findChild<QLabel*>("feedStatus")->isHidden());
+    search->setText("  ");
+    QCOMPARE(model->rowCount(), 0);
+    QVERIFY(list->isHidden());
+    window.resize(490, 640);
+    window.show();
+    search->setText("KSFO");
+    QTRY_COMPARE(model->rowCount(), 2);
+    QTRY_COMPARE(list->viewport()->height(), 2 * list->sizeHintForRow(0));
+    QCOMPARE(list->y(), search->geometry().bottom() + 1);
+    QCOMPARE(list->width(), search->width());
+    window.resize(490, 130);
+    QTRY_VERIFY(list->viewport()->height() < 2 * list->sizeHintForRow(0));
+    list->scrollToBottom();
+    QTRY_VERIFY(list->visualRect(model->index(0, 0)).top() < 0);
+    window.resize(490, 640);
+    search->setText("KOAK 135650");
+    QTRY_COMPARE(list->viewport()->height(), list->sizeHintForRow(0));
+    QVERIFY(!list->isHidden());
+    QCOMPARE(model->rowCount(), 1);
+    QCOMPARE(model->index(0, 0).data(Qt::UserRole).toString(), "bay");
+    for (const auto& query :
+         QStringList{"135650", "135.65", "sfo WOODSIDE", "120.350 135.650"}) {
+      search->setText(query);
+      QCOMPARE(model->rowCount(), 1);
+      QCOMPARE(model->index(0, 0).data(Qt::UserRole).toString(), "bay");
+      QVERIFY(model->index(0, 0).data().toString().contains("135.650"));
+    }
+    search->setText("backup");
+    QVERIFY(model->index(0, 0).data().toString().contains("unavailable"));
+    search->setText("119100");
+    QCOMPARE(model->index(0, 0).data(Qt::UserRole).toString(), "jfk");
+    search->setText("jfk 135650");
+    QCOMPARE(model->rowCount(), 0);
+    search->clear();
+    QCOMPARE(model->rowCount(), 0);
+    QVERIFY(list->isHidden());
+    QVERIFY(window.findChild<QLabel*>("feedStatus")->isHidden());
+  }
+
+  void communicationsChannelSources() {
+    QTemporaryDir directory;
+    QFile file(directory.filePath("feeds.jsonl"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(R"({"mount_id":"ord","title":"KORD Dep 126.625"}
+{"mount_id":"pns","title":"KPNS App/Dep 127.35/278.8"}
+{"mount_id":"unlisted_127350","title":"Final 28L/28R"}
+{"mount_id":"shared","title":"Old 121.8/124.25"}
+{"mount_id":"shared","title":"East","frequencies":[{"frequency":"118.9"}]}
+{"mount_id":"shared","title":"West","frequencies":[{"frequency":"120.5"}]}
+{"mount_id":"shared","title":"Backup 125.1"}
+{"mount_id":"misc","title":"Other","frequencies":[{"frequency":"41.900"},{"frequency":"469.5875"}]}
+)");
+    file.close();
+    QWidget window;
+    addCommunicationsSearch(new QVBoxLayout(&window), file.fileName());
+    auto* search = window.findChild<QLineEdit*>("communicationsSearch");
+    auto* model = window.findChild<QListView*>("feedList")->model();
+    search->setText("a");
+    QCOMPARE(model->rowCount(), 3);
+    QVERIFY(window.findChild<QLabel*>("feedStatus")->isHidden());
+    search->setText("126625");
+    QCOMPARE(model->rowCount(), 1);
+    QVERIFY(model->index(0, 0).data().toString().contains("from title"));
+    search->setText("127.350");
+    QCOMPARE(model->rowCount(), 1);
+    QVERIFY(model->index(0, 0).data().toString().contains("278.800"));
+    search->setText("West 118900 120.5");
+    QCOMPARE(model->rowCount(), 1);
+    search->setText("41.9 4695875");
+    QCOMPARE(model->rowCount(), 1);
+    QVERIFY(model->index(0, 0).data().toString().contains("469.5875"));
+    for (const auto& stale : QStringList{"121800", "124250", "125100"}) {
+      search->setText(stale);
+      QCOMPARE(model->rowCount(), 0);
+    }
+  }
+
   void msawAudio() {
     const QByteArray previous = SDL_GetHint(SDL_HINT_AUDIO_DRIVER);
     QVERIFY(SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy"));
@@ -712,7 +1093,40 @@ class ProfileUiTest : public QObject {
     QTRY_VERIFY(settings());
     QCOMPARE(settings()->findChild<QLineEdit*>("bkcCeiling")->text(),
              "80, 40, 20");
+    const auto dialogSize = settings()->size();
+    const auto searchRect =
+        settings()->findChild<QLineEdit*>("adaptationSearch")->geometry();
     settings()->reject();
+    pane.raise();
+    const auto communications = []() -> QDialog* {
+      for (auto* widget : QApplication::topLevelWidgets())
+        if (widget->isVisible() && widget->objectName() == "communications")
+          return qobject_cast<QDialog*>(widget);
+      return nullptr;
+    };
+    click(14, -12);
+#ifdef __APPLE__
+    click(80, 460);
+#else
+    click(80, 430);  // No USB keyboard row.
+#endif
+    QTRY_VERIFY(communications());
+    QCOMPARE(communications()->windowTitle(), QString("ATC Communications"));
+    QCOMPARE(communications()->size(), dialogSize);
+    auto* search =
+        communications()->findChild<QLineEdit*>("communicationsSearch");
+    QVERIFY(search);
+    QCOMPARE(search->geometry(), searchRect);
+    communications()->reject();
+    pane.raise();
+#ifdef __APPLE__
+    postNativeKey(native, SDLK_R, true);
+#else
+    shortcut.key.key = SDLK_R;
+    SDL_PushEvent(&shortcut);
+#endif
+    QTRY_VERIFY(communications());
+    communications()->reject();
     pane.raise();
     click(10 * 72 + 36, 54);
     key(SDLK_0);

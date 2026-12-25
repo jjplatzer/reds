@@ -7,6 +7,7 @@ on:
       - 'cmd/cifp2stars/**'
       - 'resources/cfp/cifp.zst'
       - 'resources/cfp/navigation.zst'
+      - 'resources/cfp/procedures.zst'
   schedule:
     # Weekly, late on Thursday; CIFP effective cycles are 28 days apart.
     - cron: '17 21 * * 4'
@@ -38,12 +39,18 @@ jobs:
           go test ./cmd/cifp2stars
           dune runtest --root cmd/cifp2stars
           # Compare the portable format across different zstd releases.
-          zstd -dc resources/cfp/navigation.zst > "$RUNNER_TEMP/expected"
+          for name in navigation procedures; do
+            zstd -dc "resources/cfp/$name.zst" > "$RUNNER_TEMP/$name"
+          done
           cmd/cifp2stars/generate.sh
-          zstd -dc resources/cfp/navigation.zst | cmp "$RUNNER_TEMP/expected" -
-          cp resources/cfp/navigation.zst "$RUNNER_TEMP/first.zst"
+          for name in navigation procedures; do
+            zstd -dc "resources/cfp/$name.zst" | cmp "$RUNNER_TEMP/$name" -
+            cp "resources/cfp/$name.zst" "$RUNNER_TEMP/$name.zst"
+          done
           cmd/cifp2stars/generate.sh
-          cmp "$RUNNER_TEMP/first.zst" resources/cfp/navigation.zst
+          for name in navigation procedures; do
+            cmp "$RUNNER_TEMP/$name.zst" "resources/cfp/$name.zst"
+          done
 
   update:
     name: Update CIFP data
@@ -101,6 +108,7 @@ jobs:
           resources=(
             resources/cfp/cifp.zst
             resources/cfp/navigation.zst
+            resources/cfp/procedures.zst
           )
 
           git add -- "${resources[@]}"

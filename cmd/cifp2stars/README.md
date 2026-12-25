@@ -1,6 +1,7 @@
 # CIFP navigation compiler
 
-Desktop builds use the checked-in `resources/cfp/navigation.zst`. Only data
+Desktop builds use the checked-in `resources/cfp/navigation.zst` and
+`resources/cfp/procedures.zst`. Only data
 maintainers and the CIFP workflow need Go, OCaml (4.14+ on a 64-bit host),
 Dune (2.9+) and the zstd CLI. The compiler uses the OCaml standard library.
 
@@ -18,7 +19,7 @@ Skip the Go run step to reproduce the tracked cycle offline. Go selects the
 effective FAA cycle, validates the ZIP, date and record structure and preserves
 the original FAACIFP18 bytes in `resources/cfp/cifp.zst`. The script streams that
 reference into the compiler, compresses the result with a known frame size and
-atomically replaces the navigation file on success. Commit both resources
+atomically replaces each output after both compilations succeed. Commit all three resources
 together. The scheduled and manual workflow handles this on the default branch.
 PR checks compare the decoded database against the checked-in product and check
 byte reproducibility twice with the same zstd version. Different zstd versions
@@ -38,7 +39,42 @@ elevation, unsupported legs, invalid constraints or inconsistent geometry.
 Order by airport, runway and procedure for stable matching ties. The compiler
 checks RF radii, sweep, leg lengths and descent. Coordinates with invalid
 hemispheres, digits or out-of-range components are skipped. The reference
-retains source records outside these two products for future compilers.
+retains the remaining source records for future compilers.
+
+## Terminal context for ATC transcripts
+
+The separate PROC v1 resource preserves the existing RNAV product byte for
+byte. `aviation::procedures().at(u"KIAH")` loads it on first use and decodes
+only the requested airport. Keep the resulting branches for the session.
+Primary PE (STAR) and PF (approach) rows are grouped by airport, procedure,
+route type and transition. Each ordered branch preserves unnamed legs,
+unresolved fixes, the four waypoint description characters, altitude and
+speed descriptors, RF center and radius, and the missed approach boundary.
+Named fixes require matching section and region. Terminal references also
+require the same airport. Conflicting positions stay unresolved.
+
+In cycle 2612 the common HTOWN3 arrival ends at WDLNS. I08R has separate
+LASSY, TTORO and WDLNS transitions. The WDLNS route goes via POLLN to DPLOY,
+where it joins the other two paths. All three continue via JELLI and REIGN
+to EELPO. The common path starts at EELPO and proceeds via MATON to RW08R.
+Use `connectsTo` for compatible branches sharing a resolved endpoint. A
+vector or missing position does not imply a straight-line connection.
+`leg.offset(lonLat, trueTrackDegrees)` projects the fix into the aircraft's
+local frame in nautical miles, positive forward and right. These are hints
+for ranking transcript candidates. They cannot establish a clearance or
+choose an entry from a shared downstream fix. This resource uses the bundled
+cycle, which can differ from the recording date.
+
+PROC uses big-endian integers. The 16-byte header contains magic, version,
+airport count and branch data size. Sorted directory entries contain four
+bytes of zero-padded site ID and a 32-bit relative branch offset. Branches
+start with kind (1), procedure (6), route type (1), transition (5) and
+16-bit leg count. Legs store sequence (2), fix (5), point index (4), path
+(2), description (4), altitude code (1), two feet values (4 each), speed
+in knots (2), speed descriptor (1) and turn (1). RF legs append radius in
+thousandths of a nautical mile and center point index (4 each). Missing
+points use -1, absent altitudes INT32_MIN and absent speeds zero. A pooled
+coordinate table follows, using the same encoding as RNAV.
 
 ## RNAV version 1
 

@@ -3,6 +3,9 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Svg Network Concurrent)
 add_library(stars_ui OBJECT
     displaysettings.cpp displaysettings.h
     adaptation.cpp adaptation.h
+    communications.cpp communications.h
+    atcaudio.cpp atcaudio.h
+    transcript.cpp transcript.h
     colorrow.cpp colorrow.h
     stipple.cpp stipple.h
     palette.cpp palette.h
@@ -42,15 +45,17 @@ target_compile_definitions(stars_ui PRIVATE STARS_ITWS_SITES="${itws_sites}")
 set_target_properties(stars_ui PROPERTIES AUTOMOC ON CXX_EXTENSIONS OFF)
 target_compile_features(stars_ui PUBLIC cxx_std_20)
 target_include_directories(stars_ui PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(stars_ui PUBLIC Qt6::Concurrent Qt6::Network Qt6::Widgets Qt6::Svg stars_scope stars_net)
+target_link_libraries(stars_ui PUBLIC Qt6::Concurrent Qt6::Network Qt6::Widgets Qt6::Svg stars_scope stars_net stars_stt)
 if(APPLE)
     target_sources(stars_ui PRIVATE native.mm)
     set_source_files_properties(native.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     set_target_properties(stars_ui PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON)
-    target_link_libraries(stars_ui PUBLIC "-framework Cocoa")
+    target_link_libraries(stars_ui PUBLIC "-framework Cocoa" "-framework AudioToolbox")
 endif()
 
 qt_add_executable(stars MACOSX_BUNDLE main.cpp ../log/log.cpp ../log/log.h)
+set_source_files_properties("${stt_license}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/whisper.cpp")
+target_sources(stars PRIVATE "${stt_license}")
 set_target_properties(stars PROPERTIES
     CXX_EXTENSIONS OFF
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"

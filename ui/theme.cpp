@@ -2,12 +2,16 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QCursor>
+#include <QDialog>
 #include <QFile>
 #include <QFontDatabase>
 #include <QLineEdit>
 #include <QPainter>
 #include <QPalette>
+#include <QScreen>
 #include <QStyleFactory>
+#include <QVBoxLayout>
 #include <stdexcept>
 
 #include "../util/resources.h"
@@ -75,6 +79,28 @@ void configureSearchField(QLineEdit* field, const QString& accessibleName) {
     field->clear();
     field->setFocus();
   });
+}
+
+QLineEdit* addDialogSearch(QVBoxLayout* layout, const QString& name,
+                           const QString& label) {
+  layout->setContentsMargins(16, 14, 16, 12);
+  layout->setSpacing(6);
+  auto* search = new QLineEdit(layout->parentWidget());
+  search->setObjectName(name);
+  configureSearchField(search, label);
+  search->setMinimumHeight(30);
+  layout->addWidget(search);
+  return search;
+}
+
+void showSearchDialog(QDialog* dialog) {
+  auto* screen = QGuiApplication::screenAt(QCursor::pos());
+  if (!screen) screen = dialog->screen();
+  dialog->resize(QSize(490, 640).boundedTo(screen->availableGeometry().size() -
+                                           QSize(36, 64)));
+  dialog->show();
+  dialog->raise();
+  dialog->activateWindow();
 }
 
 void applyTheme(QApplication& app) {

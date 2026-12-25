@@ -10,15 +10,15 @@
 namespace stars::aviation {
 namespace {
 constexpr qsizetype header = 16, entry = 9, coordinate = 8;
+}  // namespace
 
 // Preserve the original order of operations for ARINC DDDMMSSss.
-double degrees(qint32 encoded) {
+double arincDegrees(qint32 encoded) {
   const auto n = std::abs(qint64(encoded));
   const auto whole = n / 1000000;
   const double value = whole + (n / 10000 % 100) / 60. + (n % 10000) / 360000.;
   return encoded < 0 ? -value : value;
 }
-}  // namespace
 
 Navigation::Navigation(QByteArray bytes) : data_(std::move(bytes)) {
   const auto* p = data_.constData();
@@ -37,8 +37,8 @@ Navigation::Navigation(QByteArray bytes) : data_(std::move(bytes)) {
 QPointF Navigation::point(quint32 index) const {
   if (index >= points_) throw std::runtime_error("Invalid navigation point");
   const auto* p = data_.constData() + pointsOffset_ + index * coordinate;
-  return {degrees(qFromBigEndian<qint32>(p)),
-          degrees(qFromBigEndian<qint32>(p + 4))};
+  return {arincDegrees(qFromBigEndian<qint32>(p)),
+          arincDegrees(qFromBigEndian<qint32>(p + 4))};
 }
 
 std::optional<QPointF> Navigation::lookup(QByteArrayView key) const {

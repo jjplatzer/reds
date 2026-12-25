@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QColorSpace>
 #include <QDateTimeEdit>
+#include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFontMetrics>
@@ -15,8 +16,10 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QProcess>
+#include <QStandardPaths>
 #include <QTimeZone>
 #include <QTimer>
+#include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -29,7 +32,9 @@
 #include "../stars/stars.h"
 #include "adaptation.h"
 #include "alertaudio.h"
+#include "atcaudio.h"
 #include "aviation/terrain.h"
+#include "communications.h"
 #include "displaysettings.h"
 #include "itws.h"
 #include "metar.h"
@@ -66,6 +71,8 @@ enum TitleButton {
   adsbButton,
   displayButton,
   keyboardButton,
+  communicationsButton,
+  muteAtcButton,
   popupBackground
 };
 struct MenuAction {
@@ -108,28 +115,41 @@ constexpr MenuAction menuActions[]{
      QT_TRANSLATE_NOOP("stars::ui::Pane", "Assign USB Keyboard"),
      Qt::Key_unknown},
 #endif
+    {communicationsButton,
+     QT_TRANSLATE_NOOP("stars::ui::Pane", "Play LiveATC Recording"),
+     Qt::CTRL | Qt::SHIFT | Qt::Key_R},
+    {muteAtcButton,
+     QT_TRANSLATE_NOOP("stars::ui::Pane", "Mute ATC Communications"),
+     Qt::Key_unknown},
 };
 constexpr int titleStart = 4 * menuWidth;
 constexpr int sectionHeading = 20, separatorHeight = 9, actionHeight = 30,
               sectionGap = 14;
 constexpr int sectionHeight = sectionHeading + separatorHeight + actionHeight;
-constexpr int basePopupHeight = 2 * sectionHeight + sectionGap +
-                                (std::size(menuActions) - 3) * actionHeight;
-int sectionTop(int action) {
-  return barHeight +
-         (action == settingsButton ? 0 : sectionHeight + sectionGap);
+int sectionTop(int action, bool hasItws) {
+  if (action == settingsButton) return barHeight;
+  constexpr int settingsTop = barHeight + sectionHeight + sectionGap;
+  if (action < communicationsButton) return settingsTop;
+  // Exclude Adaptation, both communications actions and optional ITWS.
+  const int settingsRows = int(std::size(menuActions)) - 4 + int(hasItws);
+  return settingsTop + sectionHeading + separatorHeight +
+         settingsRows * actionHeight + sectionGap;
 }
 QRect actionRect(int action, int width, bool hasItws) {
   const int offset =
-      action >= originalButton
+      action >= communicationsButton
+          ? (action - communicationsButton) * actionHeight
+      : action >= originalButton
           ? (4 + int(hasItws) + action - originalButton) * actionHeight
       : action == itwsButton          ? 4 * actionHeight
       : action == leaderButton        ? 3 * actionHeight
       : action == altitudeButton      ? 2 * actionHeight
       : action == switchProfileButton ? actionHeight
                                       : 0;
-  return {0, sectionTop(action) + sectionHeading + separatorHeight + offset,
-          std::min(width, popupWidth), actionHeight};
+  return {
+      0,
+      sectionTop(action, hasItws) + sectionHeading + separatorHeight + offset,
+      std::min(width, popupWidth), actionHeight};
 }
 qint64 firstRecordingMinute(qint64 now) {
   return ((Playback::earliest(now) + 59) / 60) * 60;
@@ -164,6 +184,7 @@ struct Pane::Impl {
   Adaptation adaptation;
   std::unique_ptr<DisplaySettings> display;
   Playback playback;
+  AtcAudio atc;
   net::TaisCache tais;
   std::unique_ptr<Weather> weather;
   Weather::Display weatherDisplay;
@@ -181,7 +202,8 @@ struct Pane::Impl {
     }
   }
   int popupHeight() const {
-    return basePopupHeight + (itwsSiteId.isEmpty() ? 0 : actionHeight);
+    return sectionTop(communicationsButton, !itwsSiteId.isEmpty()) +
+           sectionHeight + actionHeight - barHeight;
   }
   void toggleItws() {
     if (itwsSiteId.isEmpty() || !persist("itws", !itws)) return;
@@ -199,6 +221,28 @@ struct Pane::Impl {
   double weatherRange{};
   QRectF weatherBounds;
   std::unique_ptr<QDialog> recordingDialog;
+  std::unique_ptr<QDialog> communications;
+  void openCommunications() {
+    setMenuOpen(false);
+    if (communications && communications->isVisible()) {
+      communications->raise();
+      communications->activateWindow();
+      return;
+    }
+    communications = std::make_unique<QDialog>();
+    communications->setWindowTitle(tr("ATC Communications"));
+    communications->setObjectName("communications");
+    auto* layout = new QVBoxLayout(communications.get());
+    addCommunicationsSearch(layout, QStandardPaths::writableLocation(
+                                        QStandardPaths::AppDataLocation) +
+                                        "/feeds.jsonl");
+    addRecordingPanel(layout, atc, playback, scope.get());
+    QObject::connect(&atc, &AtcAudio::archiveRequested, communications.get(),
+                     [this] { QDesktopServices::openUrl(atc.archiveUrl()); });
+    QObject::connect(&atc, &AtcAudio::playRequested, communications.get(),
+                     [this] { activatePlay(); });
+    showSearchDialog(communications.get());
+  }
   qint64 displayedSecond = -1;
   bool backEnabled = false, playEnabled = true, forwardEnabled = false;
   void openRecording() {
@@ -243,6 +287,7 @@ struct Pane::Impl {
           playback.select(std::clamp(minute, firstRecordingMinute(now),
                                      lastRecordingMinute(now)),
                           now);
+          atc.clear();
           scope->beginPlayback(playback.position(now));
           weatherDisplay = {};
           tais.prepare(playback.position(now),
@@ -266,7 +311,9 @@ struct Pane::Impl {
   bool dirty = true, initialized = false, closing = false;
   Impl(Pane* p, const QString& name, const QString& suffix,
        const QString& facility)
-      : owner(p), name(name), suffix(suffix), tais(facility) {}
+      : owner(p), name(name), suffix(suffix), tais(facility) {
+    QObject::connect(&atc, &AtcAudio::changed, &atc, [this] { dirty = true; });
+  }
   AlertAudio alarm;
   AlertAudio caAlarm{":/resources/audio/ca.wav"},
       mciAlarm{":/resources/audio/mci.wav"};
@@ -519,7 +566,7 @@ struct Pane::Impl {
     dirty = true;
   }
   void activatePlay() {
-    if (playback.loading()) return;
+    if (playback.loading() || atc.preparing()) return;
     if (playback.selected()) {
       playback.toggle(QDateTime::currentSecsSinceEpoch());
       dirty = true;
@@ -575,6 +622,11 @@ struct Pane::Impl {
         return;
       }
       constexpr auto shortcutMod = SDL_KMOD_CTRL;
+      if (e.key.key == SDLK_R && (e.key.mod & shortcutMod) &&
+          (e.key.mod & SDL_KMOD_SHIFT) && !(e.key.mod & SDL_KMOD_ALT)) {
+        if (!e.key.repeat) openCommunications();
+        return;
+      }
       if (e.key.key == SDLK_S && (e.key.mod & shortcutMod) &&
           (e.key.mod & SDL_KMOD_SHIFT) && !(e.key.mod & SDL_KMOD_ALT)) {
         if (!e.key.repeat) openSettings();
@@ -764,6 +816,11 @@ struct Pane::Impl {
         if (b == leaderButton) toggleLeaderDirection();
         if (b == altitudeButton) toggleAssignedAltitudes();
         if (b == recordingButton) openRecording();
+        if (b == communicationsButton) openCommunications();
+        if (b == muteAtcButton) {
+          atc.toggleMute();
+          dirty = true;
+        }
         if (b == switchProfileButton) switchProfile();
         if (b == Minimize) SDL_MinimizeWindow(window);
         if (b == Maximize) maximize();
@@ -877,14 +934,16 @@ struct Pane::Impl {
       painter.fillPath(outline, QColor(61, 61, 76));
       auto headingFont = interBlackFont();
       headingFont.setPixelSize(font.pixelSize() - 1);
-      for (int item : {settingsButton, recordingButton}) {
-        const int top = sectionTop(item);
+      for (int item : {settingsButton, recordingButton, communicationsButton}) {
+        const int top = sectionTop(item, !itwsSiteId.isEmpty());
         painter.setFont(headingFont);
         painter.setPen(QColor(240, 240, 240));
-        painter.drawText(
-            QRect(0, top, popup.width(), sectionHeading),
-            Qt::AlignHCenter | Qt::AlignBottom,
-            item == settingsButton ? tr("Adaptation") : tr("Settings"));
+        painter.drawText(QRect(0, top, popup.width(), sectionHeading),
+                         Qt::AlignHCenter | Qt::AlignBottom,
+                         item == settingsButton ? tr("Adaptation")
+                         : item == communicationsButton
+                             ? tr("ATC Communications")
+                             : tr("Settings"));
         // REDS inset separator: a one-pixel rule with four pixels above and
         // below.
         painter.fillRect(12, top + sectionHeading + 4, popup.width() - 24, 1,
@@ -903,6 +962,7 @@ struct Pane::Impl {
         }
         painter.setPen(QColor(240, 240, 240));
         if ((action.button == keyboardButton && keyboard) ||
+            (action.button == muteAtcButton && atc.muted()) ||
             (action.button == altitudeButton &&
              scope->assignedAltitudesHidden()) ||
             (action.button == leaderButton &&
@@ -995,7 +1055,7 @@ struct Pane::Impl {
     }
     const bool back = playback.canSeek(-10, now),
                forward = playback.canSeek(10, now);
-    const bool play = !playback.loading();
+    const bool play = !playback.loading() && !atc.preparing();
     if (back != backEnabled || play != playEnabled ||
         forward != forwardEnabled) {
       backEnabled = back;
@@ -1069,6 +1129,9 @@ struct Pane::Impl {
       }
     }
     if (closing) return;
+    if (playback.selected())
+      atc.sync(playback.currentMs(QDateTime::currentSecsSinceEpoch()),
+               playback.playing());
     if (output->gpu().colorManaged()) {
       renderer::CmdBuffer chrome;
       auto radar = commands(&chrome);
@@ -1136,6 +1199,10 @@ Pane::Pane(const QString& title, QObject* parent, const QString& position,
                                       }
                                       if (entry == "SetRecordingStart") {
                                         host.openRecording();
+                                        return true;
+                                      }
+                                      if (entry == "OpenCommunications") {
+                                        host.openCommunications();
                                         return true;
                                       }
                                       if (entry == "OpenAdaptation") {
