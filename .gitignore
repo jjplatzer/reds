@@ -82,3 +82,7 @@ feeds.jsonl.*
 *.webarchive
 /.atcreview/
 /cmd/atcreview/__pycache__/
+/cmd/atcreview/.ipynb_checkpoints/
+reds-runs/
+whisper-*.zip
+whisper-*.bin

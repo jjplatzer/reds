@@ -170,6 +170,39 @@ Run `python3 -m unittest discover -s cmd/atcreview` for offline HTTP tests.
   SHA-256. Its `<session>.pcm` contains signed little-endian 16-bit samples.
   Set `--data DIRECTORY` before each subcommand to use another private corpus.
 
+### Private Whisper fine-tuning
+
+The [LoRA notebook](../cmd/atcreview/whisper.ipynb) runs independently of
+labeling. Use a private GPU runtime only for audio you have permission to
+upload and train on. Nothing in REDS uploads a recording or starts a cloud job.
+
+1. For a first pipeline check with training sessions only, run
+   `python3 cmd/atcreview/snapshot.py --pilot C90`. This reserves Chicago in
+   the ZIP only. Previously drafted clips are unsuitable for blind validation.
+   The pilot reports metrics and saves resumable state without selecting an
+   adapter. Keep labeling during the run.
+2. Before the first measured run, label independent sessions as validation
+   without drafts. Include initial and final approach, multiple facilities
+   and pilot readbacks. Freeze these labels and keep independent test sessions
+   untouched. Run `python3 cmd/atcreview/snapshot.py` without the pilot flag.
+3. Upload the notebook to a private Colab or Kaggle GPU runtime. Use the
+   printed ZIP as input and follow the instructions in the notebook. Use
+   private persistent storage for OUTPUT or save the entire run directory
+   before disconnecting. Rerunning the same configuration resumes after the
+   last completed epoch. A changed snapshot starts a new run from the base.
+4. Compare the downloaded `progress-*.json` files after each round, initially
+   every 100 additional approved clips. Check that the validation fingerprint
+   and recipe match. Compare word error, exact numeric sequences and empty
+   decodes against epoch zero. A lower WER can still hide wrong callsigns and
+   clearances. Review numeric errors before adopting any adapter.
+
+The standard-library exporter uses Python 3.11+. It copies only approved
+speech excerpts, transcripts, facility, date and split into a content-addressed
+ZIP under `.atcreview/`. Bracketed or ellipsis-marked speech, noise, incomplete
+reviews, test audio, notes, drafts and contextual guesses stay out. Identical
+audio and mixed facility-day assignments fail export. Check rebroadcasts
+manually. Keep all snapshots and checkpoints private.
+
 ### Offline draft suggestions
 
 Run alongside review from the repository root with a testing-enabled CMake
