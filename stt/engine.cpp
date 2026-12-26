@@ -109,17 +109,18 @@ Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
                     whisper_full_get_segment_no_speech_prob(ctx, i),
                     {},
                     {}};
-    try {
-      segment.suggestion = hint(segment.text, context);
-    } catch (const std::exception& e) {
-      qWarning() << "Unable to generate transcription hint:" << e.what();
-    }
     for (int j = 0; j < whisper_full_n_tokens(ctx, i); ++j) {
       const auto t = whisper_full_get_token_data(ctx, i, j);
       if (t.id < 0 || t.id >= bias.limit) continue;
       segment.tokens.append({t.id, whisper_full_get_token_text(ctx, i, j), t.p,
                              t.plog, t.t0 < 0 ? -1 : t.t0 * 10,
                              t.t1 < 0 ? -1 : t.t1 * 10});
+    }
+    try {
+      segment.interpretation =
+          interpret(segment.raw, context, segment.tokens, segment.no_speech);
+    } catch (const std::exception& e) {
+      qWarning() << "Unable to interpret transcription:" << e.what();
     }
     result.segments.append(std::move(segment));
   }

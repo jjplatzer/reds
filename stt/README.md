@@ -25,16 +25,58 @@ recordings or seeking discards stale work. Model loading can delay the first
 caption, including after a file transition. Adjacent windows can disagree at
 their edges. Closing the dialog stops transcription without pausing playback.
 
-The optional “Possible” line leaves recognized words intact. It uses FAA
-operator names, the pane's recent active tracks and cached ADS-B identities.
-A number alone requires a unique broadcast match among available tracks.
-Incomplete coverage can hide competing aircraft. Fix suggestions use a
-limited spelling comparison after directional cues, local procedure legs,
-runway and, for explicit matched callsigns, relative aircraft geometry.
-Shared receivers with multiple airports omit fix suggestions. These are
-experimental hints. The desktop does not yet reproduce offline readback
-pairing, full numeric normalization or clearance extraction. No hint acts
-on a track.
+## Interpreting a transmission
+
+The first caption line preserves Whisper's wording. The “Possible” line shows
+the active interpretation of that segment. A question mark flags an inferred
+or questionable field. Hover over the caption to see evidence, review flags
+and superseded values. These are experimental suggestions. No interpretation
+acts on a track.
+
+The shared C++ parser expands spoken digits, decimal points, thousands,
+phonetic registration letters and common acronyms. It recognizes callsigns,
+headings, altitudes, flight levels, speeds, handoff frequencies, squawks,
+altimeters, runways, approaches and fixes. Directional cues constrain fix
+matching against local procedure legs. Explicit aircraft matches can also
+supply geometry. A leading number alone needs a unique broadcast match with
+no conflicting plan. Incomplete traffic coverage can hide competing aircraft.
+A full airline callsign can also appear at the end of a readback.
+
+Corrections such as “heading 090, correction 180” keep both fields and mark
+the earlier heading superseded. The parser cannot resolve corrections across
+segments or reliably associate a reply with a previous transmission. It flags
+some incomplete cues and unlikely values. Local frequency lists and approach
+data can be incomplete. A matching catalogue entry or procedure establishes
+only that a candidate exists.
+
+A no-speech probability above 0.6 or a field overlapping a text token with
+log probability below -2 prompts review. These thresholds are heuristics.
+When token bytes do not reconstruct the raw segment the parser reports the
+alignment problem and skips token-based flags. Never interpret a missing
+flag as proof that the words or numbers are correct.
+
+### Replay saved diagnostics
+
+Keep the original PCM and JSON context files at their recorded paths. Run
+from the repository root with the same airport catalogue and resources.
+Use a separate output file to preserve the original run.
+
+```sh
+build/stt/stt_check --replay build/run-0.jsonl >build/interpreted.jsonl
+python3 cmd/atcreview/benchmark.py "$SNAPSHOT" build/interpreted.jsonl --interpretations
+```
+
+Replay skips Whisper and appends `literal` and `interpretation` to each
+diagnostics entry. Both use the same normalized words and original token
+scores. Only the latter uses traffic, procedures and the frequency catalogue.
+Word and field offsets are half-open UTF-16 indices in `raw`. Each field
+includes a kind, value, action, unit, evidence, flags and supersession state.
+
+The scorer compares ordered lists of active values by kind and clip with
+the existing Python parser's reading of human labels. The `raw` column here
+means literal parsing. Keep extra proposals separate because the reference
+parser can miss entities. This measures extracted values, not transcription
+WER, calibrated confidence or correctness of an entire clearance.
 
 ## Use a REDS LoRA
 

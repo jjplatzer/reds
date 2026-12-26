@@ -32,6 +32,18 @@ struct Phrase {
 };
 QList<Phrase> phrases(const Context& context);
 
+// Temporary match. The plane pointer borrows storage from the supplied context.
+struct Match {
+  QString flight;
+  const Aircraft* plane{};
+  bool inferred{};
+  QString issue;
+  qsizetype begin{}, end{};
+};
+Match identify(const QString& normalized, const Context& context);
+QString fixHint(const QString& spoken, const QString& normalized,
+                const Context& context, const Aircraft* plane);
+
 // A hint never edits speech or executes commands.
 QString hint(QString text, const Context& context);
 QString hint(QString text, const QString& airport,

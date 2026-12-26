@@ -1,0 +1,578 @@
+#include "interpretation.h"
+
+#include <QRegularExpression>
+#include <algorithm>
+#include <cmath>
+
+namespace stars::stt {
+namespace {
+QString numberPart(const QString& word) {
+  static const QStringList names =
+      QString(
+          "ZERO ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN ELEVEN TWELVE "
+          "THIRTEEN FOURTEEN FIFTEEN SIXTEEN SEVENTEEN EIGHTEEN NINETEEN")
+          .split(' ');
+  static const QStringList tens =
+      QString("TWENTY THIRTY FORTY FIFTY SIXTY SEVENTY EIGHTY NINETY")
+          .split(' ');
+  const auto i = names.indexOf(word);
+  if (i >= 0) return QString::number(i);
+  const auto j = tens.indexOf(word);
+  if (j >= 0) return QString::number((j + 2) * 10);
+  if (word == "NINER") return "9";
+  if (word == "TREE") return "3";
+  if (word == "FIFE") return "5";
+  return {};
+}
+
+bool sameType(Kind a, Kind b) {
+  return a == b || ((a == Kind::Level || a == Kind::Altitude) &&
+                    (b == Kind::Level || b == Kind::Altitude));
+}
+
+void validate(Field& field, const Context& context) {
+  const auto& value = field.value;
+  const int n = value.toInt();
+  bool plausible = true;
+  switch (field.kind) {
+    case Kind::Heading:
+      plausible = value.size() == 3 && n >= 1 && n <= 360;
+      break;
+    case Kind::Speed:
+      plausible = n >= 110 && n <= 350;
+      break;
+    case Kind::Altitude:
+      plausible = n > 0 && n < 18000;
+      break;
+    case Kind::Level:
+      plausible = n >= 180 && n <= 600;
+      break;
+    case Kind::Squawk:
+      plausible =
+          value.size() == 4 && !value.contains('8') && !value.contains('9');
+      break;
+    case Kind::Altimeter:
+      plausible = value.toDouble() >= 28 && value.toDouble() <= 31;
+      break;
+    case Kind::Frequency: {
+      // Only expand a shortened channel if the local catalogue contains
+      // exactly one matching 25 kHz channel. Never round a different reading.
+      if (value.size() == 6 && (value.endsWith('2') || value.endsWith('7')) &&
+          context.frequencies.contains(value + "5") &&
+          !context.frequencies.contains(value)) {
+        field.value += "5";
+        field.flags.append("expanded_channel");
+      }
+      const int khz = qRound(value.toDouble() * 1000);
+      plausible = khz >= 118000 && khz <= 136975 && khz % 25 == 0;
+      if (std::ranges::any_of(context.frequencies, [&](const QString& channel) {
+            return qRound(channel.toDouble() * 1000) == khz;
+          }))
+        field.evidence.append("catalogue");
+      break;
+    }
+    case Kind::Runway: {
+      const int runway = value.left(2).toInt();
+      plausible = runway >= 1 && runway <= 36;
+      if (std::ranges::any_of(context.routes, [&](const auto& route) {
+            return route.kind == aviation::ProcedureBranch::Kind::Approach &&
+                   route.procedure.mid(1).startsWith(value);
+          }))
+        field.evidence.append("CIFP");
+      break;
+    }
+    default:
+      break;
+  }
+  if (!plausible) field.flags.append("check_value");
+}
+}  // namespace
+
+QList<Word> normalize(const QString& raw) {
+  static const QRegularExpression token(
+      R"(\d{1,2},\d{3}\b|\d+(?:\.\d+)?|[A-Za-z]+)");
+  QList<Word> words;
+  auto it = token.globalMatch(raw);
+  while (it.hasNext()) {
+    const auto m = it.next();
+    words.append({m.captured().toUpper().remove(','), m.capturedStart(),
+                  m.capturedEnd()});
+  }
+  QList<Word> out;
+  const auto at = [&](qsizetype i) {
+    return i < words.size() ? words[i].text : QString{};
+  };
+  for (qsizetype i = 0; i < words.size();) {
+    Word w = words[i++];
+    const auto next = [&]() { w.end = words[i++].end; };
+    if (w.text == "ALTIMETER" && at(i) == "S" && words[i].begin == w.end + 1 &&
+        raw[w.end] == '\'')
+      next();
+    if (w.text == "I" && at(i) == "L" && at(i + 1) == "S") {
+      w.text = "ILS";
+      next();
+      next();
+    } else if (w.text == "R" && at(i) == "NAV") {
+      w.text = "RNAV";
+      next();
+    }
+    const auto previous = out.isEmpty() ? QString{} : out.last().text;
+    const bool numericCue = previous == "HEADING" || previous == "RUNWAY" ||
+                            previous == "SQUAWK" || previous == "LEVEL" ||
+                            previous == "ALTIMETER";
+    if (numericCue && w.text == "TO" && !numberPart(at(i)).isEmpty())
+      w.text = "TWO";
+    if (numericCue && w.text == "FOR" && !numberPart(at(i)).isEmpty())
+      w.text = "FOUR";
+    if (!numberPart(w.text).isEmpty()) {
+      // A comma can separate an aircraft number from a following readback.
+      auto adjacent = [&]() {
+        return i < words.size() &&
+               !raw.mid(w.end, words[i].begin - w.end).contains(',');
+      };
+      auto chunk = [&](const QString& name) {
+        auto part = numberPart(name);
+        if (part.size() == 2 && part.endsWith('0') && part != "10" &&
+            adjacent() && numberPart(at(i)).size() == 1) {
+          part[1] = numberPart(at(i)).front();
+          next();
+        }
+        return part;
+      };
+      w.text = chunk(w.text);
+      while (adjacent() && !numberPart(at(i)).isEmpty()) {
+        const auto name = at(i);
+        next();
+        w.text += chunk(name);
+      }
+    }
+    if (w.text.front().isDigit()) {
+      while (!at(i).isEmpty() && at(i).front().isDigit() &&
+             words[i].begin == w.end + 1 && raw[w.end] == '-') {
+        w.text += at(i);
+        next();
+      }
+      if (previous == "ALTIMETER" && w.text.size() == 1 &&
+          (at(i) == "TRIPLE" || at(i) == "TRIPPLE") &&
+          numberPart(at(i + 1)).size() == 1) {
+        w.text += numberPart(at(i + 1)).repeated(3);
+        next();
+        next();
+      }
+      if (w.text.size() <= 2 && at(i) == "THOUSAND") {
+        int feet = w.text.toInt() * 1000;
+        next();
+        const auto hundreds = numberPart(at(i));
+        if (hundreds.size() == 1 && at(i + 1) == "HUNDRED") {
+          feet += hundreds.toInt() * 100;
+          next();
+          next();
+        }
+        w.text = QString::number(feet);
+      } else if (w.text.size() <= 2 && at(i) == "HUNDRED") {
+        w.text += "00";
+        next();
+      }
+      if ((at(i) == "POINT" || at(i) == "DECIMAL") && !w.text.contains('.')) {
+        QString fraction;
+        auto j = i + 1;
+        while (!numberPart(at(j)).isEmpty()) fraction += numberPart(at(j++));
+        if (fraction.isEmpty() && !at(j).isEmpty() && at(j).front().isDigit())
+          fraction = at(j++);
+        if (!fraction.isEmpty()) {
+          w.text += "." + fraction;
+          while (i < j) next();
+        }
+      }
+    }
+    // Only fold phonetic letters inside an explicit US registration.
+    if ((w.text == "N" || w.text == "NOVEMBER") && !at(i).isEmpty() &&
+        (at(i).front().isDigit() || !numberPart(at(i)).isEmpty())) {
+      static const QStringList alphabet =
+          QString(
+              "ALPHA BRAVO CHARLIE DELTA ECHO FOXTROT GOLF HOTEL INDIA JULIETT "
+              "KILO LIMA MIKE NOVEMBER OSCAR PAPA QUEBEC ROMEO SIERRA TANGO "
+              "UNIFORM VICTOR WHISKEY XRAY YANKEE ZULU")
+              .split(' ');
+      auto j = i;
+      QString tail;
+      if (at(j).front().isDigit())
+        tail = at(j++);
+      else
+        while (numberPart(at(j)).size() == 1) tail += numberPart(at(j++));
+      for (int k = 0; k < 2; ++k) {
+        auto letter = at(j);
+        if (letter == "ALFA") letter = "ALPHA";
+        if (letter == "JULIET") letter = "JULIETT";
+        if (alphabet.contains(letter))
+          tail += letter.front();
+        else if (k == 0 && !letter.isEmpty() && letter.size() <= 2 &&
+                 letter.front().isLetter() &&
+                 words[j].begin == words[j - 1].end)
+          tail += letter;
+        else
+          break;
+        ++j;
+      }
+      static const QRegularExpression registration(
+          R"(^[1-9]\d{0,4}[A-HJ-NP-Z]{0,2}$)");
+      if (tail.size() <= 5 && registration.match(tail).hasMatch()) {
+        w.text = "N" + tail;
+        while (i < j) next();
+      }
+    }
+    out.append(w);
+  }
+  return out;
+}
+
+QString Interpretation::normalized() const {
+  QStringList parts;
+  for (const auto& word : words) parts.append(word.text);
+  return parts.join(' ');
+}
+
+QString kindName(Kind kind) {
+  switch (kind) {
+    case Kind::Callsign:
+      return "callsign";
+    case Kind::Heading:
+      return "heading";
+    case Kind::Altitude:
+      return "altitude";
+    case Kind::Level:
+      return "level";
+    case Kind::Speed:
+      return "speed";
+    case Kind::Frequency:
+      return "frequency";
+    case Kind::Runway:
+      return "runway";
+    case Kind::Approach:
+      return "approach";
+    case Kind::Fix:
+      return "fix";
+    case Kind::Squawk:
+      return "squawk";
+    case Kind::Altimeter:
+      return "altimeter";
+  }
+  return {};
+}
+
+QString Interpretation::summary() const {
+  QStringList parts;
+  for (const auto& f : fields) {
+    if (f.superseded) continue;
+    auto part = f.value;
+    if (f.kind == Kind::Level)
+      part.prepend("FL");
+    else if (f.kind != Kind::Callsign && f.kind != Kind::Approach)
+      part.prepend(
+          (f.action.isEmpty() ? kindName(f.kind) : f.action.toLower()) + " ");
+    if (!f.unit.isEmpty()) part += " " + f.unit;
+    if (!f.flags.isEmpty()) part += " ?";
+    parts.append(part);
+  }
+
+  return parts.join(" · ");
+}
+
+Interpretation interpret(const QString& raw, const Context& context,
+                         const QList<Token>& tokens, float no_speech) {
+  Interpretation result;
+  result.words = normalize(raw);
+  const auto text = result.normalized();
+  if (text.isEmpty()) result.flags.append("no_words");
+  // Silence and token log probability are review cues, not correctness scores.
+  if (no_speech > 0.6f) result.flags.append("possible_silence");
+  QList<qsizetype> starts;
+  qsizetype pos = 0;
+  for (const auto& word : result.words) {
+    starts.append(pos);
+    pos += word.text.size() + 1;
+  }
+  const auto add = [&](Kind kind, QString action, QString value, QString unit,
+                       qsizetype start, qsizetype end) -> Field& {
+    const auto first =
+        std::lower_bound(starts.begin(), starts.end(), start) - starts.begin();
+    const auto last = std::lower_bound(starts.begin(), starts.end(), end) -
+                      starts.begin() - 1;
+    Field field{kind,
+                action,
+                value,
+                unit,
+                result.words[first].begin,
+                result.words[last].end,
+                false,
+                {},
+                {}};
+    validate(field, context);
+    result.fields.append(field);
+    return result.fields.last();
+  };
+  auto call = identify(text, context);
+  static const QRegularExpression registration(
+      R"(^(N[1-9]\d{0,4}[A-Z]{0,2})\b|\b(N[1-9]\d{0,4}[A-Z]{0,2})$)");
+  const auto tail = registration.match(text);
+  if (tail.hasMatch() && call.flight.isEmpty() && call.issue.isEmpty()) {
+    call.flight = tail.captured();
+    call.begin = tail.capturedStart();
+    call.end = tail.capturedEnd();
+    for (const auto& plane : context.aircraft) {
+      if (plane.plan != call.flight && plane.broadcast != call.flight) continue;
+      if (call.plane || (!plane.plan.isEmpty() && !plane.broadcast.isEmpty() &&
+                         plane.plan != plane.broadcast)) {
+        call.issue = "identity_conflict";
+        call.plane = nullptr;
+        break;
+      }
+      call.plane = &plane;
+    }
+  }
+  if (!call.issue.isEmpty()) result.flags.append(call.issue);
+  if (!call.flight.isEmpty()) {
+    auto& field =
+        add(Kind::Callsign, {}, call.flight, {}, call.begin, call.end);
+    if (tail.hasMatch() && call.flight == tail.captured())
+      field.evidence.append("registration");
+    else if (!call.inferred)
+      field.evidence.append("telephony");
+    else
+      field.flags.append("inferred_operator");
+    if (call.plane) {
+      if (call.plane->broadcast == call.flight)
+        field.evidence.append("broadcast");
+      if (call.plane->plan == call.flight) field.evidence.append("flight_plan");
+    }
+  }
+
+  static const QRegularExpression pattern(
+      R"(\b(?:)"
+      R"((?<edit>CORRECTION|MAKE THAT|DISREGARD|AMEND)|)"
+      R"((?<turn>TURN (?:LEFT|RIGHT)(?: TO)? |(?:LEFT|RIGHT) )?HEADING (?<heading>\d{1,3})|)"
+      R"(RUNWAY (?<runway>\d{1,2})(?: ?(?<side>LEFT|RIGHT|CENTER|L|R|C))?|)"
+      R"((?<approach>ILS|RNAV|VISUAL|VOR|LOC|GPS)(?= (?:APPROACH|RUNWAY))|)"
+      R"((?<fixcue>DIRECT|VIA|CROSS|MILES FROM|AFTER|KNOTS TO) (?<fix>[A-Z]{3,12})|)"
+      R"((?<radio>CONTACT|MONITOR) (?:[A-Z]+ ){0,4}(?<frequency>\d{3,4}\.\d{1,3})|)"
+      R"(SQUAWK (?<squawk>\d{4})|ALTIMETER (?<altimeter>\d{4}|\d{2}\.\d{2})|)"
+      R"((?<instruction>DESCEND AND MAINTAIN|CLIMB AND MAINTAIN|MAINTAIN|DESCEND TO|CLIMB TO|AT OR ABOVE|AT OR BELOW)(?= (?:\d|FL))|)"
+      R"((?:FLIGHT LEVEL |FL )(?<level>\d{2,3})|)"
+      R"((?:REDUCE SPEED TO|INCREASE SPEED TO|SPEED(?: TO)?) (?<speed>\d{2,3})|)"
+      R"((?<knots>\d{2,3}) (?:KNOTS|ON THE SPEED)|)"
+      R"((?<number>\d+(?:\.\d+)?))\b)");
+  auto matches = pattern.globalMatch(text);
+  bool correcting = false;
+  QString instruction;
+  qsizetype instruction_start = 0, expected = -1;
+  while (matches.hasNext()) {
+    const auto m = matches.next();
+    const auto start = m.capturedStart();
+    if (start != expected) {
+      if (correcting) result.flags.append("unfinished_correction");
+      instruction.clear();
+      correcting = false;
+    }
+    expected = m.capturedEnd() + 1;
+    if (m.hasCaptured("edit")) {
+      correcting = true;
+      instruction.clear();
+      if (m.captured("edit") == "DISREGARD" &&
+          (m.capturedEnd() == text.size() || text.mid(expected) == "THAT")) {
+        if (!result.fields.isEmpty() &&
+            result.fields.last().kind != Kind::Callsign)
+          result.fields.last().superseded = true;
+        result.flags.append("disregard");
+        correcting = false;
+      }
+      continue;
+    }
+    if (m.hasCaptured("instruction")) {
+      instruction = m.captured("instruction");
+      instruction_start = start;
+      continue;
+    }
+    Kind kind;
+    QString action, value, unit;
+    QString evidence;
+    if (m.hasCaptured("heading")) {
+      kind = Kind::Heading;
+      action = m.captured("turn").contains("LEFT")    ? "left heading"
+               : m.captured("turn").contains("RIGHT") ? "right heading"
+                                                      : "heading";
+      value = m.captured("heading");
+    } else if (m.hasCaptured("runway")) {
+      kind = Kind::Runway;
+      value = m.captured("runway").rightJustified(2, '0') +
+              m.captured("side").left(1);
+    } else if (m.hasCaptured("approach")) {
+      kind = Kind::Approach;
+      value = m.captured("approach");
+    } else if (m.hasCaptured("fix")) {
+      kind = Kind::Fix;
+      value = m.captured("fix");
+      action = m.captured("fixcue");
+      if (value == "THE" || value == "AND" || value == "YOU" ||
+          value == "FOR" || value == "THEN" || value == "YOUR") {
+        result.flags.append("unresolved_fix");
+        correcting = false;
+        continue;
+      }
+      const auto candidate =
+          fixHint(value, text, context, call.inferred ? nullptr : call.plane);
+      if (!candidate.isEmpty()) {
+        value = candidate;
+        evidence = "CIFP phonetic";
+      } else if (std::ranges::any_of(context.routes, [&](const auto& route) {
+                   return std::ranges::any_of(route.legs, [&](const auto& leg) {
+                     return !leg.missed && leg.fix == value;
+                   });
+                 }))
+        evidence = "CIFP";
+    } else if (m.hasCaptured("frequency")) {
+      kind = Kind::Frequency;
+      action = m.captured("radio");
+      value = m.captured("frequency");
+      unit = "MHz";
+    } else if (m.hasCaptured("squawk")) {
+      kind = Kind::Squawk;
+      value = m.captured("squawk");
+    } else if (m.hasCaptured("altimeter")) {
+      kind = Kind::Altimeter;
+      value = m.captured("altimeter");
+      if (!value.contains('.')) value.insert(2, '.');
+      unit = "inHg";
+    } else if (m.hasCaptured("level")) {
+      kind = Kind::Level;
+      value = m.captured("level");
+      action = instruction;
+    } else if (m.hasCaptured("speed") || m.hasCaptured("knots")) {
+      kind = Kind::Speed;
+      value =
+          m.hasCaptured("knots") ? m.captured("knots") : m.captured("speed");
+      unit = "kt";
+    } else {
+      value = m.captured("number");
+      if (value.contains('.') && value.toDouble() >= 118 &&
+          value.toDouble() < 137 && start == 0) {
+        kind = Kind::Frequency;
+        unit = "MHz";
+      } else if (!instruction.isEmpty() && value.size() >= 4 &&
+                 !value.contains('.')) {
+        kind = Kind::Altitude;
+        action = instruction;
+        unit = "ft";
+      } else if (correcting && instruction.isEmpty() &&
+                 !result.fields.isEmpty() && !result.fields.last().superseded &&
+                 result.fields.last().kind != Kind::Callsign &&
+                 result.fields.last().kind != Kind::Approach &&
+                 result.fields.last().kind != Kind::Fix) {
+        const auto& prior = result.fields.last();
+        kind = prior.kind;
+        action = prior.action;
+        unit = prior.unit;
+        if ((kind == Kind::Heading && value.size() != 3) ||
+            (kind == Kind::Altitude && value.size() < 4) ||
+            (kind == Kind::Runway && value.size() > 2) ||
+            (kind == Kind::Frequency && !value.contains('.'))) {
+          result.flags.append("ambiguous_number");
+          correcting = false;
+          continue;
+        }
+        if (kind == Kind::Runway) value = value.rightJustified(2, '0');
+        if (kind == Kind::Altimeter && value.size() == 4 &&
+            !value.contains('.'))
+          value.insert(2, '.');
+      } else {
+        if (!instruction.isEmpty() || correcting)
+          result.flags.append("ambiguous_number");
+        instruction.clear();
+        correcting = false;
+        continue;
+      }
+    }
+    if (correcting) {
+      for (auto it = result.fields.rbegin(); it != result.fields.rend(); ++it) {
+        if (!it->superseded && sameType(kind, it->kind)) {
+          it->superseded = true;
+          break;
+        }
+      }
+      correcting = false;
+    }
+    auto& field =
+        add(kind, action, value, unit,
+            instruction.isEmpty() ? start : instruction_start, m.capturedEnd());
+    if (!evidence.isEmpty()) field.evidence.append(evidence);
+    if (kind == Kind::Fix && evidence.isEmpty())
+      field.flags.append("unverified_fix");
+    if (evidence == "CIFP phonetic") field.flags.append("inferred_fix");
+    instruction.clear();
+  }
+  if (correcting) result.flags.append("unfinished_correction");
+  // Keep failed recognition visible for review without inventing a value.
+  static const QRegularExpression cue(
+      R"(\b(?:HEADING|MAINTAIN|SQUAWK|CONTACT|RUNWAY|SPEED|ALTIMETER|DIRECT|MONITOR|FLIGHT LEVEL)\b)");
+  auto cues = cue.globalMatch(text);
+  while (cues.hasNext()) {
+    const auto offset = cues.next().capturedStart();
+    const auto index =
+        std::lower_bound(starts.begin(), starts.end(), offset) - starts.begin();
+    if (index >= result.words.size()) continue;
+    const auto source = result.words[index].begin;
+    if (std::ranges::none_of(result.fields, [&](const Field& f) {
+          return f.begin <= source && source < f.end;
+        })) {
+      result.flags.append("unparsed_instruction");
+      break;
+    }
+  }
+  // An airport can have many approaches. A type alone doesn't identify
+  // a procedure, so require a matching runway in the same segment.
+  for (auto& field : result.fields) {
+    if (field.kind != Kind::Approach || field.superseded) continue;
+    const auto runway = std::ranges::find_if(result.fields, [](const auto& f) {
+      return f.kind == Kind::Runway && !f.superseded;
+    });
+    if (runway == result.fields.end()) continue;
+    const QString code = field.value == "ILS"    ? "I"
+                         : field.value == "RNAV" ? "R"
+                         : field.value == "VOR"  ? "V"
+                         : field.value == "LOC"  ? "L"
+                         : field.value == "GPS"  ? "G"
+                                                 : "";
+    if (!code.isEmpty() &&
+        std::ranges::any_of(context.routes, [&](const auto& route) {
+          return route.kind == aviation::ProcedureBranch::Kind::Approach &&
+                 route.procedure.startsWith(code + runway->value);
+        }))
+      field.evidence.append("CIFP");
+  }
+  std::stable_sort(
+      result.fields.begin(), result.fields.end(),
+      [](const Field& a, const Field& b) { return a.begin < b.begin; });
+
+  // Whisper token boundaries can split UTF-8. Compare byte spans only when
+  // the complete token stream reconstructs the original segment.
+  QByteArray bytes;
+  for (const auto& t : tokens) bytes += t.bytes;
+  if (!tokens.isEmpty() && bytes != raw.toUtf8()) {
+    result.flags.append("unaligned_tokens");
+  } else if (!tokens.isEmpty()) {
+    for (auto& field : result.fields) {
+      const auto first = raw.left(field.begin).toUtf8().size();
+      const auto end = raw.left(field.end).toUtf8().size();
+      qsizetype offset = 0;
+      for (const auto& token : tokens) {
+        const auto begin = offset;
+        offset += token.bytes.size();
+        if (offset > first && begin < end && token.log_probability < -2.0f) {
+          field.flags.append("weak_audio");
+          break;
+        }
+      }
+    }
+  }
+  return result;
+}
+}  // namespace stars::stt

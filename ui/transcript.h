@@ -29,7 +29,7 @@ class Transcript final : public QObject {
   int offset_{};
   void update();
   void reset();
-  void show(const QString& text);
+  void show(const QString& text, const QString& detail = {});
   void start();
   AtcAudio& audio_;
   QLabel* label_;

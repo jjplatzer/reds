@@ -4,22 +4,16 @@
 #include <atomic>
 #include <memory>
 
-#include "context.h"
+#include "interpretation.h"
 struct whisper_context;
 namespace stars::stt {
-struct Token {
-  int id;
-  QByteArray bytes;
-  float probability, log_probability;
-  qint64 begin, end;
-};
 struct Segment {
   qint64 begin, end;
   QString text;
   QString raw;
   float no_speech{};
   QList<Token> tokens;
-  QString suggestion;
+  Interpretation interpretation;
 };
 struct Result {
   QList<Segment> segments;

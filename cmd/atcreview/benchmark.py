@@ -4,7 +4,7 @@ import argparse
 import hashlib
 import json
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 import zipfile
 
@@ -158,6 +158,38 @@ def compare(snapshot, baseline, boosted):
     print(json.dumps(counts))
 
 
+def active_fields(row, variant):
+    fields = defaultdict(list)
+    for entry in row["diagnostics"]:
+        for field in entry[variant]["fields"]:
+            if not field["superseded"]:
+                fields[field["kind"]].append(field["value"])
+    return dict(fields)
+
+
+def interpretations(args):
+    """Compare native value lists against independently parsed validation labels."""
+    valid = validation(args.snapshot)
+    results = read_run(args.output, valid)
+    totals = defaultdict(Counter)
+    # The recognizer already finished. Only dictionary lookups are needed
+    # to parse the human references, never radar-assisted reference labels.
+    args.adsb = ""
+    args.tais = None
+    for rows in score.sessions(args.data, valid, None):
+        rows.sort(key=lambda r: r["start"])
+        labels = [resolve.normalize(valid[r["audio"]]["text"]) for r in rows]
+        context = resolve.load_context(args, rows, labels)
+        for clip, label in zip(rows, labels, strict=True):
+            row = results[clip["audio"]]
+            ref = score.fields(label, context)
+            literal = active_fields(row, "literal")
+            assisted = active_fields(row, "interpretation")
+            for key, counts in score.compare(ref, literal, assisted).items():
+                totals[key].update(counts)
+    print(json.dumps(dict(clips=len(results), fields=totals), sort_keys=True, indent=2))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
@@ -168,14 +200,22 @@ if __name__ == "__main__":
         "--adsb", type=Path, default=Path.home() / "Library/Caches/STARS/adsb/v1"
     )
     parser.add_argument("--tais", type=Path)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--interpretations",
+        action="store_true",
+        help="Score stt_check --replay output against the validation snapshot",
+    )
+    mode.add_argument(
         "--compare",
         type=Path,
         metavar="BOOSTED_JSONL",
         help="Treat output as the baseline JSONL and print paired changes",
     )
     args = parser.parse_args()
-    if args.compare:
+    if args.interpretations:
+        interpretations(args)
+    elif args.compare:
         compare(args.snapshot, args.output, args.compare)
     else:
         prepare(args)

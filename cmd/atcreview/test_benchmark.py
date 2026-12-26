@@ -11,6 +11,28 @@ import benchmark
 
 
 class BenchmarkTest(unittest.TestCase):
+    def test_active_fields(self):
+        row = dict(
+            diagnostics=[
+                dict(
+                    interpretation=dict(
+                        fields=[
+                            dict(kind="heading", value="270", superseded=True),
+                            dict(kind="heading", value="180", superseded=False),
+                        ]
+                    )
+                ),
+                dict(
+                    interpretation=dict(
+                        fields=[dict(kind="heading", value="090", superseded=False)]
+                    )
+                ),
+            ]
+        )
+        self.assertEqual(
+            benchmark.active_fields(row, "interpretation"), {"heading": ["180", "090"]}
+        )
+
     def test_paired_results(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

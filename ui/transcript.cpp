@@ -112,7 +112,8 @@ void Transcript::reset() {
   windows_.clear();
   pcm_.clear();
 }
-void Transcript::show(const QString& text) {
+void Transcript::show(const QString& text, const QString& detail) {
+  if (label_->toolTip() != detail) label_->setToolTip(detail);
   if (label_->text() != text) label_->setText(text);
   if (label_->isHidden()) label_->show();
 }
@@ -250,15 +251,27 @@ void Transcript::update() {
     show(tr("Transcribing…"));
   else {
     QString text;
+    QStringList details;
     for (const auto& segment : it.value()) {
       if (segment.begin <= time && time < segment.end) {
         text = segment.text;
-        if (!segment.suggestion.isEmpty())
-          text += tr("\nPossible %1").arg(segment.suggestion);
+        const auto suggestion = segment.interpretation.summary();
+        details = segment.interpretation.flags;
+        for (const auto& field : segment.interpretation.fields) {
+          auto notes = field.evidence + field.flags;
+          if (field.superseded) notes.prepend(tr("superseded"));
+          if (!notes.isEmpty())
+            details.append(stt::kindName(field.kind) + " " + field.value +
+                           " — " + notes.join(", "));
+        }
+        if (!suggestion.isEmpty()) text += tr("\nPossible %1").arg(suggestion);
+        if (!segment.interpretation.flags.isEmpty())
+          text +=
+              suggestion.isEmpty() ? tr("\nCheck audio") : tr(" · check audio");
         break;
       }
     }
-    show(text);
+    show(text, details.join('\n').replace('_', ' '));
   }
   // Only queue the next window after the playhead window is ready.
   const auto wanted = it == windows_.cend() ? current : current + stride;

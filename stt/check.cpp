@@ -45,6 +45,69 @@ bool readContext(const QFileInfo& clip, Context& context) {
   return true;
 }
 
+QJsonObject describe(const Interpretation& parsed) {
+  QJsonArray fields, words;
+  for (const auto& w : parsed.words)
+    words.append(QJsonArray{w.text, w.begin, w.end});
+  for (const auto& f : parsed.fields)
+    fields.append(
+        QJsonObject{{"kind", kindName(f.kind)},
+                    {"value", f.value},
+                    {"unit", f.unit},
+                    {"action", f.action},
+                    {"begin", f.begin},
+                    {"end", f.end},
+                    {"superseded", f.superseded},
+                    {"evidence", QJsonArray::fromStringList(f.evidence)},
+                    {"flags", QJsonArray::fromStringList(f.flags)}});
+  return {{"words", words},
+          {"fields", fields},
+          {"flags", QJsonArray::fromStringList(parsed.flags)},
+          {"summary", parsed.summary()}};
+}
+
+// Reuse the decoder's original text and acoustic evidence, without model
+// loading. Keep the saved hint alongside the new interpretation for comparison.
+int replay(const QString& path) {
+  QFile input(path);
+  if (!input.open(QIODevice::ReadOnly)) return 1;
+  while (!input.atEnd()) {
+    auto row = QJsonDocument::fromJson(input.readLine()).object();
+    const QFileInfo clip(row["path"].toString());
+    Context context;
+    if (!clip.isFile() || !readContext(clip, context) ||
+        context.start_ms != row["startMs"].toInteger() ||
+        !row["diagnostics"].isArray() ||
+        row["diagnostics"].toArray().size() !=
+            row["segments"].toArray().size()) {
+      qCritical() << "Missing or mismatched context or diagnostics for"
+                  << clip.fileName();
+      return 1;
+    }
+    QJsonArray updated;
+    for (const auto& v : row["diagnostics"].toArray()) {
+      auto entry = v.toObject();
+      if (!entry["raw"].isString() || !entry["tokens"].isArray()) return 1;
+      QList<Token> tokens;
+      for (const auto& item : entry["tokens"].toArray()) {
+        const auto t = item.toObject();
+        tokens.append({t["id"].toInt(), t["text"].toString().toUtf8(),
+                       float(t["p"].toDouble()), float(t["plog"].toDouble()),
+                       t["beginMs"].toInteger(), t["endMs"].toInteger()});
+      }
+      const auto raw = entry["raw"].toString();
+      const auto silence = float(entry["noSpeech"].toDouble());
+      entry["interpretation"] =
+          describe(interpret(raw, context, tokens, silence));
+      entry["literal"] = describe(interpret(raw, {}, tokens, silence));
+      updated.append(entry);
+    }
+    row["diagnostics"] = updated;
+    std::puts(QJsonDocument(row).toJson(QJsonDocument::Compact).constData());
+  }
+  return 0;
+}
+
 QJsonArray diagnostics(const Result& result) {
   QJsonArray rows;
   for (const auto& segment : result.segments) {
@@ -57,10 +120,12 @@ QJsonArray diagnostics(const Result& result) {
                                 {"beginMs", t.begin},
                                 {"endMs", t.end}});
     }
-    rows.append(QJsonObject{{"raw", segment.raw},
-                            {"noSpeech", segment.no_speech},
-                            {"tokens", tokens},
-                            {"hint", segment.suggestion}});
+    rows.append(
+        QJsonObject{{"raw", segment.raw},
+                    {"noSpeech", segment.no_speech},
+                    {"tokens", tokens},
+                    {"hint", segment.interpretation.summary()},
+                    {"interpretation", describe(segment.interpretation)}});
   }
   return rows;
 }
@@ -70,6 +135,8 @@ int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
   app.setApplicationName("STARS");
   if (argc < 3) return 1;
+  if (argc == 3 && app.arguments()[1] == "--replay")
+    return replay(app.arguments()[2]);
   stars::stt::Engine engine;
   std::atomic_bool stop{false};
   const bool contextual = qEnvironmentVariableIsSet("REDS_WHISPER_BOOST") ||
