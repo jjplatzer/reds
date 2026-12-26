@@ -1,7 +1,12 @@
 #include "context.h"
 
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMap>
 #include <QRegularExpression>
+#include <QSet>
 #include <algorithm>
 #include <cmath>
 
@@ -89,12 +94,12 @@ QString sound(QString word) {
       doubleLetter, "\\1");
 }
 
-QString fixHint(const QString& text, const QString& airport,
+QString fixHint(const QString& text, const Context& context,
                 const Aircraft* plane) {
   static const QRegularExpression cue(
       R"(\b(?:DIRECT|CROSS|MILES FROM|KNOTS TO|AFTER) ([A-Z]{3,12})\b)");
   const auto spoken = cue.match(text).captured(1);
-  if (spoken.isEmpty() || airport.isEmpty()) return {};
+  if (spoken.isEmpty() || context.routes.isEmpty()) return {};
   static const QRegularExpression runway(
       R"(\bRUNWAY (\d{1,2}) ?(LEFT|RIGHT|CENTER|[LCR])?\b)");
   const auto m = runway.match(text);
@@ -103,7 +108,7 @@ QString fixHint(const QString& text, const QString& airport,
   static const QRegularExpression vowels("[AEIOU]");
   const auto consonants = QString(key).remove(vowels);
   QMap<QString, double> scores;
-  for (const auto& path : aviation::procedures().at(airport)) {
+  for (const auto& path : context.routes) {
     if (m.hasMatch() &&
         (path.kind == aviation::ProcedureBranch::Kind::Arrival ||
          !path.procedure.mid(1).startsWith(rw)))
@@ -142,13 +147,98 @@ QString fixHint(const QString& text, const QString& airport,
 
 QString hint(QString text, const QString& airport,
              const QList<Aircraft>& aircraft) {
+  Context context;
+  context.airport = airport;
+  context.aircraft = aircraft;
+  loadLocalData(context, {});
+  return hint(std::move(text), context);
+}
+
+QString hint(QString text, const Context& context) {
   const auto phrase = normalized(std::move(text));
-  const auto match = identify(phrase, aircraft);
+  const auto match = identify(phrase, context.aircraft);
   QStringList hints;
   if (!match.flight.isEmpty()) hints.append(match.flight);
   const auto fix =
-      fixHint(phrase, airport, match.inferred ? nullptr : match.plane);
+      fixHint(phrase, context, match.inferred ? nullptr : match.plane);
   if (!fix.isEmpty()) hints.append(fix);
   return hints.join(" · ");
+}
+
+void loadLocalData(Context& context, const QString& catalogue) {
+  if (context.airport.isEmpty()) return;
+  try {
+    context.routes = aviation::procedures().at(context.airport);
+  } catch (const std::exception& e) {
+    qWarning() << "No transcription procedures:" << e.what();
+  }
+  QFile file(catalogue);
+  if (catalogue.isEmpty() || !file.open(QIODevice::ReadOnly)) return;
+  static const QRegularExpression channel(
+      R"(^(?:11[89]|12[0-9]|13[0-6])\.\d{1,3}$)");
+  while (!file.atEnd()) {
+    const auto row = QJsonDocument::fromJson(file.readLine()).object();
+    if (row["icao"].toString().toUpper() != context.airport) continue;
+    for (const auto& item : row["frequencies"].toArray()) {
+      auto value = item.toObject()["frequency"].toString().trimmed();
+      if (!channel.match(value).hasMatch()) continue;
+      while (value.endsWith('0') && value.size() > 5) value.chop(1);
+      if (!context.frequencies.contains(value))
+        context.frequencies.append(value);
+    }
+  }
+}
+
+QList<Phrase> phrases(const Context& context) {
+  QList<Phrase> result;
+  QSet<QString> seen;
+  const auto add = [&](const QString& cue, const QString& value,
+                       bool airline = false) {
+    const auto key = cue + " " + value;
+    if (!cue.isEmpty() && !seen.contains(key)) {
+      seen.insert(key);
+      result.append({cue, value, airline});
+    }
+  };
+  static const QRegularExpression airline(R"(^([A-Z]{3,4})(\d{1,4})$)");
+  for (const auto& plane : context.aircraft) {
+    if (!plane.plan.isEmpty() && !plane.broadcast.isEmpty() &&
+        plane.plan != plane.broadcast)
+      continue;
+    const auto m =
+        airline.match(plane.plan.isEmpty() ? plane.broadcast : plane.plan);
+    if (!m.hasMatch()) continue;
+    auto name = aviation::airlineTelephony(m.captured(1)).toLower();
+    if (name.isEmpty()) continue;
+    name[0] = name[0].toUpper();
+    add(name, m.captured(2), true);
+  }
+  static const QRegularExpression runway(
+      R"(^[A-Z](0?[1-9]|[12]\d|3[0-6])([LCR]?)(?:-|$))");
+  for (const auto& route : context.routes) {
+    if (route.kind == aviation::ProcedureBranch::Kind::Approach) {
+      const auto m = runway.match(route.procedure);
+      if (m.hasMatch()) {
+        const auto number = QString::number(m.captured(1).toInt());
+        const auto side = m.captured(2);
+        add("runway", number + side);
+        if (!side.isEmpty())
+          add("runway", number + (side == "L"   ? " left"
+                                  : side == "R" ? " right"
+                                                : " center"));
+      }
+    }
+    for (const auto& leg : route.legs) {
+      if (leg.missed) break;
+      if (!leg.point || leg.fix.size() != 5) continue;
+      for (const auto& cue : {"direct", "via", "cross"}) add(cue, leg.fix);
+    }
+  }
+  for (const auto& freq : context.frequencies) {
+    for (const auto& cue :
+         {"tower", "approach", "departure", "contact", "monitor"})
+      add(cue, freq);
+  }
+  return result;
 }
 }  // namespace stars::stt

@@ -3,15 +3,24 @@
 #include <SDL3/SDL.h>
 #include <whisper.h>
 
+#include <QDebug>
 #include <QFile>
 #include <algorithm>
+#include <cmath>
+
+#include "booster.h"
 
 namespace stars::stt {
 Engine::Engine() : context_(nullptr, whisper_free) {}
 Engine::~Engine() = default;
 
 Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
-                      std::atomic_bool& stop) {
+                      std::atomic_bool& stop, const Context& context,
+                      float strength, float opener) {
+  if (!std::isfinite(opener) || opener < 0 || opener > 0.3f)
+    return {{}, "Expected airline opener boost between 0 and 0.3."};
+  if (!std::isfinite(strength) || strength < 0 || strength > 2)
+    return {{}, "Expected boost between 0 and 2."};
   if (stop) return {};
   if ((rate != 8000 && rate != 16000) || pcm.size() % 2 ||
       pcm.size() < rate * 14 / 10 || pcm.size() > rate * 60)
@@ -52,6 +61,36 @@ Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
   };
   params.abort_callback_user_data = &stop;
   auto* ctx = context_.get();
+  params.token_timestamps = true;
+  struct Bias {
+    PhraseBooster trie;
+    float strength, opener;
+    int limit;
+  } bias{{},
+         strength,
+         opener,
+         std::min(whisper_n_vocab(ctx), whisper_token_eot(ctx))};
+  if (strength > 0 || opener > 0) {
+    try {
+      for (const auto& phrase : phrases(context)) {
+        if (stop) return {};
+        bias.trie.add(ctx, phrase);
+      }
+    } catch (const std::exception& e) {
+      qWarning() << "Unable to prepare speech context:" << e.what();
+      bias.trie = PhraseBooster{};
+    }
+    if (!bias.trie.empty()) {
+      params.logits_filter_callback_user_data = &bias;
+      params.logits_filter_callback = [](whisper_context*, whisper_state*,
+                                         const whisper_token_data* tokens,
+                                         int n, float* logits, void* data) {
+        const auto& b = *static_cast<const Bias*>(data);
+        b.trie.apply({tokens, size_t(n)}, {logits, size_t(b.limit)}, b.strength,
+                     b.opener);
+      };
+    }
+  }
   const int status = whisper_full(ctx, params, samples, count);
   if (stop) return {};
   if (status) return {{}, "Whisper transcription failed."};
@@ -61,10 +100,28 @@ Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
     const auto begin = whisper_full_get_segment_t0(ctx, i) * 10;
     const auto end =
         std::min<qint64>(duration, whisper_full_get_segment_t1(ctx, i) * 10);
-    auto text =
-        QString::fromUtf8(whisper_full_get_segment_text(ctx, i)).simplified();
-    if (begin >= 0 && begin < end && !text.isEmpty())
-      result.segments.append({begin, end, text});
+    const auto raw = QString::fromUtf8(whisper_full_get_segment_text(ctx, i));
+    if (begin < 0 || begin >= end || raw.simplified().isEmpty()) continue;
+    Segment segment{begin,
+                    end,
+                    raw.simplified(),
+                    raw,
+                    whisper_full_get_segment_no_speech_prob(ctx, i),
+                    {},
+                    {}};
+    try {
+      segment.suggestion = hint(segment.text, context);
+    } catch (const std::exception& e) {
+      qWarning() << "Unable to generate transcription hint:" << e.what();
+    }
+    for (int j = 0; j < whisper_full_n_tokens(ctx, i); ++j) {
+      const auto t = whisper_full_get_token_data(ctx, i, j);
+      if (t.id < 0 || t.id >= bias.limit) continue;
+      segment.tokens.append({t.id, whisper_full_get_token_text(ctx, i, j), t.p,
+                             t.plog, t.t0 < 0 ? -1 : t.t0 * 10,
+                             t.t1 < 0 ? -1 : t.t1 * 10});
+    }
+    result.segments.append(std::move(segment));
   }
   return result;
 }

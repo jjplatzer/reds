@@ -1,7 +1,9 @@
 #pragma once
 #include <QList>
 #include <QPointF>
-#include <QString>
+#include <QStringList>
+
+#include "aviation/procedures.h"
 
 namespace stars::stt {
 struct Aircraft {
@@ -9,7 +11,29 @@ struct Aircraft {
   QPointF position;
   double track = -1;
 };
-// A hint for a transcript. It never edits the speech or executes commands.
+
+// One audio window. Times are UTC milliseconds, independent of decode latency.
+struct Context {
+  QString airport, facility;
+  qint64 start_ms{}, end_ms{};
+  QList<Aircraft> aircraft;
+  QList<aviation::ProcedureBranch> routes;
+  QStringList frequencies;
+};
+
+// Call on the worker before decoding. Missing optional data leaves audio
+// usable.
+void loadLocalData(Context& context, const QString& catalogue);
+
+struct Phrase {
+  QString cue, value;
+  bool airline = false;
+  bool operator==(const Phrase&) const = default;
+};
+QList<Phrase> phrases(const Context& context);
+
+// A hint never edits speech or executes commands.
+QString hint(QString text, const Context& context);
 QString hint(QString text, const QString& airport,
              const QList<Aircraft>& aircraft);
 }  // namespace stars::stt

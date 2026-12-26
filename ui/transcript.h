@@ -24,10 +24,9 @@ class Transcript final : public QObject {
   ~Transcript() override;
 
  private:
-  QString caption(const stt::Segment& segment);
+  stt::Context capture(qint64 start, qint64 end) const;
   const STARSPane* scope_;
-  qint64 captionStart_ = -1;
-  QString caption_, raw_;
+  int offset_{};
   void update();
   void reset();
   void show(const QString& text);

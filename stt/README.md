@@ -95,3 +95,83 @@ REDS_TEST_MP3="/path/to/recording-Dec-20-2026-1500Z.mp3" \
 REDS_WHISPER_MODEL="$PWD/build/ggml-reds.bin" \
   build/ui/stars_ui_tests -platform offscreen atcTranscription
 ```
+
+## Experimental decoding with context
+
+Both the panel and `stt_check` use the same C++ context, phrase generation,
+decoder and hint matcher. Boosting is off by default. For example, launch
+a local build with the merged model and a continuation boost of 1.2.
+
+```sh
+REDS_WHISPER_MODEL="$PWD/build/ggml-reds.bin" REDS_WHISPER_BOOST=1.2 ./build.sh
+```
+
+- `REDS_WHISPER_BOOST` adds 0–2 to matching continuation logits. Cues such
+  as “direct” and “runway” receive no boost themselves. Only the longest
+  matching suffix contributes. A token receives at most one boost per step.
+- `REDS_WHISPER_OPENER` optionally adds 0–0.3 to first tokens of active
+  airline names at a segment boundary. Leave it at zero to require a cue.
+- Each job captures the recording window in UTC, including splice and audio
+  advance corrections. The panel copies available radar and ADS-B identities
+  within 30 seconds of the window midpoint. Prefetch can have limited traffic
+  coverage. Conflicting plan and broadcast identities are excluded from bias.
+- Airport-specific candidates use CIFP approach runway identifiers, procedure
+  fixes before the missed approach and the local STARS `feeds.jsonl` catalogue.
+  These are published possibilities. They do not establish runway use, the
+  actual sector frequency or an issued clearance. A missing source contributes
+  no candidates. The “Possible” line remains a separate interpretation.
+- Boosted probabilities include the effect of the prior. They cannot establish
+  that an entity was spoken. Neither the captions nor the hints affect tracks.
+
+### Paired local evaluation
+
+Use a non-pilot snapshot with the corresponding local review recordings.
+The exporter verifies the snapshot and clip hashes, and queries the offline
+traffic reader with times and site metadata only. It uses cached ADS-B by
+default. Supply `--tais DIR` to include a local TAIS archive. Keep the output
+private, including the candidate lists and paired transcripts.
+
+```sh
+cmake --build build --target stt_check atc_context stt_booster_tests
+ctest --test-dir build -R '^stt_booster$' --output-on-failure
+# Set SNAPSHOT to the exact whisper-<sha256>.zip and MODEL to a GGML file.
+python3 cmd/atcreview/benchmark.py "$SNAPSHOT" build/validation
+for strength in 0 1.2; do
+  REDS_WHISPER_BOOST=$strength REDS_WHISPER_OPENER=0 \
+    build/stt/stt_check "$MODEL" build/validation/*.pcm >"build/run-$strength.jsonl"
+done
+python3 cmd/atcreview/benchmark.py "$SNAPSHOT" build/run-0.jsonl \
+  --compare build/run-1.2.jsonl
+```
+
+When either boost variable is set, even to zero, the runner requires a
+matching JSON context file beside each PCM. Otherwise it accepts plain PCM
+as before. Each segment has a corresponding diagnostics entry containing raw
+text, no-speech probability, hint and text tokens with IDs, probabilities,
+log probabilities and approximate clip-relative milliseconds. Negative times
+mean unavailable. The UI holds these records only in its rolling window cache.
+
+Comparison reports raw WER using the notebook tokenizer, strict numeric
+matches and changed clips. Possible phantom insertions are newly matched
+whole candidate phrases absent from the normalized reference. Review changed
+rows manually too. Partial callsigns, alternate spellings and values without
+a cue can escape this metric. Isolated validation clips and cached traffic
+are a different workload from rolling playback windows.
+
+### Initial validation
+
+On snapshot `5a97e9fefdcf`, the merged epoch 2 Turbo adapter was evaluated
+with cached ADS-B and the local frequency catalogue on 20 N90 and 15 SCT
+clips. No local TAIS archive was supplied. The following settings produced
+identical segment text and boundaries.
+
+| Continuation | Airline opener | Clips with a token probability shift above 0.00001 | Word errors | New unmatched phrases |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | 0 | 180/299 | — |
+| 1.2 | 0 | 16 | 180/299 | 0 |
+| 1.2 | 0.3 | 35 | 180/299 | 0 |
+
+All three runs matched 4 of 26 distinct reference candidate phrases counted
+per clip and 2 of 31 strict numeric sequences. No change in text means these
+runs provide little evidence about false insertions when a boost does change
+a decision. Both boosts remain disabled by default.

@@ -107,7 +107,7 @@ Transcript::Transcript(AtcAudio& audio, QVBoxLayout* box, QPushButton* button,
 
 Transcript::~Transcript() { reset(); }
 void Transcript::reset() {
-  captionStart_ = -1;
+  offset_ = audio_.offset();
   if (cancel_) *cancel_ = true;
   windows_.clear();
   pcm_.clear();
@@ -195,17 +195,18 @@ void Transcript::start() {
   menu->popup(button_->mapToGlobal(button_->rect().bottomLeft()));
 }
 
-QString Transcript::caption(const stt::Segment& segment) {
-  if (captionStart_ == segment.begin && raw_ == segment.text) return caption_;
-  captionStart_ = segment.begin;
-  raw_ = segment.text;
-  caption_ = raw_;
-  QList<stt::Aircraft> traffic;
+stt::Context Transcript::capture(qint64 start, qint64 end) const {
+  stt::Context context;
+  context.airport = audio_.airport();
+  context.start_ms = start;
+  context.end_ms = end;
+  if (scope_) context.facility = scope_->positionFacility();
   if (scope_ && scope_->trafficCurrent()) {
     for (const auto& track : scope_->radarTracks()) {
       const auto& r = track.report;
       if (!r.location || r.pseudo || r.frozen || r.status.startsWith("coast") ||
-          r.status == "drop" || std::abs(audio_.position() - r.mrtMs) > 30000)
+          r.status == "drop" ||
+          std::abs(start + (end - start) / 2 - r.mrtMs) > 30000)
         continue;
       stt::Aircraft plane;
       if (r.plan && !r.plan->deleted && !r.plan->suspended &&
@@ -219,22 +220,17 @@ QString Transcript::caption(const stt::Segment& segment) {
             std::fmod(360 + std::atan2(r.velocity->x(), r.velocity->y()) * 180 /
                                 std::numbers::pi,
                       360.);
-      traffic.append(plane);
+      context.aircraft.append(plane);
     }
   }
-  try {
-    const auto suggestion = stt::hint(segment.text, audio_.airport(), traffic);
-    if (!suggestion.isEmpty()) caption_ += tr("\nPossible %1").arg(suggestion);
-  } catch (const std::exception&) {
-    // Missing local navigation resources must not suppress speech.
-  }
-  return caption_;
+  return context;
 }
 
 void Transcript::update() {
   if (!button_->isChecked()) return;
   const auto& clip = audio_.clip();
-  if (pcm_.constData() != clip.pcm.constData()) {
+  if (pcm_.constData() != clip.pcm.constData() ||
+      (scope_ && offset_ != audio_.offset())) {
     reset();
     pcm_ = clip.pcm;
   }
@@ -256,7 +252,9 @@ void Transcript::update() {
     QString text;
     for (const auto& segment : it.value()) {
       if (segment.begin <= time && time < segment.end) {
-        text = caption(segment);
+        text = segment.text;
+        if (!segment.suggestion.isEmpty())
+          text += tr("\nPossible %1").arg(segment.suggestion);
         break;
       }
     }
@@ -275,11 +273,26 @@ void Transcript::update() {
   const auto data = pcm_.mid(begin * AtcClip::bytesPerMs,
                              (end - begin) * AtcClip::bytesPerMs);
   cancel_ = std::make_shared<std::atomic_bool>(false);
-  job_.setFuture(
-      QtConcurrent::run(pool(), [data, begin, path = model_, stop = cancel_] {
+  const auto origin = clip.startMs + clip.correction - audio_.offset();
+  auto context = capture(origin + begin, origin + end);
+  const auto catalogue =
+      QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
+      "/feeds.jsonl";
+  const float strength = qEnvironmentVariable("REDS_WHISPER_BOOST").toFloat();
+  const float opener = qEnvironmentVariable("REDS_WHISPER_OPENER").toFloat();
+  job_.setFuture(QtConcurrent::run(
+      pool(),
+      [data, begin, path = model_, stop = cancel_, context = std::move(context),
+       catalogue, strength, opener]() mutable {
         thread_local stt::Engine engine;
-        auto r = engine.decode(path, data, AtcClip::rate, *stop);
+        stt::loadLocalData(context, catalogue);
+        auto r = engine.decode(path, data, AtcClip::rate, *stop, context,
+                               strength, opener);
         for (auto& segment : r.segments) {
+          for (auto& token : segment.tokens) {
+            if (token.begin >= 0) token.begin += begin;
+            if (token.end >= 0) token.end += begin;
+          }
           segment.begin += begin;
           segment.end += begin;
         }
