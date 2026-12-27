@@ -62,8 +62,15 @@ FlightPlan flightPlan(const Fields& f) {
   p.ocr = f.value("ocr").toUpper().replace('_', ' ');
   p.direction = f.value("lld").toUpper();
   p.assignedBeacon = f.value("assignedBeaconCode");
-  p.primary = f.value("scratchPad1").toUpper();
-  p.secondary = f.value("scratchPad2").toUpper();
+  // A90 reports can contain a lone replacement character for a missing
+  // scratchpad or runway. A nonempty secondary would suppress altitude and
+  // display the second-scratchpad indicator even though no glyph is visible.
+  const auto optionalField = [&f](const QString& name) {
+    const auto value = f.value(name);
+    return value == QChar::ReplacementCharacter ? QString{} : value.toUpper();
+  };
+  p.primary = optionalField("scratchPad1");
+  p.secondary = optionalField("scratchPad2");
   p.aircraftType = f.value("acType").toUpper();
   p.category = f.value("category").toUpper();
   const auto dbi = f.value("dbi");
@@ -81,7 +88,7 @@ FlightPlan flightPlan(const Fields& f) {
       p.indicators |= indicators.value(token.trimmed().toUpper());
   }
   p.rules = f.value("rawFlightRules").toUpper();
-  p.runway = f.value("runway").toUpper();
+  p.runway = optionalField("runway");
   p.flightRules =
       f.value("flightRules").toUpper().replace('_', ' ').replace('-', ' ');
   // The normalized rule controls eligibility. Preserve the adapted raw

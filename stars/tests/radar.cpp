@@ -1971,6 +1971,32 @@ class RadarTest : public QObject {
     QCOMPARE(symbol("4321"), "*");
   }
 
+  void missingScratchpad() {
+    // A90, RPA5633, 2026-12-25 20:10:23Z. The second scratchpad and
+    // runway both contained a single Unicode replacement character.
+    const auto reports = net::parseTrackReports(
+        "<TATrackAndFlightPlan><src>A90</src><record>"
+        "<track><trackNum>2658</trackNum><pseudo>0</pseudo>"
+        "<reportedAltitude>7800</reportedAltitude></track>"
+        "<flightPlan><sfpn>1404</sfpn><cps>1M</cps><acid>RPA5633</acid>"
+        "<scratchPad2>&#xFFFD;</scratchPad2><runway>&#xFFFD;</runway>"
+        "<acType>E75S</acType><flightRules>IFR</flightRules>"
+        "</flightPlan></record></TATrackAndFlightPlan>",
+        "A90");
+    QCOMPARE(reports.size(), 1);
+    net::RadarTrack track;
+    track.report = reports.first();
+    track.owner = "1M";
+    QVERIFY(track.report.plan);
+    for (const int ms : {2500, 5500}) {
+      const auto block = datablock(track, "1M", {"1M"}, {}, colors::tcw, false,
+                                   false, false, ms);
+      QCOMPARE(block.rows[3], "078 E75S ");
+    }
+    QVERIFY(track.report.plan->secondary.isEmpty());
+    QVERIFY(track.report.plan->runway.isEmpty());
+  }
+
   void recordedIndicators() {
     const auto block = [](QString dbi, int ms = 500, bool full = true) {
       const auto xml =
