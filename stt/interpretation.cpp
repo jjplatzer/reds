@@ -226,6 +226,68 @@ QList<Word> normalize(const QString& raw) {
   return out;
 }
 
+QString caption(const QString& raw, const Interpretation& parsed,
+                const QList<Token>& tokens, float threshold) {
+  const QString marker = "[unintelligible]";
+  if (parsed.words.isEmpty() || parsed.flags.contains("possible_silence"))
+    return marker;
+
+  // Byte offsets survive UTF-8 token splits. Do not mask an arbitrary
+  // substring if the decoder's token stream doesn't reconstruct the text.
+  QByteArray bytes;
+  for (const auto& token : tokens) bytes += token.bytes;
+  if (tokens.isEmpty() || bytes != raw.toUtf8()) return marker;
+
+  QString result;
+  qsizetype cursor = 0;
+  bool masked = false;
+  for (qsizetype i = 0; i < parsed.words.size();) {
+    auto word = parsed.words[i++];
+    // Keep contractions, runway suffixes and split decimal groups intact.
+    while (i < parsed.words.size()) {
+      const auto& next = parsed.words[i];
+      const auto gap = raw.mid(word.end, next.begin - word.end);
+      if (!gap.isEmpty() && gap != "'" && gap != "-" &&
+          !(gap == "." && word.text.back().isDigit() &&
+            next.text.front().isDigit()))
+        break;
+      word.text += next.text;
+      word.end = next.end;
+      ++i;
+    }
+    // Preserve a whole spoken number or frequency as one unit.
+    const bool value =
+        std::ranges::any_of(word.text, [](QChar c) { return c.isDigit(); }) ||
+        std::ranges::any_of(parsed.fields, [&](const Field& field) {
+          return (field.kind == Kind::Callsign || field.kind == Kind::Fix ||
+                  field.kind == Kind::Runway) &&
+                 field.begin <= word.begin && word.end <= field.end;
+        });
+    const auto first = raw.left(word.begin).toUtf8().size();
+    const auto end = raw.left(word.end).toUtf8().size();
+    const float minimum = value ? std::min(1.0f, threshold * 2) : threshold;
+    qsizetype offset = 0;
+    bool weak = false;
+    for (const auto& token : tokens) {
+      const auto begin = offset;
+      offset += token.bytes.size();
+      if (begin >= end) break;
+      if (offset > first && !(token.probability >= minimum)) {
+        weak = true;
+        break;
+      }
+    }
+    if (!weak || !masked) {
+      result += raw.mid(cursor, word.begin - cursor);
+      result += weak ? marker : raw.mid(word.begin, word.end - word.begin);
+    }
+    cursor = word.end;
+    masked = weak;
+  }
+  result += raw.mid(cursor);
+  return result.simplified();
+}
+
 QString Interpretation::normalized() const {
   QStringList parts;
   for (const auto& word : words) parts.append(word.text);

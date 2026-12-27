@@ -28,6 +28,8 @@ def wav(pcm):
 
 def messages(qwen, audio, hints, draft, variant="audio"):
     prompt = "US air traffic control radio communication in English."
+    if variant == "english":
+        prompt = "English"
     if not qwen:
         prompt += (
             " Transcribe the audio verbatim."
@@ -111,13 +113,30 @@ def prepare(args, valid, rows):
     return audio
 
 
+def qwen_drafts(path, valid):
+    drafts = benchmark.read_run(path, valid)
+    if any(
+        "qwen3-asr" not in d["model"].lower() or d["variant"] != "audio" or d["shown"]
+        for d in drafts.values()
+    ):
+        raise ValueError("Expected audio-only Qwen drafts")
+    return drafts
+
+
 def run(args):
     valid = benchmark.validation(args.snapshot)
     rows = benchmark.read_run(args.baseline, valid)
     audio = prepare(args, valid, rows)
     model = request(args.port, "models")["data"][0]["id"]
     qwen = "qwen3-asr" in model.lower()
-    variants = args.variants or (*VARIANTS, "bare" if qwen else "text")
+    variants = args.variants or (("audio", "bare") if qwen else ("audio", "draft"))
+    drafts = None
+    if "qwen-draft" in variants:
+        if qwen or not args.qwen_draft:
+            raise ValueError("Provide --qwen-draft to an instruction model")
+        drafts = qwen_drafts(args.qwen_draft, valid)
+    if "english" in variants and not qwen:
+        raise ValueError("English control requires Qwen3-ASR")
     if not qwen and "bare" in variants:
         raise ValueError("Bare audio is for Qwen3-ASR")
     if qwen and set(variants).intersection({"text", "short", "text-draft"}):
@@ -135,6 +154,8 @@ def run(args):
                 draft = ""
                 if variant in ("draft", "both", "text", "text-draft"):
                     draft = " ".join(s[2] for s in row["segments"])
+                if variant == "qwen-draft":
+                    draft = drafts[key]["text"]
                 inputs = messages(
                     qwen,
                     None if variant in ("text", "text-draft") else wav(pcm),
@@ -150,6 +171,8 @@ def run(args):
                         model=model,
                         messages=inputs,
                         temperature=0,
+                        logprobs=True,
+                        top_logprobs=1,
                         seed=42,
                         max_tokens=96,
                     ),
@@ -167,6 +190,13 @@ def run(args):
                     shown=shown,
                     seconds=elapsed,
                     duration=len(pcm) / 32000,
+                    tokens=[
+                        (t["token"], t["logprob"])
+                        for t in choice["logprobs"]["content"]
+                    ],
+                    prefix=(
+                        choice["message"].get("reasoning_content", "") if qwen else ""
+                    ),
                     finish=choice["finish_reason"],
                     raw=raw,
                     text=text.strip(),
@@ -182,11 +212,20 @@ if __name__ == "__main__":
     parser.add_argument("audio", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--context", type=Path, default=Path("build/stars/atc_context"))
+    parser.add_argument("--qwen-draft", type=Path)
     parser.add_argument("--limit", type=int, choices=(10, 20, 30), default=20)
     parser.add_argument("--port", type=int, default=18765)
     parser.add_argument(
         "--variants",
         nargs="+",
-        choices=(*VARIANTS, "bare", "text", "short", "text-draft"),
+        choices=(
+            *VARIANTS,
+            "qwen-draft",
+            "english",
+            "bare",
+            "text",
+            "short",
+            "text-draft",
+        ),
     )
     run(parser.parse_args())

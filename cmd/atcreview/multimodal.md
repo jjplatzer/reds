@@ -31,6 +31,8 @@ python3 cmd/atcreview/audio_score.py "$SNAPSHOT" build/run-0.jsonl \
     "build/$NAME"/*.jsonl > "build/$NAME-scores.jsonl"
 ```
 
+By default Qwen runs audio and bare, and Gemma runs audio and draft.
+Radar prompts and decoys are explicit experimental controls only.
 Each variant writes a new file. Use a fresh directory for a new run or
 `--variants` to run a subset. Stop the server before switching models.
 The client only connects to loopback, ignores proxy settings and refuses
@@ -43,6 +45,8 @@ redirects. Review labels are excluded from model inputs.
 | draft | Audio, prompt and saved Whisper text |
 | both | Audio, prompt, context and draft |
 | decoy | Same as context with shifted flight numbers absent from the candidate list |
+| english | Qwen with only the word English in the system message |
+| qwen-draft | Gemma with audio and a matched Qwen audio-only draft |
 | bare | Qwen only, audio with empty system message |
 | short | Optional Gemma control, audio before a one-line instruction |
 | text-draft | Optional Gemma control, draft without audio or radar hints |
@@ -69,10 +73,41 @@ reference. `suspect_prompt_calls` narrows this to callsigns actually shown.
 Inspect the reported phrases manually. This screen can miss invented
 values outside the list and flag aliases or labeling mistakes.
 Field counts use automatically parsed reference values. The native parser
-runs once on literal text and once with radar evidence. The audio model
-supplies no token probabilities or timestamps.
+runs once on literal text and once with radar evidence. New runs retain token log probabilities for the coverage sweep.
+No word timestamps are inferred.
 
 `rtf` is total request seconds divided by total audio seconds. Values below
 one are faster than playback. Timings exclude server startup, context
 preparation, and generating any Whisper drafts. The saved Whisper timings
 come from stt_check and may include initialization.
+
+## Coverage sweep
+
+With the Qwen server running, capture the audio-only inputs. Switch to
+Gemma for the second command. The remaining commands run offline with
+the rebuilt stt_check. Use a fresh output directory for each experiment.
+
+```sh
+python3 cmd/atcreview/multimodal.py "$SNAPSHOT" build/run-0.jsonl \
+    build/validation build/qwen --variants audio english
+python3 cmd/atcreview/multimodal.py "$SNAPSHOT" build/run-0.jsonl \
+    build/validation build/gemma --variants qwen-draft \
+    --qwen-draft build/qwen/audio.jsonl
+python3 cmd/atcreview/abstention.py "$SNAPSHOT" build/run-0.jsonl
+python3 cmd/atcreview/abstention.py "$SNAPSHOT" build/run-0.jsonl \
+    --trial build/gemma/qwen-draft.jsonl --qwen-draft build/qwen/audio.jsonl
+```
+
+This prints private captions followed by totals for the raw run and five
+thresholds. `covered_wer` excludes clips with any abstention. Always report
+`coverage` alongside it. `wer` removes the marker but still charges for
+missing words across the whole split. `value_precision` compares normalized
+digit-bearing values as multisets per clip. It ignores order and field type,
+so it can overstate accuracy. Report emitted and unmatched counts as well.
+Undefined ratios are null.
+
+The offline trial gate also rejects truncated responses, empty output and
+known prompt echoes in either stage. This catches some confident errors
+but cannot identify arbitrary invented speech. Raw predictions remain
+available for comparison. Runs created before log probability capture
+can still use audio_score.py but need fresh inference for this sweep.

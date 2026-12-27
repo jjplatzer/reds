@@ -10,6 +10,30 @@ using namespace stars::stt;
 void require(bool ok, const char* message) {
   if (!ok) throw std::runtime_error(message);
 }
+void testCaptions() {
+  const QString raw = " Contact tower one two four point five, good day.";
+  QList<Token> tokens{{1, " Contact tower one two", 0.8f, 0, 0, 0},
+                      {2, " four", 0.08f, 0, 0, 0},
+                      {3, " point five, good day.", 0.8f, 0, 0, 0}};
+  const auto parsed = interpret(raw, {}, tokens);
+  require(caption(raw, parsed, tokens) ==
+              "Contact tower [unintelligible], good day.",
+          "Mask complete frequency");
+  require(caption(raw, parsed, tokens, 0.02f) == raw.simplified(),
+          "Threshold sweep");
+  require(caption(raw, interpret(raw, {}, tokens, 0.95f), tokens) ==
+              "[unintelligible]",
+          "Silence");
+  require(caption("I'm here", interpret("I'm here", {}),
+                  {{1, "I", 0.01f, -4, 0, 0}, {2, "'m here", 0.9f, 0, 0, 0}}) ==
+              "[unintelligible] here",
+          "No dangling contraction");
+  tokens.first().bytes = "unrelated";
+  require(caption(raw, parsed, tokens) == "[unintelligible]", "Misalignment");
+  require(caption("-", interpret("-", {}), {}) == "[unintelligible]",
+          "No words");
+}
+
 void testInstructions() {
   const QString raw =
       "United four five one zero, turn left heading zero niner zero, descend "
@@ -133,6 +157,7 @@ void testContext() {
 int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
   try {
+    testCaptions();
     testInstructions();
     testEdits();
     testBoundaryCases();

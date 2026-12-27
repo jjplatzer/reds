@@ -97,8 +97,16 @@ int replay(const QString& path) {
       }
       const auto raw = entry["raw"].toString();
       const auto silence = float(entry["noSpeech"].toDouble());
-      entry["interpretation"] =
-          describe(interpret(raw, context, tokens, silence));
+      const auto parsed = interpret(raw, context, tokens, silence);
+      entry["interpretation"] = describe(parsed);
+      if (!tokens.isEmpty()) {
+        QJsonObject captions;
+        for (const float threshold :
+             {kCaptionThreshold, 0.1f, 0.2f, 0.3f, 0.4f})
+          captions[QString::number(threshold)] =
+              caption(raw, parsed, tokens, threshold);
+        entry["captions"] = captions;
+      }
       entry["literal"] = describe(interpret(raw, {}, tokens, silence));
       updated.append(entry);
     }

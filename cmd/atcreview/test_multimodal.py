@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 import wave
 
+import abstention
 import audio_score
 import candidates
 import multimodal
@@ -85,7 +86,13 @@ class AudioTest(unittest.TestCase):
                 )
             )
             response = dict(
-                choices=[dict(message=dict(content="Hello"), finish_reason="stop")]
+                choices=[
+                    dict(
+                        message=dict(content="Hello"),
+                        finish_reason="stop",
+                        logprobs=dict(content=[dict(token="Hello", logprob=-0.1)]),
+                    )
+                ]
             )
             request.side_effect = [dict(data=[dict(id="gemma")])] + [response] * 7
             multimodal.run(args)
@@ -110,6 +117,27 @@ class AudioTest(unittest.TestCase):
                     with wave.open(io.BytesIO(data)) as file:
                         self.assertEqual(file.getframerate(), 16000)
                         self.assertEqual(file.readframes(1600), pcm)
+            draft = root / "qwen.jsonl"
+            args.qwen_draft = draft
+            args.variants = ["qwen-draft"]
+            record = dict(
+                path=path.name,
+                text="QWEN",
+                model="Qwen3-ASR",
+                variant="audio",
+                shown=[],
+            )
+            draft.write_text(json.dumps(record))
+            request.side_effect = [dict(data=[dict(id="gemma")]), response]
+            multimodal.run(args)
+            prompt = request.call_args.args[2]["messages"][0]["content"][0]["text"]
+            self.assertIn("QWEN", prompt)
+            self.assertNotIn("DRAFT", prompt)
+            self.assertNotIn("Delta 123", prompt)
+            draft.write_text(json.dumps(dict(record, variant="context")))
+            request.side_effect = [dict(data=[dict(id="gemma")])]
+            with self.assertRaisesRegex(ValueError, "audio-only"):
+                multimodal.run(args)
             request.reset_mock()
             path.write_bytes(b"other")
             with self.assertRaises(ValueError):
@@ -149,4 +177,37 @@ class AudioTest(unittest.TestCase):
         short = multimodal.messages(False, "clip", "", "", "short")
         self.assertEqual(
             [x["type"] for x in short[0]["content"]], ["input_audio", "text"]
+        )
+
+    def test_selective_scores(self):
+        omitted = abstention.counts(
+            "contact tower 119.2", "contact tower [unintelligible]"
+        )
+        self.assertEqual(omitted["errors"], 2)
+        self.assertIsNone(abstention.summarize(omitted)["covered_wer"])
+        self.assertIsNone(abstention.summarize(omitted)["value_precision"])
+        other = abstention.counts("contact 119.2", "contact 119.3")
+        total = abstention.summarize(omitted + other)
+        self.assertEqual(total["coverage"], 0.5)
+        self.assertEqual(total["unmatched_values"], 1)
+        self.assertAlmostEqual(total["covered_wer"], 1 / 3)
+        self.assertEqual(total["value_precision"], 0)
+
+    def test_confidence_alignment(self):
+        row = dict(
+            raw="Test",
+            tokens=[("language", -1), ("<asr_text>", -2), ("Test", -0.5), ("", -1)],
+        )
+        tokens = abstention.evidence(row)
+        self.assertEqual(len(tokens), 1)
+        self.assertEqual(tokens[0]["text"], "Test")
+        with self.assertRaises(ValueError):
+            abstention.evidence(dict(row, raw="wrong"))
+        self.assertTrue(
+            abstention.rejected(
+                dict(text="US air traffic control radio communication.", finish="stop")
+            )
+        )
+        self.assertFalse(
+            abstention.rejected(dict(text="Delta 123 good day", finish="stop"))
         )

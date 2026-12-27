@@ -35,19 +35,21 @@ def metrics(reference, hypothesis):
     return result
 
 
-def replay(binary, baseline, run):
-    # A clip-level transcript has no token probabilities or word timestamps.
+def replay(binary, baseline, run, token_reader=None):
+    # Only the confidence sweep needs model probabilities. Timing is clip-level.
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "clips.jsonl"
         with path.open("w") as file:
             for key, row in run.items():
                 source = baseline[key]
-                text = row["text"]
+                text = row["raw"] if token_reader else row["text"]
                 clip = dict(
                     path=source["path"],
                     startMs=source["startMs"],
                     segments=[[0, round(row["duration"] * 1000), text]],
-                    diagnostics=[dict(raw=text, tokens=[])],
+                    diagnostics=[
+                        dict(raw=text, tokens=token_reader(row) if token_reader else [])
+                    ],
                 )
                 print(json.dumps(clip), file=file)
         output = subprocess.check_output([str(binary), "--replay", str(path)])

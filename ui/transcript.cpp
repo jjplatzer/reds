@@ -255,6 +255,8 @@ void Transcript::update() {
     for (const auto& segment : it.value()) {
       if (segment.begin <= time && time < segment.end) {
         text = segment.text;
+        // Hints and tooltips may otherwise reveal a withheld guess.
+        if (text.contains("[unintelligible]")) break;
         const auto suggestion = segment.interpretation.summary();
         details = segment.interpretation.flags;
         for (const auto& field : segment.interpretation.fields) {
@@ -302,6 +304,8 @@ void Transcript::update() {
         auto r = engine.decode(path, data, AtcClip::rate, *stop, context,
                                strength, opener);
         for (auto& segment : r.segments) {
+          segment.text =
+              stt::caption(segment.raw, segment.interpretation, segment.tokens);
           for (auto& token : segment.tokens) {
             if (token.begin >= 0) token.begin += begin;
             if (token.end >= 0) token.end += begin;

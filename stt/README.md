@@ -221,3 +221,18 @@ All three runs matched 4 of 26 distinct reference candidate phrases counted
 per clip and 2 of 31 strict numeric sequences. No change in text means these
 runs provide little evidence about false insertions when a boost does change
 a decision. Both boosts remain disabled by default.
+
+### Uncertain captions
+
+REDS keeps the decoder output intact for evaluation. During playback it
+displays `[unintelligible]` for words with a token probability below 0.05.
+The threshold doubles for numbers and parsed callsign, fix and runway
+spans. A spoken frequency is masked as a unit. The display suppresses
+suggestions and field tooltips for partially masked segments so they do
+not reveal the withheld guess. A segment with no recognized words, missing
+or unaligned token evidence, or no-speech probability above 0.6 gets a
+single marker. Gaps without a decoder segment stay empty.
+
+These cutoffs are experimental. A confident transcription can still be
+wrong. See the [coverage sweep](../cmd/atcreview/multimodal.md#coverage-sweep)
+for measuring this trade-off before changing the defaults.

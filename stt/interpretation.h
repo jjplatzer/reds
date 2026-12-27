@@ -46,6 +46,12 @@ struct Interpretation {
   QString summary() const;
 };
 
+// Display only. Keep the original text and evidence for scoring and review.
+inline constexpr float kCaptionThreshold = 0.05f;
+QString caption(const QString& raw, const Interpretation& parsed,
+                const QList<Token>& tokens,
+                float threshold = kCaptionThreshold);
+
 QString kindName(Kind kind);
 QList<Word> normalize(const QString& raw);
 Interpretation interpret(const QString& raw, const Context& context,
