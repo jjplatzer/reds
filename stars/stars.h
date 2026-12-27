@@ -448,6 +448,8 @@ class STARSPane {
   QString positionFacility_, facility_, artcc_, tcp_;
   QStringList subsetSymbols_;
   QSet<QString> localTCPs_;
+  QSet<QString> secondaryTriangleAirports_;
+  bool secondaryTriangleAllAirports_{};
   bool automaticConsolidation_ = false;
   QMap<QString, QString> consolidationParents_;
   QString consolidationLine_;

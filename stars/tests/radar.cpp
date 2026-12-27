@@ -1991,10 +1991,16 @@ class RadarTest : public QObject {
       track.owner = "1M";
       return track;
     };
-    const auto line = [](const net::RadarTrack& track, int ms = 5500) {
-      return datablock(track, "1M", {"1M"}, {}, colors::tcw, false, false,
-                       false, ms)
-          .rows[3];
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto line = [&](const QString& site, const net::RadarTrack& track,
+                          int ms = 5500) {
+      const auto config = parseJson(
+          readCompressedResource(":/resources/config/" + site + ".json.zst"));
+      STARSPane pane(config, "", "1M");
+      net::TaisCache cache(site, {directory.path(), {}});
+      pane.updateTraffic(cache, 72000000 + ms);
+      return pane.trackDatablock(track).rows[3];
     };
     const QString missing = "&#xFFFD;";
     const auto arrival = parse("A90", "BOS", "A", missing, missing);
@@ -2002,13 +2008,19 @@ class RadarTest : public QObject {
     QVERIFY(arrival.report.plan->secondary.isEmpty());
     QVERIFY(arrival.report.plan->runway.isEmpty());
     const auto triangle = QString(QChar(0x80)) + "  +E75S ";
-    QCOMPARE(line(arrival, 2500), triangle);
-    QCOMPARE(line(arrival), triangle);
-    QCOMPARE(line(parse("A90", "BOS", "A", missing, "")), "078 E75S ");
-    QCOMPARE(line(parse("A90", "BOS", "D", missing, missing)), "078 E75S ");
-    QCOMPARE(line(parse("A90", "MHT", "A", missing, missing)), "078 E75S ");
-    QCOMPARE(line(parse("N90", "BOS", "A", missing, missing)), "078 E75S ");
-    QCOMPARE(line(parse("N90", "JFK", "A", "Δ", "")), triangle);
+    QCOMPARE(line("A90", arrival, 2500), triangle);
+    QCOMPARE(line("A90", arrival), triangle);
+    QCOMPARE(line("A90", parse("A90", "BOS", "A", missing, "")), "078 E75S ");
+    QCOMPARE(line("A90", parse("A90", "BOS", "D", missing, missing)),
+             "078 E75S ");
+    QCOMPARE(line("A90", parse("A90", "MHT", "A", missing, missing)),
+             "078 E75S ");
+    QCOMPARE(line("N90", parse("N90", "BOS", "A", missing, missing)),
+             "078 E75S ");
+    QCOMPARE(line("N90", parse("N90", "JFK", "A", "Δ", "")), triangle);
+    QCOMPARE(line("CVG", parse("CVG", "CVG", "A", missing, missing)), triangle);
+    QCOMPARE(line("CVG", parse("CVG", "CVG", "A", "ILS", "R27")), "ILS+E75S ");
+    QCOMPARE(line("CVG", parse("CVG", "CVG", "A", "", "18L")), "078 E75S ");
   }
 
   void recordedIndicators() {

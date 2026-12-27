@@ -34,6 +34,12 @@ bool STARSPane::spcAcknowledged(const net::RadarTrack& track) const {
 Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
   const auto& report = track.report;
   SlewDisplay display;
+  if (report.plan && report.plan->pairedScratchpadRunwayReplacement &&
+      report.plan->type == "A" && !report.plan->airport.isEmpty()) {
+    display.inferredSecondaryTriangle =
+        secondaryTriangleAllAirports_ ||
+        secondaryTriangleAirports_.contains(report.plan->airport);
+  }
   if (const auto ack = alertSite_->indicatorAcks.constFind(report.number);
       ack != alertSite_->indicatorAcks.cend())
     display.indicatorsAcknowledged = ack->applies(track, trafficMs_);

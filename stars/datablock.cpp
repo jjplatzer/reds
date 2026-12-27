@@ -230,7 +230,7 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   if (accepted && ms < t.acceptedMs + 5000 && localTCPs.contains(t.owner))
     handoff = t.owner.right(1);
   if ((phase == 3 || (phase == 2 && primary.isEmpty())) &&
-      (!p->secondary.isEmpty() || p->inferredSecondaryTriangle)) {
+      (!p->secondary.isEmpty() || slew.inferredSecondaryTriangle)) {
     left = p->secondary.isEmpty() ? QString(QChar(0x80))
                                   : scratchpadGlyphs(p->secondary);
     handoff = "+";
