@@ -46,6 +46,7 @@ struct Interpretation {
   QStringList flags;
   QString facilityNotice;
   QString replacementCallsign;
+  QStringList callsignAlternatives;
   // Only replace an intact leading callsign after confidence masking.
   QString displayText(const QString& raw, const QString& gated) const;
   QString normalized() const;
@@ -58,6 +59,8 @@ QString caption(const QString& raw, const Interpretation& parsed,
                 const QList<Token>& tokens,
                 float threshold = kCaptionThreshold);
 
+// Return a single climb or descent value for an acoustic cross-check.
+QString altitudeReading(const Interpretation& parsed, bool flagged);
 QString kindName(Kind kind);
 QList<Word> normalize(const QString& raw);
 Interpretation interpret(const QString& raw, const Context& context,

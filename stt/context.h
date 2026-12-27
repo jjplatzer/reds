@@ -41,6 +41,7 @@ struct Match {
   const Aircraft* plane{};
   bool inferred{};
   QString issue, replacement;
+  QStringList alternatives;
   qsizetype begin{}, end{};
 };
 Match identify(const QString& normalized, const Context& context);

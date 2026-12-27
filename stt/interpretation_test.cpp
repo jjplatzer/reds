@@ -232,6 +232,51 @@ void testLocalEvidence() {
   require(interpret("Boeing 614", context).summary() == "BOE614",
           "Confirmed operator wins");
 }
+void testSnapshotCorrections() {
+  Context context;
+  context.aircraft = {{"", "MXY1411", {}},
+                      {"", "DLH411", {}},
+                      {"", "EJA312", {}},
+                      {"", "JBU614", {}}};
+  require(interpret("MXY1411, turn left", context).replacementCallsign ==
+              "Moxy 1411",
+          "Expand radar designator");
+  const auto partial = interpret("Q411, turn left heading 300", context);
+  require(partial.replacementCallsign.isEmpty() &&
+              partial.summary().contains("Moxy 1411 (MXY1411)") &&
+              partial.summary().contains("Lufthansa 411 (DLH411)") &&
+              !partial.summary().contains("Q411"),
+          "Partial operator is ambiguous");
+  const QString raw = "Jetstar 3812, Newark Approach";
+  for (const auto& text : {raw, QString("Jet 3812, Newark Approach")})
+    require(interpret(text, context).displayText(text, text) ==
+                "Execjet 312, Newark Approach",
+            "Related operator and inserted digit");
+  require(interpret("United 3812", context).replacementCallsign.isEmpty(),
+          "Unrelated operator");
+  const QString bare = "614, New York Approach, descend to 18,400";
+  const auto parsed = interpret(bare, context);
+  require(parsed.displayText(bare, bare) ==
+                  "JetBlue 614, New York Approach, descend to 18,400" &&
+              altitudeReading(parsed, true) == "descend 18400 ft",
+          "Expand bare flight without altering altitude");
+  require(altitudeReading(interpret("descend maintaining 4000", context),
+                          false) == "descend 4000 ft" &&
+              altitudeReading(
+                  interpret("descend to 4000 climb to 6000", context), false)
+                  .isEmpty(),
+          "Single retry altitude");
+  context.allowCallsignCorrection = false;
+  require(interpret(raw, context).replacementCallsign.isEmpty(),
+          "Literal review");
+  context.allowCallsignCorrection = true;
+  context.aircraft.append({"", "JBU382", {}});
+  require(interpret(raw, context).replacementCallsign.isEmpty(),
+          "Two matching operator fragments");
+  context.aircraft.last().broadcast = "JST3812";
+  require(interpret(raw, context).summary() == "JST3812",
+          "Exact identity wins");
+}
 void testCoordination() {
   Context context;
   context.facility = "N90";
@@ -336,6 +381,7 @@ int main(int argc, char** argv) {
     testEdits();
     testBoundaryCases();
     testLocalEvidence();
+    testSnapshotCorrections();
     testCoordination();
     testContext();
   } catch (const std::exception& e) {

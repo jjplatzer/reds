@@ -255,8 +255,18 @@ void Transcript::update() {
   pending_ = range->begin;
   const auto begin = range->inputBegin;
   const auto end = range->inputEnd;
-  const auto data = pcm_.mid(begin * AtcClip::bytesPerMs,
-                             (end - begin) * AtcClip::bytesPerMs);
+  // Keep the extra audio local to this transmission, even on a busy channel.
+  const auto left = range == ranges_.cbegin() ? 0 : (range - 1)->end;
+  const auto right = range + 1 == ranges_.cend()
+                         ? pcm_.size() / AtcClip::bytesPerMs
+                         : (range + 1)->begin;
+  const auto window = [pcm = pcm_, left, right,
+                       speech = *range](qint64 padding) {
+    const auto start = std::max(left, speech.begin - padding);
+    const auto finish = std::min<qint64>(right, speech.end + padding);
+    return pcm.mid(start * AtcClip::bytesPerMs,
+                   (finish - start) * AtcClip::bytesPerMs);
+  };
   cancel_ = std::make_shared<std::atomic_bool>(false);
   const auto origin = clip.startMs + clip.correction - audio_.offset();
   auto context = capture(origin + begin, origin + end);
@@ -264,10 +274,11 @@ void Transcript::update() {
       QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
       "/feeds.jsonl";
   job_.setFuture(QtConcurrent::run(
-      pool(), [data, begin, path = model_, stop = cancel_,
+      pool(), [window, begin, path = model_, stop = cancel_,
                context = std::move(context), catalogue]() mutable {
         thread_local stt::Engine engine;
         stt::loadLocalData(context, catalogue);
+        const auto data = window(250);
         auto r = engine.decode(path, data, AtcClip::rate, *stop, context);
         for (auto& segment : r.segments) {
           const auto gated =
@@ -275,6 +286,37 @@ void Transcript::update() {
           segment.text = segment.interpretation.displayText(segment.raw, gated);
           if (segment.text != gated && gated.contains("[unintelligible]"))
             segment.text += tr(" · radar correction");
+          // Never substitute a disputed clearance. Two distinct wider
+          // windows must agree before showing an alternative.
+          const auto suspect =
+              stt::altitudeReading(segment.interpretation, true);
+          if (!suspect.isEmpty() &&
+              stt::altitudeReading(stt::interpret(gated, context), true) ==
+                  suspect) {
+            auto previous = data.size();
+            QString first;
+            for (const auto padding : {500, 750}) {
+              if (*stop) break;
+              const auto audio = window(padding);
+              if (audio.size() <= previous) break;
+              previous = audio.size();
+              const auto retry =
+                  engine.decode(path, audio, AtcClip::rate, *stop, context);
+              if (retry.segments.size() != 1) break;
+              const auto& candidate = retry.segments.first();
+              const auto caption = stt::caption(
+                  candidate.raw, candidate.interpretation, candidate.tokens);
+              const auto reading =
+                  stt::altitudeReading(stt::interpret(caption, context), false);
+              if (reading.isEmpty() ||
+                  reading.section(' ', 0, 0) != suspect.section(' ', 0, 0))
+                break;
+              if (first == reading)
+                segment.text +=
+                    tr("\nCheck audio · wider windows suggest %1").arg(reading);
+              first = reading;
+            }
+          }
           segment.begin += begin;
           segment.end += begin;
         }

@@ -23,12 +23,18 @@ to its absolute path. The projector must be in the same directory with
 
 ## Reading captions
 
-Captions follow detected speech intervals. The decoder receives up to 250 ms
+Captions follow detected speech intervals. The initial pass uses up to 250 ms
 of extra audio on each side, bounded by neighboring intervals. A confidence
 threshold of 0.2 (0.4 for interpreted values) masks uncertain spans with `[unintelligible]`.
 
+For a flagged climb or descent, the decoder can retry with 500 and 750 ms
+of padding, stopping at neighboring transmissions. If two distinct retries
+agree on a plausible altitude, the caption shows that alternative separately.
+Check the audio to resolve the discrepancy.
+
 The decoder receives no radar or facility lists. Post-processing can correct
-a leading callsign using the current radar snapshot. **Possible** shows
+a leading callsign using the current radar snapshot and spoken operator names.
+A clipped operator can yield several radar candidates without a correction. **Possible** shows
 additional interpretations. These estimates can be wrong, especially on
 overlapping or clipped transmissions. Check the recording before relying on
 a value. Captions never change radar tracks.

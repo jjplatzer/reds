@@ -17,6 +17,69 @@
 #include "util/resources.h"
 
 namespace stars::stt {
+namespace {
+QString spokenFlight(const QString& id) {
+  static const QRegularExpression airline(R"(^([A-Z]{3,4})([0-9]{1,4})$)");
+  const auto match = airline.match(id);
+  if (!match.hasMatch()) return {};
+  const auto code = match.captured(1);
+  auto name = aviation::airlineTelephony(code);
+  if (name.isEmpty() || !aviation::airlineDesignators(name).contains(code))
+    return {};
+  // FAA telephony is uppercase. Preserve familiar mixed-case spellings.
+  if (name == "BIGSTRIPE")
+    name = "BigStripe";
+  else if (name == "JETBLUE")
+    name = "JetBlue";
+  else {
+    name = name.toLower();
+    for (qsizetype i = 0; i < name.size(); ++i)
+      if (i == 0 || !name[i - 1].isLetter()) name[i] = name[i].toUpper();
+  }
+
+  return name + " " + match.captured(2);
+}
+
+bool consistent(const Aircraft& plane) {
+  return plane.plan.isEmpty() || plane.broadcast.isEmpty() ||
+         plane.plan == plane.broadcast;
+}
+
+// A four-digit readout can include a spurious interior digit. Require the
+// remaining digits in order and a shared spoken operator fragment. Do not
+// resolve a tie or override a complete flight number on another track.
+Match insertedDigit(const Context& context, const QString& spoken,
+                    const QString& number, qsizetype end) {
+  Match result;
+  if (number.size() != 4 || spoken.size() < 3 || spoken.contains(' '))
+    return {};
+  const auto first = number.left(1) + number.right(2);
+  const auto second = number.left(2) + number.right(1);
+  for (const auto& plane : context.aircraft) {
+    for (const auto& id : {plane.broadcast, plane.plan}) {
+      if (id.endsWith(number)) return {};
+      if (!id.endsWith(first) && !id.endsWith(second)) continue;
+      const auto name = spokenFlight(id);
+      if (name.isEmpty() || name.section(' ', -1).size() != 3) continue;
+      const auto operatorName = name.section(' ', 0, -2).toUpper();
+      bool related = false;
+      for (qsizetype i = 0; i + 3 <= spoken.size(); ++i)
+        if (operatorName.contains(spoken.mid(i, 3))) related = true;
+      if (!related) continue;
+      if (!consistent(plane) || plane.broadcast.isEmpty() ||
+          (result.plane && result.plane != &plane))
+        return {};
+      result.flight = id;
+      result.plane = &plane;
+      result.inferred = true;
+      result.replacement = name;
+      result.end = end;
+    }
+  }
+  return result;
+}
+}  // namespace
+
 Match identify(const QString& text, const Context& context) {
   const auto& aircraft = context.aircraft;
   static const QRegularExpression call(
@@ -43,12 +106,37 @@ Match identify(const QString& text, const Context& context) {
   }
   if (!m.hasMatch()) return {};
   const auto spoken = m.captured(1).trimmed(), number = m.captured(2);
-  const auto codes = aviation::airlineDesignators(spoken);
+  auto codes = aviation::airlineDesignators(spoken);
+  const bool designator =
+      spoken.size() == 3 && !aviation::airlineTelephony(spoken).isEmpty() &&
+      std::ranges::any_of(aircraft, [&](const Aircraft& plane) {
+        return plane.broadcast == spoken + number ||
+               plane.plan == spoken + number;
+      });
+  if (designator) codes = {spoken};
   const bool inferred = codes.isEmpty();
   static const QRegularExpression command(
       R"(\b(UNINTELLIGIBLE|CRUISE|CROSS|EXCEED|TURN|HEADING|MAINTAIN|DESCEND|CLIMB|SPEED|REDUCE|SQUAWK|CONTACT|RUNWAY|FLIGHT|LEVEL|KNOTS|FEET|MILES|THOUSAND|POINT|ALTIMETER|FREQUENCY|MONITOR|CORRECTION|CENTER|TOWER)\b)");
   static const QRegularExpression units(
       R"(^ *(KNOTS|FEET|MILES|THOUSAND|POINT|HUNDRED)\b)");
+  // A single letter may be a clipped operator. Show matching tracks
+  // separately, including flights with a missing leading digit.
+  if (spoken.size() == 1 && spoken != "N" && number.size() == 3 &&
+      m.capturedStart(1) == 0 && context.allowCallsignCorrection &&
+      !units.match(text.mid(m.capturedEnd())).hasMatch()) {
+    Match partial;
+    for (const auto& plane : aircraft) {
+      if (!consistent(plane)) continue;
+      const auto id = plane.broadcast.isEmpty() ? plane.plan : plane.broadcast;
+      if (!id.endsWith(number)) continue;
+      const auto name = spokenFlight(id);
+      if (!name.isEmpty()) partial.alternatives.append(name + " (" + id + ")");
+    }
+    partial.alternatives.removeDuplicates();
+    partial.alternatives.sort();
+    if (partial.alternatives.size() > 3) return {};
+    return partial;
+  }
   if (inferred &&
       (spoken.size() == 1 || number.size() < 3 ||
        aviation::knownTelephony(spoken) || command.match(spoken).hasMatch() ||
@@ -87,6 +175,23 @@ Match identify(const QString& text, const Context& context) {
     result.plane = nullptr;
     return result;
   }
+  if (context.allowCallsignCorrection && result.begin == 0 &&
+      !text.contains("UNINTELLIGIBLE")) {
+    if (!result.plane) {
+      const auto alternative =
+          insertedDigit(context, spoken, number, result.end);
+      if (alternative.plane) return alternative;
+    } else if (designator) {
+      result.replacement = spokenFlight(result.flight);
+    } else if (inferred && spoken.isEmpty() &&
+               result.plane->broadcast == result.flight) {
+      // Only expand a bare number before a facility greeting.
+      static const QRegularExpression greeting(
+          R"(^(?: [A-Z]+){1,3} (?:APPROACH|DEPARTURE|TOWER|CENTER)\b)");
+      if (greeting.match(text.mid(result.end)).hasMatch())
+        result.replacement = spokenFlight(result.flight);
+    }
+  }
   if (inferred &&
       (!result.plane || result.plane->broadcast != result.flight ||
        (!result.plane->plan.isEmpty() && result.plane->plan != result.flight)))
@@ -111,22 +216,8 @@ Match identify(const QString& text, const Context& context) {
       const auto digits =
           suffix(match->broadcast) && number.size() >= 3 ? number : expanded;
       if (digits.size() <= 4 && match->broadcast.endsWith(digits)) {
-        const auto code = match->broadcast.chopped(digits.size());
-        auto name = aviation::airlineTelephony(code);
-        if (name.isEmpty() ||
-            !aviation::airlineDesignators(name).contains(code))
-          return result;
-        // FAA telephony is uppercase. Preserve familiar mixed-case spellings.
-        if (name == "BIGSTRIPE")
-          name = "BigStripe";
-        else if (name == "JETBLUE")
-          name = "JetBlue";
-        else {
-          name = name.toLower();
-          for (qsizetype i = 0; i < name.size(); ++i)
-            if (i == 0 || !name[i - 1].isLetter()) name[i] = name[i].toUpper();
-        }
-        result.replacement = name + " " + digits;
+        result.replacement = spokenFlight(match->broadcast);
+        if (result.replacement.isEmpty()) return result;
         result.flight = match->broadcast;
         result.plane = match;
         result.inferred = true;

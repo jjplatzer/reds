@@ -383,9 +383,27 @@ QString Interpretation::displayText(const QString& raw,
          gated.mid(prefix.simplified().size());
 }
 
+QString altitudeReading(const Interpretation& parsed, bool flagged) {
+  QString reading;
+  for (const auto& field : parsed.fields) {
+    if (field.kind == Kind::Level) return {};
+    if (field.kind != Kind::Altitude) continue;
+    const auto direction = field.action.section(' ', 0, 0);
+    if (!reading.isEmpty() || field.superseded ||
+        (direction != "DESCEND" && direction != "CLIMB") ||
+        field.flags.contains("check_value") != flagged)
+      return {};
+    reading = direction.toLower() + " " + field.value + " ft";
+  }
+  return reading;
+}
+
 QString Interpretation::summary() const {
   QStringList parts;
   if (!facilityNotice.isEmpty()) parts.append(facilityNotice);
+  if (!callsignAlternatives.isEmpty())
+    parts.append("radar candidates: " + callsignAlternatives.join(" / ") +
+                 " ?");
   for (const auto& f : fields) {
     if (f.superseded) continue;
     if (f.flags.contains("no_radar_match")) continue;
@@ -443,6 +461,7 @@ Interpretation interpret(const QString& raw, const Context& context,
   };
   auto call = identify(text, context);
   result.replacementCallsign = call.replacement;
+  result.callsignAlternatives = call.alternatives;
   static const QRegularExpression registration(
       R"(^(N[1-9]\d{0,4}[A-Z]{0,2})\b|\b(N[1-9]\d{0,4}[A-Z]{0,2})$)");
   const auto tail = registration.match(text);
@@ -497,7 +516,7 @@ Interpretation interpret(const QString& raw, const Context& context,
       R"((?<fixcue>(?:AND|AT)(?= [A-Z]{3,12}(?: UH+| I M| AT)? MAINTAIN(?:ING)?(?: THE)? \d)|DIRECT|VIA|CROSS(?: AT)?|MILES FROM|AFTER PASSING|AFTER|KNOTS TO|DEPART(?= [A-Z]{3,12} HEADING)) (?!RUNWAY\b|SID\b|STAR\b)(?<fix>(?:(?:(?<=CROSS )|(?<=CROSS AT ))[A-Z]{3,12} (?!VOR\b|MAINTAIN\b|HEADING\b|SQUAWK\b|RUNWAY\b|SPEED\b|ALTIMETER\b)[A-Z]{3,12}(?= AT\b| \d{4,5}\b)|[A-Z]{3,12}))(?: VOR(?= AT))?|)"
       R"((?<radio>CHANGE TO MY FREQUENCY|DEPARTURE FREQUENCY|CONTACT|MONITOR) (?:(?!UNINTELLIGIBLE\b|HEADING\b|MAINTAIN\b|SQUAWK\b)[A-Z]+ ){0,4}(?<frequency>\d{3,4}\.\d{1,3})|)"
       R"(SQUAWK (?:CODE )?(?<squawk>\d{4})(?!\.)(?<ident> AND IDENT)?|ALTIMETER (?<altimeter>\d{4}|\d{2}\.\d{2})|)"
-      R"((?<instruction>(?:DESCEND|CLIMB) (?:AND MAINTAIN|TO REACH|TO LEAVE|TO)|MAINTAIN|CRUISE|AT OR ABOVE|AT OR BELOW|(?<crossing>AT))(?= (?:\d|FL))|)"
+      R"((?<instruction>(?:DESCEND|CLIMB) (?:AND MAINTAIN|MAINTAINING|MAINTAIN|TO REACH|TO LEAVE|TO)|MAINTAIN|CRUISE|AT OR ABOVE|AT OR BELOW|(?<crossing>AT))(?= (?:\d|FL))|)"
       R"((?:FLIGHT LEVEL |FL )(?<level>\d{2,3})|)"
       R"((?<adjust>REDUCE|INCREASE) SPEED (?:BY )?(?<delta>\d{1,3}) KNOTS|)"
       R"((?<speedcue>REDUCE SPEED TO|INCREASE SPEED TO|DO NOT EXCEED(?= \d{2,3} KNOTS)|SPEED(?: TO)?) (?<speed>\d{2,3})(?!\.)|)"
