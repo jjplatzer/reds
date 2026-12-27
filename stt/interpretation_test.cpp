@@ -192,6 +192,41 @@ void testBoundaryCases() {
   require(noFix.fields.isEmpty() && noFix.flags.contains("unresolved_fix"),
           "Partial route");
 }
+void testLocalEvidence() {
+  Context context;
+  context.facility = "N90";
+  context.airport = "KBDR";
+  context.aircraft = {{"", "JBU614", {}}};
+  loadLocalData(context, {});
+  const auto foreign = interpret(
+      "36L South Florida Approach, good evening, the ICAO code is 300.",
+      context);
+  require(foreign.flags.contains("facility_mismatch") &&
+              foreign.summary().contains("New York Approach") &&
+              !foreign.summary().contains("300"),
+          "Flag foreign greeting without guessing pressure");
+  for (const auto& text : {"36HF New York Approach, good evening",
+                           "JetBlue 614 Newark Approach good evening",
+                           "Contact South Florida Approach, good evening",
+                           "Cleared visual approach good evening"})
+    require(interpret(text, context).facilityNotice.isEmpty(),
+            "Local or transfer");
+  const auto wrong =
+      interpret("Boeing 614, you can approach, you up?", context);
+  require(wrong.fields.size() == 1 && wrong.fields.first().value == "BOE614" &&
+              wrong.fields.first().flags.contains("no_radar_match") &&
+              !wrong.summary().contains("BOE614") &&
+              wrong.summary().contains("JBU614 (JETBLUE 614)"),
+          "Separate literal telephony from radar");
+  require(!hint("Boeing 614", context).contains("BOE614"),
+          "No dictionary-only radar hint");
+  context.aircraft.append({"", "AAL614", {}});
+  require(interpret("Boeing 614", context).summary().isEmpty(),
+          "Ambiguous number");
+  context.aircraft.append({"", "BOE614", {}});
+  require(interpret("Boeing 614", context).summary() == "BOE614",
+          "Confirmed operator wins");
+}
 void testCoordination() {
   Context context;
   context.facility = "N90";
@@ -282,6 +317,7 @@ int main(int argc, char** argv) {
     testPhraseology();
     testEdits();
     testBoundaryCases();
+    testLocalEvidence();
     testCoordination();
     testContext();
   } catch (const std::exception& e) {

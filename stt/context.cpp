@@ -93,9 +93,9 @@ Match identify(const QString& text, const Context& context) {
     return {};
   if (!result.plane && candidates.size() == 1) {
     result.flight = candidates.first();
-    // A decoder may collapse a repeated leading digit. A suffix alone
-    // cannot overturn explicit telephony or supply a track for fix ranking.
-    if (result.begin == 0 && (number.size() == 2 || number.size() == 3) &&
+    // Keep contradicting radar evidence separate. A suffix alone cannot
+    // overturn explicit telephony or supply a track for fix ranking.
+    if (result.begin == 0 && number.size() >= 2 &&
         !text.contains("UNINTELLIGIBLE")) {
       const Aircraft* match = nullptr;
       for (const auto& plane : aircraft) {
@@ -105,13 +105,17 @@ Match identify(const QString& text, const Context& context) {
           return result;
         match = &plane;
       }
+      if (!match) return result;
+      // Require a complete flight number or one collapsed leading repeat.
       const auto expanded = number.left(1) + number;
-      if (match && match->broadcast.endsWith(expanded)) {
-        const auto code = match->broadcast.chopped(expanded.size());
+      const auto digits =
+          suffix(match->broadcast) && number.size() >= 3 ? number : expanded;
+      if (digits.size() <= 4 && match->broadcast.endsWith(digits)) {
+        const auto code = match->broadcast.chopped(digits.size());
         const auto name = aviation::airlineTelephony(code);
         if (!name.isEmpty())
           result.radarAlternative =
-              match->broadcast + " (" + name + " " + expanded + ")";
+              match->broadcast + " (" + name + " " + digits + ")";
       }
     }
   }
@@ -200,8 +204,13 @@ QString hint(QString text, const Context& context) {
   QStringList hints;
   const auto parsed = interpret(text, context);
   for (const auto& field : parsed.fields) {
-    if (!field.superseded &&
-        (field.kind == Kind::Callsign || field.flags.contains("inferred_fix")))
+    if (field.superseded) continue;
+    if (field.flags.contains("no_radar_match")) {
+      if (!parsed.radarAlternative.isEmpty())
+        hints.append("radar alternative " + parsed.radarAlternative + " ?");
+      continue;
+    }
+    if (field.kind == Kind::Callsign || field.flags.contains("inferred_fix"))
       hints.append(field.value);
   }
   return hints.join(" · ");
@@ -209,11 +218,21 @@ QString hint(QString text, const Context& context) {
 
 void loadLocalData(Context& context, const QString& catalogue) {
   context.coordinationFixes.clear();
+  context.radioNames.clear();
   const auto path = ":/resources/config/" + context.facility + ".json.zst";
   if (QFile::exists(path)) {
     try {
       const auto data =
           QJsonDocument::fromJson(util::readCompressedResource(path));
+      for (const auto& entry : data["positions"].toArray()) {
+        const auto row = entry.toObject();
+        if (row["facility"].toString() != context.facility) continue;
+        const auto name =
+            row["position"].toObject()["radioName"].toString().simplified();
+        if (!name.isEmpty() &&
+            !context.radioNames.contains(name, Qt::CaseInsensitive))
+          context.radioNames.append(name);
+      }
       const auto routes = data["starsConfiguration"]
                               .toObject()["routeBasedCoordinations"]
                               .toArray();

@@ -20,6 +20,7 @@ struct Context {
   QList<aviation::ProcedureBranch> routes;
   QStringList frequencies;
   QStringList coordinationFixes;
+  QStringList radioNames;
 };
 
 // Call on the worker before decoding. Missing optional data leaves audio

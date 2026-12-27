@@ -6,6 +6,27 @@
 
 namespace stars::stt {
 namespace {
+// Check only a facility identifying itself in a greeting. A transfer can
+// legitimately mention a controller outside the receiving facility.
+QString greetingNotice(const QString& text, const Context& context) {
+  if (context.radioNames.isEmpty()) return {};
+  static const QRegularExpression greeting(
+      R"(^(?:(?:[A-Z]+ ){0,4}\d{1,5} ?[A-Z]{0,2} )?((?:[A-Z]+ ){1,3}(APPROACH|DEPARTURE)) GOOD (?:MORNING|AFTERNOON|EVENING)\b)");
+  const auto match = greeting.match(text);
+  if (!match.hasMatch()) return {};
+  static const QRegularExpression other(
+      R"(\b(?:CONTACT|MONITOR|SWITCH|TRY|VISUAL|ILS|RNAV|CLEARED|FOR|UNINTELLIGIBLE)\b)");
+  if (other.match(match.captured()).hasMatch()) return {};
+  QStringList names;
+  for (const auto& name : context.radioNames) {
+    if (!name.endsWith(" " + match.captured(2), Qt::CaseInsensitive)) continue;
+    if (name.compare(match.captured(1), Qt::CaseInsensitive) == 0) return {};
+    names.append(name);
+  }
+  if (names.isEmpty()) return {};
+  return "check facility · " + context.facility + " uses " + names.join(" / ");
+}
+
 QString numberPart(const QString& word) {
   static const QStringList names =
       QString(
@@ -350,8 +371,14 @@ QString kindName(Kind kind) {
 
 QString Interpretation::summary() const {
   QStringList parts;
+  if (!facilityNotice.isEmpty()) parts.append(facilityNotice);
   for (const auto& f : fields) {
     if (f.superseded) continue;
+    if (f.flags.contains("no_radar_match")) {
+      if (!radarAlternative.isEmpty())
+        parts.append("radar alternative " + radarAlternative + " ?");
+      continue;
+    }
     auto part = f.value;
     if (f.kind == Kind::Level)
       part.prepend("FL");
@@ -361,8 +388,6 @@ QString Interpretation::summary() const {
     if (!f.unit.isEmpty()) part += " " + f.unit;
     if (!f.flags.isEmpty()) part += " ?";
     parts.append(part);
-    if (f.kind == Kind::Callsign && !radarAlternative.isEmpty())
-      parts.append("radar alternative " + radarAlternative + " ?");
   }
 
   return parts.join(" · ");
@@ -374,6 +399,9 @@ Interpretation interpret(const QString& raw, const Context& context,
   result.words = normalize(raw);
   const auto text = result.normalized();
   if (text.isEmpty()) result.flags.append("no_words");
+  result.facilityNotice = greetingNotice(text, context);
+  if (!result.facilityNotice.isEmpty())
+    result.flags.append("facility_mismatch");
   // Silence and token log probability are review cues, not correctness scores.
   if (no_speech > 0.6f) result.flags.append("possible_silence");
   QList<qsizetype> starts;
@@ -431,6 +459,9 @@ Interpretation interpret(const QString& raw, const Context& context,
       field.evidence.append("telephony");
     else
       field.flags.append("inferred_operator");
+    if (!call.plane && !context.aircraft.isEmpty() &&
+        field.evidence.contains("telephony"))
+      field.flags.append("no_radar_match");
     if (call.plane) {
       if (call.plane->broadcast == call.flight)
         field.evidence.append("broadcast");

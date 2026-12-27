@@ -259,8 +259,15 @@ also checks the facility's CRC coordination fixes against the navigation
 database. It can suggest a unique sound-alike in phrases such as “and Gwennie,
 maintain 11000” without inserting the suggestion into the audio transcript.
 
-If a leading operator and number have no matching track, the review may show
-a radar alternative when just one aircraft ends with the decoded digits and
-its full flight number repeats the leading digit once. This is weak evidence.
+With traffic available, the display omits dictionary-only operator matches
+that have no corresponding track. For a leading callsign, a radar alternative
+requires one unambiguous broadcast with the same full flight number (at least
+three digits) or a single collapsed leading repeat. This is weak evidence.
 The alternative never controls route selection or counts as a correct callsign.
 Window score JSON includes separate display hints for each unmasked span.
+
+
+Approach and departure greetings are checked against the facility’s adapted
+radio names. An unfamiliar self-identification prompts a review notice.
+Handoffs can refer to other facilities. These checks leave the transcript
+and the scored literal fields unchanged.
