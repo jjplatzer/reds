@@ -1971,30 +1971,44 @@ class RadarTest : public QObject {
     QCOMPARE(symbol("4321"), "*");
   }
 
-  void missingScratchpad() {
-    // A90, RPA5633, 2026-12-25 20:10:23Z. The second scratchpad and
-    // runway both contained a single Unicode replacement character.
-    const auto reports = net::parseTrackReports(
-        "<TATrackAndFlightPlan><src>A90</src><record>"
-        "<track><trackNum>2658</trackNum><pseudo>0</pseudo>"
-        "<reportedAltitude>7800</reportedAltitude></track>"
-        "<flightPlan><sfpn>1404</sfpn><cps>1M</cps><acid>RPA5633</acid>"
-        "<scratchPad2>&#xFFFD;</scratchPad2><runway>&#xFFFD;</runway>"
-        "<acType>E75S</acType><flightRules>IFR</flightRules>"
-        "</flightPlan></record></TATrackAndFlightPlan>",
-        "A90");
-    QCOMPARE(reports.size(), 1);
-    net::RadarTrack track;
-    track.report = reports.first();
-    track.owner = "1M";
-    QVERIFY(track.report.plan);
-    for (const int ms : {2500, 5500}) {
-      const auto block = datablock(track, "1M", {"1M"}, {}, colors::tcw, false,
-                                   false, false, ms);
-      QCOMPARE(block.rows[3], "078 E75S ");
-    }
-    QVERIFY(track.report.plan->secondary.isEmpty());
-    QVERIFY(track.report.plan->runway.isEmpty());
+  void scratchpadTriangle() {
+    // A90, RPA5633, 2026-12-25 20:10:23Z.
+    const auto parse = [](QString site, QString airport, QString type,
+                          QString secondary, QString runway) {
+      const auto xml =
+          QStringLiteral(
+              "<TATrackAndFlightPlan><src>%1</src><record>"
+              "<track><trackNum>2658</trackNum><pseudo>0</pseudo>"
+              "<reportedAltitude>7800</reportedAltitude></track>"
+              "<flightPlan><sfpn>1404</sfpn><cps>1M</cps><acid>RPA5633</acid>"
+              "<airport>%2</airport><type>%3</type>"
+              "<scratchPad2>%4</scratchPad2><runway>%5</runway>"
+              "<acType>E75S</acType><flightRules>IFR</flightRules>"
+              "</flightPlan></record></TATrackAndFlightPlan>")
+              .arg(site, airport, type, secondary, runway);
+      net::RadarTrack track;
+      track.report = net::parseTrackReports(xml.toUtf8(), site).value(0);
+      track.owner = "1M";
+      return track;
+    };
+    const auto line = [](const net::RadarTrack& track, int ms = 5500) {
+      return datablock(track, "1M", {"1M"}, {}, colors::tcw, false, false,
+                       false, ms)
+          .rows[3];
+    };
+    const QString missing = "&#xFFFD;";
+    const auto arrival = parse("A90", "BOS", "A", missing, missing);
+    QVERIFY(arrival.report.plan);
+    QVERIFY(arrival.report.plan->secondary.isEmpty());
+    QVERIFY(arrival.report.plan->runway.isEmpty());
+    const auto triangle = QString(QChar(0x80)) + "  +E75S ";
+    QCOMPARE(line(arrival, 2500), triangle);
+    QCOMPARE(line(arrival), triangle);
+    QCOMPARE(line(parse("A90", "BOS", "A", missing, "")), "078 E75S ");
+    QCOMPARE(line(parse("A90", "BOS", "D", missing, missing)), "078 E75S ");
+    QCOMPARE(line(parse("A90", "MHT", "A", missing, missing)), "078 E75S ");
+    QCOMPARE(line(parse("N90", "BOS", "A", missing, missing)), "078 E75S ");
+    QCOMPARE(line(parse("N90", "JFK", "A", "Δ", "")), triangle);
   }
 
   void recordedIndicators() {

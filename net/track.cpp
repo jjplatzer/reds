@@ -42,7 +42,7 @@ QString planKey(const std::optional<FlightPlan>& plan) {
   if (!plan->sfpn.isEmpty()) return "F" + plan->sfpn;
   return plan->gufi.isEmpty() ? QString{} : "G" + plan->gufi;
 }
-FlightPlan flightPlan(const Fields& f) {
+FlightPlan flightPlan(const Fields& f, const QString& facility) {
   FlightPlan p;
   p.sfpn = f.value("sfpn");
   p.acid = f.value("acid").toUpper();
@@ -110,6 +110,14 @@ FlightPlan flightPlan(const Fields& f) {
   p.airport = f.value("airport");
   p.exitFix = f.value("exitFix").toUpper();
   p.type = f.value("type").toUpper();
+  // A90's BOS LOGAN# adaptation sets scratchpad 2 to Δ. In archived
+  // arrivals the runway can mirror that scratchpad, both reduced to U+FFFD.
+  // Infer only the displayed glyph, keeping both operational fields empty.
+  p.inferredSecondaryTriangle =
+      facility.compare("A90", Qt::CaseInsensitive) == 0 && p.type == "A" &&
+      p.airport == "BOS" &&
+      f.value("scratchPad2") == QChar::ReplacementCharacter &&
+      f.value("runway") == QChar::ReplacementCharacter;
   p.assignedAltitude = f.value("assignedAltitude").toInt();
   p.requestedAltitude = f.value("requestedAltitude").toInt();
   p.rnav = f.value("rnav").toInt() != 0;
@@ -172,7 +180,7 @@ QList<TrackReport> parseTrackReports(const QByteArray& body,
               QDateTime::fromString(xml.readElementText(), Qt::ISODateWithMs);
           if (stamp.isValid()) r.sourceMs = stamp.toMSecsSinceEpoch();
         } else if (xml.name() == u"flightPlan")
-          r.plan = flightPlan(fields(xml));
+          r.plan = flightPlan(fields(xml), facility);
         else if (xml.name() == u"enhancedData") {
           if (flag(xml.attributes().value("s").toString().trimmed()))
             xml.skipCurrentElement();
