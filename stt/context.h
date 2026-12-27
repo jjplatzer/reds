@@ -19,6 +19,7 @@ struct Context {
   QList<Aircraft> aircraft;
   QList<aviation::ProcedureBranch> routes;
   QStringList frequencies;
+  QStringList coordinationFixes;
 };
 
 // Call on the worker before decoding. Missing optional data leaves audio
@@ -37,7 +38,7 @@ struct Match {
   QString flight;
   const Aircraft* plane{};
   bool inferred{};
-  QString issue;
+  QString issue, radarAlternative;
   qsizetype begin{}, end{};
 };
 Match identify(const QString& normalized, const Context& context);

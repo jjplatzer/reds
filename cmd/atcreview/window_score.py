@@ -95,6 +95,12 @@ def parse_texts(check, files, texts):
             spans = [next(entries) for _ in text.split(abstention.MARKER)]
             parsed[k][name] = dict(
                 text=text,
+                # Keep uncertain alternatives separate from scored fields.
+                hints=[
+                    span["interpretation"]["summary"]
+                    for span in spans
+                    if span["interpretation"].get("summary")
+                ],
                 words=[word[0] for span in spans for word in span["literal"]["words"]],
                 literal=benchmark.active_fields(dict(diagnostics=spans), "literal"),
                 context=benchmark.active_fields(

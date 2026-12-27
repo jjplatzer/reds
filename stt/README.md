@@ -251,3 +251,16 @@ The [Pilot/Controller Glossary](https://www.faa.gov/air_traffic/publications/med
 informs a small set of exact aliases such as “instrument landing system” and
 “I L S”. The parser retains source offsets and leaves masked words unresolved.
 Neither publication is loaded at runtime or sent to a recognizer.
+
+### Coordination fixes and conflicting callsigns
+
+The receiver airport may differ from the aircraft destination. The interpreter
+also checks the facility's CRC coordination fixes against the navigation
+database. It can suggest a unique sound-alike in phrases such as “and Gwennie,
+maintain 11000” without inserting the suggestion into the audio transcript.
+
+If a leading operator and number have no matching track, the review may show
+a radar alternative when just one aircraft ends with the decoded digits and
+its full flight number repeats the leading digit once. This is weak evidence.
+The alternative never controls route selection or counts as a correct callsign.
+Window score JSON includes separate display hints for each unmasked span.

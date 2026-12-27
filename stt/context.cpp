@@ -11,8 +11,10 @@
 #include <cmath>
 
 #include "aviation/callsigns.h"
+#include "aviation/navigation.h"
 #include "aviation/procedures.h"
 #include "interpretation.h"
+#include "util/resources.h"
 
 namespace stars::stt {
 Match identify(const QString& text, const Context& context) {
@@ -89,8 +91,30 @@ Match identify(const QString& text, const Context& context) {
       (!result.plane || result.plane->broadcast != result.flight ||
        (!result.plane->plan.isEmpty() && result.plane->plan != result.flight)))
     return {};
-  if (!result.plane && candidates.size() == 1)
+  if (!result.plane && candidates.size() == 1) {
     result.flight = candidates.first();
+    // A decoder may collapse a repeated leading digit. A suffix alone
+    // cannot overturn explicit telephony or supply a track for fix ranking.
+    if (result.begin == 0 && (number.size() == 2 || number.size() == 3) &&
+        !text.contains("UNINTELLIGIBLE")) {
+      const Aircraft* match = nullptr;
+      for (const auto& plane : aircraft) {
+        if (!plane.broadcast.endsWith(number) && !plane.plan.endsWith(number))
+          continue;
+        if (match || (!plane.plan.isEmpty() && plane.plan != plane.broadcast))
+          return result;
+        match = &plane;
+      }
+      const auto expanded = number.left(1) + number;
+      if (match && match->broadcast.endsWith(expanded)) {
+        const auto code = match->broadcast.chopped(expanded.size());
+        const auto name = aviation::airlineTelephony(code);
+        if (!name.isEmpty())
+          result.radarAlternative =
+              match->broadcast + " (" + name + " " + expanded + ")";
+      }
+    }
+  }
   return result;
 }
 
@@ -104,7 +128,7 @@ QString sound(QString word) {
 }  // namespace
 QString fixHint(const QString& spoken, const QString& text,
                 const Context& context, const Aircraft* plane) {
-  if (spoken.isEmpty() || context.routes.isEmpty()) return {};
+  if (spoken.isEmpty()) return {};
   static const QRegularExpression runway(
       R"(\bRUNWAY (\d{1,2}) ?(LEFT|RIGHT|CENTER|[LCR])?\b)");
   const auto m = runway.match(text);
@@ -113,6 +137,20 @@ QString fixHint(const QString& spoken, const QString& text,
   static const QRegularExpression vowels("[AEIOU]");
   const auto consonants = QString(key).remove(vowels);
   QMap<QString, double> scores;
+  // A receiver can cover arrivals for several airports. Only allow close
+  // spellings of coordination fixes published for this facility.
+  if (!m.hasMatch()) {
+    auto alias = [](QString name) {
+      if (name.startsWith("GUE")) name.replace(0, 3, "GWE");
+      if (name.endsWith("IE")) name.chop(1);
+      return sound(name);
+    };
+    const auto spokenKey = alias(spoken);
+    for (const auto& fix : context.coordinationFixes) {
+      if (fix == spoken) return {};
+      if (alias(fix) == spokenKey) scores.insert(fix, 1.);
+    }
+  }
   for (const auto& path : context.routes) {
     if (m.hasMatch() &&
         (path.kind == aviation::ProcedureBranch::Kind::Arrival ||
@@ -170,6 +208,29 @@ QString hint(QString text, const Context& context) {
 }
 
 void loadLocalData(Context& context, const QString& catalogue) {
+  context.coordinationFixes.clear();
+  const auto path = ":/resources/config/" + context.facility + ".json.zst";
+  if (QFile::exists(path)) {
+    try {
+      const auto data =
+          QJsonDocument::fromJson(util::readCompressedResource(path));
+      const auto routes = data["starsConfiguration"]
+                              .toObject()["routeBasedCoordinations"]
+                              .toArray();
+      for (const auto& route : routes) {
+        for (const auto& entry :
+             route.toObject()["coordinationFixes"].toArray()) {
+          const auto fix = entry.toObject()["coordinationFixRef"].toString();
+          if (fix.size() == 5 &&
+              aviation::navigation().lookup(fix.toLatin1()) &&
+              !context.coordinationFixes.contains(fix))
+            context.coordinationFixes.append(fix);
+        }
+      }
+    } catch (const std::exception& e) {
+      qWarning() << "No transcription coordination fixes:" << e.what();
+    }
+  }
   if (context.airport.isEmpty()) return;
   try {
     context.routes = aviation::procedures().at(context.airport);

@@ -361,6 +361,8 @@ QString Interpretation::summary() const {
     if (!f.unit.isEmpty()) part += " " + f.unit;
     if (!f.flags.isEmpty()) part += " ?";
     parts.append(part);
+    if (f.kind == Kind::Callsign && !radarAlternative.isEmpty())
+      parts.append("radar alternative " + radarAlternative + " ?");
   }
 
   return parts.join(" · ");
@@ -400,6 +402,7 @@ Interpretation interpret(const QString& raw, const Context& context,
     return result.fields.last();
   };
   auto call = identify(text, context);
+  result.radarAlternative = call.radarAlternative;
   static const QRegularExpression registration(
       R"(^(N[1-9]\d{0,4}[A-Z]{0,2})\b|\b(N[1-9]\d{0,4}[A-Z]{0,2})$)");
   const auto tail = registration.match(text);
@@ -444,7 +447,7 @@ Interpretation interpret(const QString& raw, const Context& context,
       R"((?<turn>(?:TURN )?(?:LEFT|RIGHT)(?: TO)? )?(?:FLY )?HEADING (?<heading>\d{1,3})(?!\.)|)"
       R"((?:RUNWAY|INTERCEPT(?= \d{1,2}(?: LEFT| RIGHT| CENTER| [LCR])? LOCALIZER\b)) (?<runway>\d{1,2})(?: ?(?<side>LEFT|RIGHT|CENTER|L|R|C))?|)"
       R"((?<clear>(?<!NOT )CLEARED (?:FOR )?(?:THE )?)?(?<approach>ILS|RNAV|VISUAL|VOR|LOC|GPS|LDA)(?: GPS| DME)?(?: [XYZ])?(?= (?:APPROACH|RUNWAY)\b)|)"
-      R"((?<fixcue>DIRECT|VIA|CROSS(?: AT)?|MILES FROM|AFTER PASSING|AFTER|KNOTS TO|DEPART(?= [A-Z]{3,12} HEADING)) (?!RUNWAY\b|SID\b|STAR\b)(?<fix>(?:(?:(?<=CROSS )|(?<=CROSS AT ))[A-Z]{3,12} (?!VOR\b|MAINTAIN\b|HEADING\b|SQUAWK\b|RUNWAY\b|SPEED\b|ALTIMETER\b)[A-Z]{3,12}(?= AT\b| \d{4,5}\b)|[A-Z]{3,12}))(?: VOR(?= AT))?|)"
+      R"((?<fixcue>(?:AND|AT)(?= [A-Z]{3,12}(?: UH+| I M| AT)? MAINTAIN(?:ING)?(?: THE)? \d)|DIRECT|VIA|CROSS(?: AT)?|MILES FROM|AFTER PASSING|AFTER|KNOTS TO|DEPART(?= [A-Z]{3,12} HEADING)) (?!RUNWAY\b|SID\b|STAR\b)(?<fix>(?:(?:(?<=CROSS )|(?<=CROSS AT ))[A-Z]{3,12} (?!VOR\b|MAINTAIN\b|HEADING\b|SQUAWK\b|RUNWAY\b|SPEED\b|ALTIMETER\b)[A-Z]{3,12}(?= AT\b| \d{4,5}\b)|[A-Z]{3,12}))(?: VOR(?= AT))?|)"
       R"((?<radio>CHANGE TO MY FREQUENCY|DEPARTURE FREQUENCY|CONTACT|MONITOR) (?:(?!UNINTELLIGIBLE\b|HEADING\b|MAINTAIN\b|SQUAWK\b)[A-Z]+ ){0,4}(?<frequency>\d{3,4}\.\d{1,3})|)"
       R"(SQUAWK (?:CODE )?(?<squawk>\d{4})(?!\.)(?<ident> AND IDENT)?|ALTIMETER (?<altimeter>\d{4}|\d{2}\.\d{2})|)"
       R"((?<instruction>(?:DESCEND|CLIMB) (?:AND MAINTAIN|TO REACH|TO LEAVE|TO)|MAINTAIN|CRUISE|AT OR ABOVE|AT OR BELOW|(?<crossing>AT))(?= (?:\d|FL))|)"
@@ -527,12 +530,17 @@ Interpretation interpret(const QString& raw, const Context& context,
       if (!candidate.isEmpty()) {
         value = candidate;
         evidence = "CIFP phonetic";
-      } else if (std::ranges::any_of(context.routes, [&](const auto& route) {
+      } else if (context.coordinationFixes.contains(value) ||
+                 std::ranges::any_of(context.routes, [&](const auto& route) {
                    return std::ranges::any_of(route.legs, [&](const auto& leg) {
                      return !leg.missed && leg.fix == value;
                    });
-                 }))
+                 })) {
         evidence = "CIFP";
+      } else if (action == "AND" || action == "AT") {
+        // These weak cues alone do not establish that a word is a fix.
+        continue;
+      }
     } else if (m.hasCaptured("frequency")) {
       kind = Kind::Frequency;
       action = m.captured("radio");

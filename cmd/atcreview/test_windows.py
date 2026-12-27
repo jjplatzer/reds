@@ -45,7 +45,7 @@ class WindowTest(unittest.TestCase):
     @patch("window_score.replay")
     def test_split_before_normalizing(self, replay):
         def entry(word):
-            parsed = dict(words=[[word, 0, 1]], fields=[])
+            parsed = dict(words=[[word, 0, 1]], fields=[], summary="hint " + word)
             return dict(literal=parsed, interpretation=parsed)
 
         replay.return_value = {"key": [entry("1"), entry("23")]}
@@ -53,6 +53,8 @@ class WindowTest(unittest.TestCase):
             None, {}, {"key": {"ref": "one [unintelligible] two three"}}
         )
         self.assertEqual(result["key"]["ref"]["words"], ["1", "23"])
+        self.assertEqual(result["key"]["ref"]["hints"], ["hint 1", "hint 23"])
+        self.assertEqual(result["key"]["ref"]["context"], {})
         self.assertEqual(
             [x["raw"] for x in replay.call_args.args[2]["key"]], ["one ", " two three"]
         )

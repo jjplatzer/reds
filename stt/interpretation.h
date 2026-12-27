@@ -44,6 +44,7 @@ struct Interpretation {
   QList<Word> words;
   QList<Field> fields;
   QStringList flags;
+  QString radarAlternative;  // Conflicting evidence, never a scored field.
   QString normalized() const;
   QString summary() const;
 };

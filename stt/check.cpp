@@ -63,6 +63,7 @@ QJsonObject describe(const Interpretation& parsed) {
   return {{"words", words},
           {"fields", fields},
           {"flags", QJsonArray::fromStringList(parsed.flags)},
+          {"radarAlternative", parsed.radarAlternative},
           {"summary", parsed.summary()}};
 }
 

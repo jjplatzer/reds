@@ -192,6 +192,54 @@ void testBoundaryCases() {
   require(noFix.fields.isEmpty() && noFix.flags.contains("unresolved_fix"),
           "Partial route");
 }
+void testCoordination() {
+  Context context;
+  context.facility = "N90";
+  context.airport = "KBDR";
+  context.aircraft = {{"", "JSX881", {}}};
+  loadLocalData(context, {});
+  require(context.coordinationFixes.contains("GWENY"), "N90 coordination fix");
+  const auto parsed = interpret(
+      "United 81, cross Deer Park 15000 and Gwennie, maintain 11000", context);
+  require(parsed.fields.size() == 4 && parsed.fields[0].value == "UAL81" &&
+              parsed.fields[1].value == "DEER PARK" &&
+              parsed.fields[2].value == "GWENY" &&
+              parsed.fields[2].flags.contains("inferred_fix") &&
+              parsed.fields[3].value == "11000" &&
+              parsed.radarAlternative == "JSX881 (BIGSTRIPE 881)",
+          "Preserve conflicting telephony and show radar evidence separately");
+  require(interpret("eight eighty one, New York Approach", context)
+              .summary()
+              .contains("JSX881"),
+          "Spoken group flight number");
+  require(interpret("at Gwenny uh maintain 11000", context)
+              .summary()
+              .contains("GWENY"),
+          "AT fix");
+  require(interpret("and Gwennie, I'm maintaining 11000", context)
+              .summary()
+              .contains("GWENY"),
+          "Maintaining at fix");
+  require(interpret("and then maintain 11000", context).fields.size() == 1,
+          "No filler fix");
+  require(
+      interpret("and [unintelligible] maintain 11000", context).fields.size() ==
+          1,
+      "Masked fix");
+  require(interpret("United 82", context).radarAlternative.isEmpty(),
+          "Different digits");
+  context.aircraft.append({"", "DAL481", {}});
+  require(interpret("United 81", context).radarAlternative.isEmpty(),
+          "Ambiguous suffix");
+  context.aircraft.last().broadcast = "UAL81";
+  require(interpret("United 81", context).radarAlternative.isEmpty(),
+          "Exact radar match");
+  context.coordinationFixes.append("GWENI");
+  require(!interpret("and Gwennie maintain 11000", context)
+               .summary()
+               .contains("GWENY"),
+          "Ambiguous coordination spelling");
+}
 void testContext() {
   Context context;
   context.aircraft = {{"UAL4510", "UAL4510", {}}};
@@ -234,6 +282,7 @@ int main(int argc, char** argv) {
     testPhraseology();
     testEdits();
     testBoundaryCases();
+    testCoordination();
     testContext();
   } catch (const std::exception& e) {
     qCritical() << e.what();
