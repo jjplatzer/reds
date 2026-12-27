@@ -123,6 +123,36 @@ def qwen_drafts(path, valid):
     return drafts
 
 
+def decode(port, model, inputs, qwen):
+    start = time.monotonic()
+    response = request(
+        port,
+        "chat/completions",
+        dict(
+            model=model,
+            messages=inputs,
+            temperature=0,
+            logprobs=True,
+            top_logprobs=1,
+            seed=42,
+            max_tokens=96,
+        ),
+    )
+    elapsed = time.monotonic() - start
+    choice = response["choices"][0]
+    raw = choice["message"]["content"]
+    text = re.sub(r"^language [^<]*<asr_text>", "", raw) if qwen else raw
+    return dict(
+        model=model,
+        seconds=elapsed,
+        tokens=[(t["token"], t["logprob"]) for t in choice["logprobs"]["content"]],
+        prefix=(choice["message"].get("reasoning_content", "") if qwen else ""),
+        finish=choice["finish_reason"],
+        raw=raw,
+        text=text.strip(),
+    )
+
+
 def run(args):
     valid = benchmark.validation(args.snapshot)
     rows = benchmark.read_run(args.baseline, valid)
@@ -163,43 +193,14 @@ def run(args):
                     draft,
                     variant,
                 )
-                start = time.monotonic()
-                response = request(
-                    args.port,
-                    "chat/completions",
-                    dict(
-                        model=model,
-                        messages=inputs,
-                        temperature=0,
-                        logprobs=True,
-                        top_logprobs=1,
-                        seed=42,
-                        max_tokens=96,
-                    ),
-                )
-                elapsed = time.monotonic() - start
-                choice = response["choices"][0]
-                raw = choice["message"]["content"]
-                text = re.sub(r"^language [^<]*<asr_text>", "", raw) if qwen else raw
                 record = dict(
                     path=key + ".pcm",
-                    model=model,
                     variant=variant,
                     limit=args.limit,
                     ranked=row["ranked"],
                     shown=shown,
-                    seconds=elapsed,
                     duration=len(pcm) / 32000,
-                    tokens=[
-                        (t["token"], t["logprob"])
-                        for t in choice["logprobs"]["content"]
-                    ],
-                    prefix=(
-                        choice["message"].get("reasoning_content", "") if qwen else ""
-                    ),
-                    finish=choice["finish_reason"],
-                    raw=raw,
-                    text=text.strip(),
+                    **decode(args.port, model, inputs, qwen),
                 )
                 print(json.dumps(record), file=out, flush=True)
         print(model, variant, "complete", flush=True)

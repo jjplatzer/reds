@@ -119,3 +119,46 @@ is normalized separately so digits cannot merge across an abstention.
 may retain different clips, so compare coverage and whole-set scores too.
 `normalized_numeric_exact` counts exact digit-bearing token sequences
 among `normalized_numeric_clips` reference clips.
+
+## Wider Qwen audio windows
+
+Use the same non-pilot snapshot and validation directory as above. This
+trial needs the original validation recordings under `.atcreview/` and
+the local Qwen3-ASR server. No Whisper baseline or second model is needed.
+
+```sh
+python3 cmd/atcreview/windows.py "$SNAPSHOT" build/qwen-windows
+python3 cmd/atcreview/window_score.py "$SNAPSHOT" build/validation \
+    build/qwen-windows > build/window-scores.jsonl
+```
+
+The default widths are 0, 250 and 600 ms **per side**. Use the same
+`--widths` on both commands and include zero. Padding stops at the recording
+edge or the nearest indexed clip. Sampled indexes can omit adjacent speech.
+Both commands also accept `--neighbors FILE` with additional non-target
+speech intervals as JSON lines containing `session`, `start` and `end`
+in original sample coordinates. Only include regions outside the target
+clips. Review changed audio for speech that VAD missed.
+
+The runner sends only WAV audio and the fixed ATC prompt to loopback.
+The scorer verifies the original PCM hash, padded hash and context timing.
+Keep the same target-time context for all widths. Empty traffic arrays
+limit radar matching, so check the local cache before comparing runs.
+Use `--prior EARLIER_SNAPSHOT` on the scorer to report a frozen subset
+with its original labels alongside the current validation set.
+
+Each per-clip row includes the caption, native normalized words, literal
+and assisted fields, and new unmatched values or callsigns relative to
+the same gate at zero padding. These are review flags. Padding can expose
+real speech missing from the target label or change a decoder error.
+The entire output is scored against the center transcript. No alignment
+to reference text is used to crop the output.
+
+Group summaries include raw and gated results. The primary metrics use
+`interpretation.cpp` on both sides, with each unmasked span parsed
+separately. Numeric precision and recall count repeated digit-bearing
+words within each clip, ignoring order. Exact numeric accuracy requires
+the entire sequence in order. Field counts compare literal versus
+contextual parsing against literal, automatically parsed references.
+Context never rewrites the transcript or its WER. The separate
+`python_metrics` retain the earlier normalization for comparison.
