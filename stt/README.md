@@ -200,6 +200,10 @@ rows manually too. Partial callsigns, alternate spellings and values without
 a cue can escape this metric. Isolated validation clips and cached traffic
 are a different workload from rolling playback windows.
 
+To compare a local audio model with this baseline, see the
+[offline multimodal benchmark](../cmd/atcreview/multimodal.md). This uses
+a separate llama-server process during evaluation only.
+
 ### Initial validation
 
 On snapshot `5a97e9fefdcf`, the merged epoch 2 Turbo adapter was evaluated

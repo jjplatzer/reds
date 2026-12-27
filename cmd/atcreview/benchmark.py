@@ -59,6 +59,10 @@ def tokens(text):
     return re.findall("[a-z0-9]+", re.sub(r"(?<=\d),(?=\d)|'", "", text.lower()))
 
 
+def numbers(words):
+    return [word for word in words if any(c.isdigit() for c in word)]
+
+
 def read_run(path, valid):
     result = {}
     for line in path.read_text().splitlines():
@@ -106,13 +110,11 @@ def compare(snapshot, baseline, boosted):
         texts = [ref["text"]] + [" ".join(s[2] for s in r["segments"]) for r in (a, b)]
         truth, raw, hyp = map(tokens, texts)
         first, last = (score.distance(truth, t) for t in (raw, hyp))
-        numbers = [
-            [w for w in t if any(c.isdigit() for c in w)] for t in (truth, raw, hyp)
-        ]
+        digits = list(map(numbers, (truth, raw, hyp)))
         counts.update(
-            numeric_clips=bool(numbers[0]),
-            numeric_before=bool(numbers[0]) and numbers[0] == numbers[1],
-            numeric_after=bool(numbers[0]) and numbers[0] == numbers[2],
+            numeric_clips=bool(digits[0]),
+            numeric_before=bool(digits[0]) and digits[0] == digits[1],
+            numeric_after=bool(digits[0]) and digits[0] == digits[2],
             probability_shift=score_shift(a, b),
             clips=1,
             words=len(truth),
