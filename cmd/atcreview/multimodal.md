@@ -160,7 +160,9 @@ separately. Numeric precision and recall count repeated digit-bearing
 words within each clip, ignoring order. Exact numeric accuracy requires
 the entire sequence in order. Field counts compare literal versus
 contextual parsing against literal, automatically parsed references.
-Context never rewrites the transcript or its WER. The separate
+The `display` caption can include a radar-corrected leading callsign. The
+`text` field, WER and numeric accuracy preserve the original recognition.
+The assisted callsign metric includes substitutions. The separate
 `python_metrics` retain the earlier normalization for comparison.
 
 ### Comparing phraseology

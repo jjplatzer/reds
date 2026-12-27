@@ -59,6 +59,31 @@ class WindowTest(unittest.TestCase):
             [x["raw"] for x in replay.call_args.args[2]["key"]], ["one ", " two three"]
         )
 
+    @patch("window_score.replay")
+    def test_radar_display(self, replay):
+        def run(check, files, batches):
+            entries = []
+            for item in batches["key"]:
+                text = item["raw"]
+                parsed = dict(words=[[word] for word in text.split()], fields=[])
+                display = "BigStripe 881 " if item["allowCallsignCorrection"] else text
+                entries.append(
+                    dict(literal=parsed, interpretation=parsed, display=display)
+                )
+            return {"key": entries}
+
+        replay.side_effect = run
+        text = "United 81 [unintelligible] United 81"
+        rows = window_score.parse_texts(None, {}, {"key": {"ref": text, "raw": text}})[
+            "key"
+        ]
+        self.assertEqual(rows["ref"]["display"], text)
+        self.assertEqual(rows["raw"]["text"], text)
+        self.assertEqual(rows["raw"]["words"], ["United", "81", "United", "81"])
+        self.assertEqual(
+            rows["raw"]["display"], "BigStripe 881 [unintelligible] United 81"
+        )
+
     @patch("windows.review.samples", return_value=b"changed")
     @patch("windows.score.sessions")
     @patch("windows.review.clips", return_value=[])

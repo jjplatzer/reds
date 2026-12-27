@@ -82,9 +82,13 @@ def parse_texts(check, files, texts):
     batches = {}
     for k, variants in texts.items():
         batches[k] = [
-            dict(raw=part, tokens=[])
-            for text in variants.values()
-            for part in text.split(abstention.MARKER)
+            dict(
+                raw=part,
+                tokens=[],
+                allowCallsignCorrection=i == 0 and name not in ("ref", "prior"),
+            )
+            for name, text in variants.items()
+            for i, part in enumerate(text.split(abstention.MARKER))
         ]
     results = replay(check, files, batches)
     parsed = {}
@@ -95,7 +99,11 @@ def parse_texts(check, files, texts):
             spans = [next(entries) for _ in text.split(abstention.MARKER)]
             parsed[k][name] = dict(
                 text=text,
-                # Keep uncertain alternatives separate from scored fields.
+                # Keep the original text and words for acoustic scoring.
+                display=abstention.MARKER.join(
+                    span.get("display", part)
+                    for span, part in zip(spans, text.split(abstention.MARKER))
+                ),
                 hints=[
                     span["interpretation"]["summary"]
                     for span in spans

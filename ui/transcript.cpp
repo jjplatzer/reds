@@ -304,8 +304,11 @@ void Transcript::update() {
         auto r = engine.decode(path, data, AtcClip::rate, *stop, context,
                                strength, opener);
         for (auto& segment : r.segments) {
-          segment.text =
+          const auto gated =
               stt::caption(segment.raw, segment.interpretation, segment.tokens);
+          segment.text = segment.interpretation.displayText(segment.raw, gated);
+          if (segment.text != gated && gated.contains("[unintelligible]"))
+            segment.text += tr(" · radar correction");
           for (auto& token : segment.tokens) {
             if (token.begin >= 0) token.begin += begin;
             if (token.end >= 0) token.end += begin;

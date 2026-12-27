@@ -27,7 +27,8 @@ their edges. Closing the dialog stops transcription without pausing playback.
 
 ## Interpreting a transmission
 
-The first caption line preserves Whisper's wording. The “Possible” line shows
+The first caption line applies confidence masking and eligible radar callsign
+corrections to Whisper's output. The “Possible” line shows
 the active interpretation of that segment. A question mark flags an inferred
 or questionable field. Hover over the caption to see evidence, review flags
 and superseded values. These are experimental suggestions. No interpretation
@@ -259,13 +260,19 @@ also checks the facility's CRC coordination fixes against the navigation
 database. It can suggest a unique sound-alike in phrases such as “and Gwennie,
 maintain 11000” without inserting the suggestion into the audio transcript.
 
-With traffic available, the display omits dictionary-only operator matches
-that have no corresponding track. For a leading callsign, a radar alternative
-requires one unambiguous broadcast with the same full flight number (at least
-three digits) or a single collapsed leading repeat. This is weak evidence.
-The alternative never controls route selection or counts as a correct callsign.
-Window score JSON includes separate display hints for each unmasked span.
+With traffic available, the post-processor can replace a leading callsign
+that has no matching track. A single broadcast must match the full flight
+number (at least three digits) or restore one repeated leading digit, as in
+“United 81” to “BigStripe 881” when JSX881 is the only matching broadcast.
+Competing suffixes and conflicting plan identities block replacement.
+The caption marks the radar correction and preserves masked words. Incomplete
+coverage and incorrectly decoded numbers can still produce wrong assignments.
 
+Window score JSON keeps the decoder output in `text`, the corrected caption
+in `display`, and the two sets of parsed fields in `literal` and `context`.
+Only contextual callsign scores include the correction. Acoustic WER and
+numeric metrics still use the original words. Human references are never
+corrected. Inferred callsigns do not select a route or change radar tracks.
 
 Approach and departure greetings are checked against the facility’s adapted
 radio names. An unfamiliar self-identification prompts a review notice.

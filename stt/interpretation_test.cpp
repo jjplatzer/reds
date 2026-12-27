@@ -211,15 +211,20 @@ void testLocalEvidence() {
                            "Cleared visual approach good evening"})
     require(interpret(text, context).facilityNotice.isEmpty(),
             "Local or transfer");
-  const auto wrong =
-      interpret("Boeing 614, you can approach, you up?", context);
-  require(wrong.fields.size() == 1 && wrong.fields.first().value == "BOE614" &&
-              wrong.fields.first().flags.contains("no_radar_match") &&
-              !wrong.summary().contains("BOE614") &&
-              wrong.summary().contains("JBU614 (JETBLUE 614)"),
-          "Separate literal telephony from radar");
+  const QString raw = "Boeing 614, you can approach, you up?";
+  const auto wrong = interpret(raw, context);
+  require(wrong.fields.size() == 1 && wrong.fields.first().value == "JBU614" &&
+              wrong.fields.first().flags.contains("radar_correction") &&
+              wrong.displayText(raw, raw) ==
+                  "JetBlue 614, you can approach, you up?" &&
+              interpret(raw, {}).fields.first().value == "BOE614",
+          "Correct display while preserving literal telephony");
   require(!hint("Boeing 614", context).contains("BOE614"),
           "No dictionary-only radar hint");
+  context.aircraft.first().plan = "UAL777";
+  require(interpret(raw, context).displayText(raw, raw) == raw,
+          "Conflicting plan");
+  context.aircraft.first().plan.clear();
   context.aircraft.append({"", "AAL614", {}});
   require(interpret("Boeing 614", context).summary().isEmpty(),
           "Ambiguous number");
@@ -234,15 +239,28 @@ void testCoordination() {
   context.aircraft = {{"", "JSX881", {}}};
   loadLocalData(context, {});
   require(context.coordinationFixes.contains("GWENY"), "N90 coordination fix");
-  const auto parsed = interpret(
-      "United 81, cross Deer Park 15000 and Gwennie, maintain 11000", context);
-  require(parsed.fields.size() == 4 && parsed.fields[0].value == "UAL81" &&
+  const QString raw =
+      "United 81, cross Deer Park 15000 and Gwennie, maintain 11000";
+  const auto parsed = interpret(raw, context);
+  require(parsed.fields.size() == 4 && parsed.fields[0].value == "JSX881" &&
               parsed.fields[1].value == "DEER PARK" &&
               parsed.fields[2].value == "GWENY" &&
               parsed.fields[2].flags.contains("inferred_fix") &&
               parsed.fields[3].value == "11000" &&
-              parsed.radarAlternative == "JSX881 (BIGSTRIPE 881)",
-          "Preserve conflicting telephony and show radar evidence separately");
+              parsed.displayText(raw, raw) ==
+                  "BigStripe 881, cross Deer Park 15000 and Gwennie, maintain "
+                  "11000",
+          "Restore collapsed leading digit only in the display");
+  const QString masked = "[unintelligible] 81, cross Deer Park";
+  require(parsed.displayText(raw, masked) == masked, "Keep masked operator");
+  require(parsed.displayText(raw, "United 81, [unintelligible]") ==
+              "BigStripe 881, [unintelligible]",
+          "Keep unrelated mask");
+  const QString spaced = "  United   eighty one, hello";
+  require(interpret(spaced, context)
+                  .displayText(spaced, "United eighty one, hello") ==
+              "BigStripe 881, hello",
+          "Caption whitespace and spoken digits");
   require(interpret("eight eighty one, New York Approach", context)
               .summary()
               .contains("JSX881"),
@@ -261,13 +279,13 @@ void testCoordination() {
       interpret("and [unintelligible] maintain 11000", context).fields.size() ==
           1,
       "Masked fix");
-  require(interpret("United 82", context).radarAlternative.isEmpty(),
+  require(interpret("United 82", context).replacementCallsign.isEmpty(),
           "Different digits");
   context.aircraft.append({"", "DAL481", {}});
-  require(interpret("United 81", context).radarAlternative.isEmpty(),
+  require(interpret("United 81", context).replacementCallsign.isEmpty(),
           "Ambiguous suffix");
   context.aircraft.last().broadcast = "UAL81";
-  require(interpret("United 81", context).radarAlternative.isEmpty(),
+  require(interpret("United 81", context).replacementCallsign.isEmpty(),
           "Exact radar match");
   context.coordinationFixes.append("GWENI");
   require(!interpret("and Gwennie maintain 11000", context)

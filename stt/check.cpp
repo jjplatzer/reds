@@ -63,7 +63,7 @@ QJsonObject describe(const Interpretation& parsed) {
   return {{"words", words},
           {"fields", fields},
           {"flags", QJsonArray::fromStringList(parsed.flags)},
-          {"radarAlternative", parsed.radarAlternative},
+          {"replacementCallsign", parsed.replacementCallsign},
           {"summary", parsed.summary()}};
 }
 
@@ -98,8 +98,11 @@ int replay(const QString& path) {
       }
       const auto raw = entry["raw"].toString();
       const auto silence = float(entry["noSpeech"].toDouble());
+      context.allowCallsignCorrection =
+          entry["allowCallsignCorrection"].toBool(true);
       const auto parsed = interpret(raw, context, tokens, silence);
       entry["interpretation"] = describe(parsed);
+      entry["display"] = parsed.displayText(raw, raw);
       if (!tokens.isEmpty()) {
         QJsonObject captions;
         for (const float threshold :
@@ -129,12 +132,14 @@ QJsonArray diagnostics(const Result& result) {
                                 {"beginMs", t.begin},
                                 {"endMs", t.end}});
     }
-    rows.append(
-        QJsonObject{{"raw", segment.raw},
-                    {"noSpeech", segment.no_speech},
-                    {"tokens", tokens},
-                    {"hint", segment.interpretation.summary()},
-                    {"interpretation", describe(segment.interpretation)}});
+    rows.append(QJsonObject{
+        {"raw", segment.raw},
+        {"display",
+         segment.interpretation.displayText(segment.raw, segment.raw)},
+        {"noSpeech", segment.no_speech},
+        {"tokens", tokens},
+        {"hint", segment.interpretation.summary()},
+        {"interpretation", describe(segment.interpretation)}});
   }
   return rows;
 }

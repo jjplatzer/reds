@@ -93,10 +93,10 @@ Match identify(const QString& text, const Context& context) {
     return {};
   if (!result.plane && candidates.size() == 1) {
     result.flight = candidates.first();
-    // Keep contradicting radar evidence separate. A suffix alone cannot
-    // overturn explicit telephony or supply a track for fix ranking.
-    if (result.begin == 0 && number.size() >= 2 &&
-        !text.contains("UNINTELLIGIBLE")) {
+    // Only correct a leading operator when the decoded identity is absent.
+    // Count competing suffixes even if their plan and broadcast disagree.
+    if (context.allowCallsignCorrection && result.begin == 0 &&
+        number.size() >= 2 && !text.contains("UNINTELLIGIBLE")) {
       const Aircraft* match = nullptr;
       for (const auto& plane : aircraft) {
         if (!plane.broadcast.endsWith(number) && !plane.plan.endsWith(number))
@@ -112,10 +112,24 @@ Match identify(const QString& text, const Context& context) {
           suffix(match->broadcast) && number.size() >= 3 ? number : expanded;
       if (digits.size() <= 4 && match->broadcast.endsWith(digits)) {
         const auto code = match->broadcast.chopped(digits.size());
-        const auto name = aviation::airlineTelephony(code);
-        if (!name.isEmpty())
-          result.radarAlternative =
-              match->broadcast + " (" + name + " " + digits + ")";
+        auto name = aviation::airlineTelephony(code);
+        if (name.isEmpty() ||
+            !aviation::airlineDesignators(name).contains(code))
+          return result;
+        // FAA telephony is uppercase. Preserve familiar mixed-case spellings.
+        if (name == "BIGSTRIPE")
+          name = "BigStripe";
+        else if (name == "JETBLUE")
+          name = "JetBlue";
+        else {
+          name = name.toLower();
+          for (qsizetype i = 0; i < name.size(); ++i)
+            if (i == 0 || !name[i - 1].isLetter()) name[i] = name[i].toUpper();
+        }
+        result.replacement = name + " " + digits;
+        result.flight = match->broadcast;
+        result.plane = match;
+        result.inferred = true;
       }
     }
   }
@@ -205,11 +219,7 @@ QString hint(QString text, const Context& context) {
   const auto parsed = interpret(text, context);
   for (const auto& field : parsed.fields) {
     if (field.superseded) continue;
-    if (field.flags.contains("no_radar_match")) {
-      if (!parsed.radarAlternative.isEmpty())
-        hints.append("radar alternative " + parsed.radarAlternative + " ?");
-      continue;
-    }
+    if (field.flags.contains("no_radar_match")) continue;
     if (field.kind == Kind::Callsign || field.flags.contains("inferred_fix"))
       hints.append(field.value);
   }

@@ -369,17 +369,29 @@ QString kindName(Kind kind) {
   return {};
 }
 
+QString Interpretation::displayText(const QString& raw,
+                                    const QString& gated) const {
+  if (replacementCallsign.isEmpty() || fields.isEmpty()) return gated;
+  const auto& call = fields.first();
+  if (call.kind != Kind::Callsign || call.superseded) return gated;
+  const auto prefix = raw.left(call.end);
+  if (gated == raw)
+    return raw.left(call.begin) + replacementCallsign + raw.mid(call.end);
+  // caption() simplifies whitespace. Never restore a masked digit or operator.
+  if (!gated.startsWith(prefix.simplified())) return gated;
+  return raw.left(call.begin).simplified() + replacementCallsign +
+         gated.mid(prefix.simplified().size());
+}
+
 QString Interpretation::summary() const {
   QStringList parts;
   if (!facilityNotice.isEmpty()) parts.append(facilityNotice);
   for (const auto& f : fields) {
     if (f.superseded) continue;
-    if (f.flags.contains("no_radar_match")) {
-      if (!radarAlternative.isEmpty())
-        parts.append("radar alternative " + radarAlternative + " ?");
-      continue;
-    }
+    if (f.flags.contains("no_radar_match")) continue;
     auto part = f.value;
+    if (f.kind == Kind::Callsign && !replacementCallsign.isEmpty())
+      part.prepend("radar ");
     if (f.kind == Kind::Level)
       part.prepend("FL");
     else if (f.kind != Kind::Callsign && f.kind != Kind::Approach)
@@ -430,7 +442,7 @@ Interpretation interpret(const QString& raw, const Context& context,
     return result.fields.last();
   };
   auto call = identify(text, context);
-  result.radarAlternative = call.radarAlternative;
+  result.replacementCallsign = call.replacement;
   static const QRegularExpression registration(
       R"(^(N[1-9]\d{0,4}[A-Z]{0,2})\b|\b(N[1-9]\d{0,4}[A-Z]{0,2})$)");
   const auto tail = registration.match(text);
@@ -455,7 +467,11 @@ Interpretation interpret(const QString& raw, const Context& context,
         add(Kind::Callsign, {}, call.flight, {}, call.begin, call.end);
     if (tail.hasMatch() && call.flight == tail.captured())
       field.evidence.append("registration");
-    else if (!call.inferred)
+    else if (!call.replacement.isEmpty()) {
+      field.flags.append("radar_correction");
+      field.evidence.append("decoded " +
+                            raw.mid(field.begin, field.end - field.begin));
+    } else if (!call.inferred)
       field.evidence.append("telephony");
     else
       field.flags.append("inferred_operator");

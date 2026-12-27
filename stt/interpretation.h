@@ -45,7 +45,9 @@ struct Interpretation {
   QList<Field> fields;
   QStringList flags;
   QString facilityNotice;
-  QString radarAlternative;  // Conflicting evidence, never a scored field.
+  QString replacementCallsign;
+  // Only replace an intact leading callsign after confidence masking.
+  QString displayText(const QString& raw, const QString& gated) const;
   QString normalized() const;
   QString summary() const;
 };
