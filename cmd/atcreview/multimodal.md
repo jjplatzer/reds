@@ -45,6 +45,7 @@ redirects. Review labels are excluded from model inputs.
 | decoy | Same as context with shifted flight numbers absent from the candidate list |
 | bare | Qwen only, audio with empty system message |
 | short | Optional Gemma control, audio before a one-line instruction |
+| text-draft | Optional Gemma control, draft without audio or radar hints |
 | text | Gemma only, draft and context without audio |
 
 The default shortlist contains 20 airline callsigns ordered by approximate

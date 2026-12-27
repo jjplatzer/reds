@@ -120,8 +120,8 @@ def run(args):
     variants = args.variants or (*VARIANTS, "bare" if qwen else "text")
     if not qwen and "bare" in variants:
         raise ValueError("Bare audio is for Qwen3-ASR")
-    if qwen and ("text" in variants or "short" in variants):
-        raise ValueError("Text and short controls require an instruction model")
+    if qwen and set(variants).intersection({"text", "short", "text-draft"}):
+        raise ValueError("These controls require an instruction model")
     args.output.mkdir(mode=0o700, parents=True, exist_ok=True)
     for variant in variants:
         with (args.output / (variant + ".jsonl")).open("x") as out:
@@ -133,10 +133,14 @@ def run(args):
                         row["candidates"], row["ranked"], args.limit, variant == "decoy"
                     )
                 draft = ""
-                if variant in ("draft", "both", "text"):
+                if variant in ("draft", "both", "text", "text-draft"):
                     draft = " ".join(s[2] for s in row["segments"])
                 inputs = messages(
-                    qwen, None if variant == "text" else wav(pcm), hints, draft, variant
+                    qwen,
+                    None if variant in ("text", "text-draft") else wav(pcm),
+                    hints,
+                    draft,
+                    variant,
                 )
                 start = time.monotonic()
                 response = request(
@@ -181,6 +185,8 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int, choices=(10, 20, 30), default=20)
     parser.add_argument("--port", type=int, default=18765)
     parser.add_argument(
-        "--variants", nargs="+", choices=(*VARIANTS, "bare", "text", "short")
+        "--variants",
+        nargs="+",
+        choices=(*VARIANTS, "bare", "text", "short", "text-draft"),
     )
     run(parser.parse_args())

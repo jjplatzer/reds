@@ -65,7 +65,7 @@ class AudioTest(unittest.TestCase):
                 snapshot=None,
                 context=None,
                 port=1,
-                variants=None,
+                variants=(*multimodal.VARIANTS, "text", "text-draft"),
                 limit=20,
             )
             path = root / (key + ".pcm")
@@ -87,22 +87,23 @@ class AudioTest(unittest.TestCase):
             response = dict(
                 choices=[dict(message=dict(content="Hello"), finish_reason="stop")]
             )
-            request.side_effect = [dict(data=[dict(id="gemma")])] + [response] * 6
+            request.side_effect = [dict(data=[dict(id="gemma")])] + [response] * 7
             multimodal.run(args)
             for variant, call in zip(
-                (*multimodal.VARIANTS, "text"), request.call_args_list[1:], strict=True
+                args.variants, request.call_args_list[1:], strict=True
             ):
                 content = call.args[2]["messages"][0]["content"]
                 prompt = content[0]["text"]
                 self.assertNotIn("SECRET", prompt)
                 self.assertEqual(
-                    "DRAFT" in prompt, variant in ("draft", "both", "text")
+                    "DRAFT" in prompt,
+                    variant in ("draft", "both", "text", "text-draft"),
                 )
                 self.assertEqual(
                     "Delta 123" in prompt, variant in ("context", "both", "text")
                 )
                 self.assertEqual("Delta 124" in prompt, variant == "decoy")
-                if variant == "text":
+                if variant in ("text", "text-draft"):
                     self.assertEqual(len(content), 1)
                 else:
                     data = base64.b64decode(content[1]["input_audio"]["data"])
