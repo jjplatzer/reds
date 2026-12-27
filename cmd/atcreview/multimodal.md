@@ -162,3 +162,16 @@ the entire sequence in order. Field counts compare literal versus
 contextual parsing against literal, automatically parsed references.
 Context never rewrites the transcript or its WER. The separate
 `python_metrics` retain the earlier normalization for comparison.
+
+### Comparing phraseology
+
+The [FAA references and parsing rules](../../stt/README.md#faa-phraseology)
+also inform the Python scorer. `resolve.normalize` applies the closed list in
+`phraseology.PCG_ALIASES` to references and hypotheses. Training exports
+continue to use the original number normalization. Relative turns and speed
+changes are scored with their direction, so equal magnitudes alone cannot match.
+
+Replay saved predictions with the same parser on both sides. A newly recognized
+reference can change the denominator. The confidence gate also uses stricter
+thresholds for fix and runway spans, so check complete clips and blanks again
+after changing extraction rules.

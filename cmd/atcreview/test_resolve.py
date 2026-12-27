@@ -32,6 +32,56 @@ class ResolverTest(unittest.TestCase):
     def call(self, text, *traffic):
         return r.identify(r.normalize(text), OPS, traffic)
 
+    def test_glossary(self):
+        self.assertEqual(
+            r.normalize("instrument landing system glide slope"), "ILS GLIDESLOPE"
+        )
+        self.assertEqual(
+            r.normalize("area navigation G P S runway 18"), "RNAV GPS RUNWAY 18"
+        )
+        self.assertEqual(r.normalize("intercept localizer"), "INTERCEPT LOCALIZER")
+        for text in (
+            "I [unintelligible] S approach",
+            "contact [unintelligible] 120.5",
+            "cross [unintelligible] at 5000",
+            "squawk [unintelligible] 2345",
+        ):
+            self.assertIn("UNINTELLIGIBLE", r.normalize(text))
+            self.assertEqual(r.slots(r.normalize(text)), [])
+
+    def test_faa_cues(self):
+        def fields(text):
+            return [(s["kind"], s["value"]) for s in r.slots(r.normalize(text))]
+
+        self.assertEqual(
+            fields(
+                "turn twenty degrees left fly heading zero eight zero reduce speed by twenty knots increase speed to 170"
+            ),
+            [
+                ("turn", "left 20"),
+                ("heading", "080"),
+                ("speed_change", "reduce 20"),
+                ("speed", "170"),
+            ],
+        )
+        self.assertEqual(
+            fields("cross JELLI at five thousand cleared localizer runway eight right"),
+            [("altitude", "5000"), ("approach", "LOC"), ("runway", "08R")],
+        )
+        self.assertEqual(
+            fields("change to my frequency 123.4 squawk code 2345 and ident"),
+            [("frequency", "123.4"), ("squawk", "2345")],
+        )
+        self.assertEqual(fields("at 1400 fly present heading"), [])
+        self.assertEqual(fields("climb to reach 8000"), [("altitude", "8000")])
+        crossing = "CROSS DEER PARK AT 15000"
+        self.assertEqual(r.FIX.findall(crossing), ["DEER PARK"])
+        self.assertEqual(fields(crossing), [("altitude", "15000")])
+        self.assertEqual(fields("intercept 19 center localizer"), [("runway", "19C")])
+        ops = {"REACH": ["RCH"]}
+        self.assertNotIn("flight", r.identify("CLIMB TO REACH 8000", ops, []))
+        self.assertEqual(r.identify("REACH 8000", ops, [])["flight"], "RCH8000")
+
     def test_dictionary(self):
         self.assertEqual(self.call("Air Shuttle 6-1-12, descend")["flight"], "ASH6112")
         self.assertEqual(

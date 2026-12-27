@@ -12,7 +12,7 @@ import re
 import subprocess
 
 import review
-from phraseology import DIGITS, canonical
+from phraseology import DIGITS, canonical, glossary
 
 NATO = dict(
     zip(
@@ -22,14 +22,14 @@ NATO = dict(
 )
 NATO.update(ALPHA="A", JULIET="J", WHISKY="W")
 COMMAND = set(
-    "TURN HEADING MAINTAIN DESCEND CLIMB SPEED REDUCE SQUAWK ALTITUDE CONTACT APPROACH RUNWAY EXPECT DIRECT FLIGHT LEVEL TOWER FREQUENCY DEPARTURE CLEARED CROSS ABOVE BELOW".split()
+    "UNINTELLIGIBLE CRUISE EXCEED TURN HEADING MAINTAIN DESCEND CLIMB SPEED REDUCE SQUAWK ALTITUDE CONTACT APPROACH RUNWAY EXPECT DIRECT FLIGHT LEVEL TOWER FREQUENCY DEPARTURE CLEARED CROSS ABOVE BELOW".split()
 )
 
 
 def normalize(text):
     text = re.sub(r"(?<=\d)(?:-|,\s*)(?=\d)", "", text.upper())
     text = canonical(text)
-    return " ".join(re.findall(r"[A-Z0-9]+(?:\.\d+)?", text))
+    return glossary(" ".join(re.findall(r"[A-Z0-9]+(?:\.\d+)?", text)))
 
 
 def mentions(text):
@@ -42,6 +42,8 @@ def mentions(text):
             if start and i != len(words) - 1:
                 continue
             prefix = words[start:i]
+            if start and words[start - 1] == "TO" and prefix == ["REACH"]:
+                continue
             if not all(w.isalpha() for w in prefix):
                 continue
             yield " ".join(prefix), number, "end" if start else "start"
@@ -143,17 +145,26 @@ def identify(text, operators, traffic):
     return {}
 
 
+FIX_NAME = (
+    r"(?:(?:(?<=CROSS )|(?<=CROSS AT ))[A-Z]{3,12} (?!VOR\b|MAINTAIN\b|HEADING\b|SQUAWK\b|RUNWAY\b|SPEED\b|ALTIMETER\b)"
+    r"[A-Z]{3,12}(?= AT\b| \d{4,5}\b)|[A-Z]{3,12})"
+)
+
 SLOTS = re.compile(
     r"\b(?:"
     r"(?P<correction>CORRECTION|MAKE THAT)(?! \d{4,5}\b)|"
-    r"RUNWAY (?P<runway>0?[1-9]|[12]\d|3[0-6])(?: ?(?P<side>LEFT|CENTER|RIGHT|[LCR]))?|"
-    r"(?P<approach>ILS|RNAV|VISUAL)(?= (?:APPROACH|RUNWAY))|"
+    r"(?:RUNWAY|INTERCEPT(?= \d{1,2}(?: ?(?:LEFT|RIGHT|CENTER|[LCR]))? LOCALIZER\b)) (?P<runway>0?[1-9]|[12]\d|3[0-6])(?: ?(?P<side>LEFT|CENTER|RIGHT|[LCR]))?|"
+    r"(?P<approach>ILS|RNAV|VISUAL|GPS|LOC|VOR|LDA)(?: GPS| DME)?(?: [XYZ])?(?= (?:APPROACH|RUNWAY)\b)|"
     r"HEADING (?P<heading>\d{3})|"
-    r"SQUAWK (?P<squawk>[0-7]{4})|"
+    r"SQUAWK (?:CODE )?(?P<squawk>[0-7]{4})|"
     r"(?:FLIGHT LEVEL |FL ?)(?P<level>\d{2,3})|"
-    r"(?:CONTACT|MONITOR) (?:[A-Z]+ ){0,4}(?P<frequency>1\d\d\.\d{1,3})|"
+    r"(?:CONTACT|MONITOR|CHANGE TO MY FREQUENCY|DEPARTURE FREQUENCY) (?:(?!UNINTELLIGIBLE\b|HEADING\b|MAINTAIN\b|SQUAWK\b)[A-Z]+ ){0,4}(?P<frequency>1\d\d\.\d{1,3})|"
+    r"TURN (?P<turn>\d{1,3}) DEGREES (?:LEFT|RIGHT)|"
+    r"(?:REDUCE|INCREASE) SPEED (?:BY )?(?P<speed_change>\d{1,3}) KNOTS|"
     r"(?P<speed>\d{2,3}) KNOTS|(?:REDUCE SPEED TO|SPEED|INCREASE SPEED TO) (?P<assigned>\d{2,3})|"
-    r"(?P<instruction>DESCEND AND MAINTAIN|CLIMB AND MAINTAIN|MAINTAIN|AT OR ABOVE|AT OR BELOW|MAKE THAT|CORRECTION) (?P<number>\d{2,5})"
+    r"(?P<instruction>(?:DESCEND|CLIMB) (?:AND MAINTAIN|TO REACH|TO LEAVE|TO)|MAINTAIN|CRUISE|CROSS(?: AT)? (?!RUNWAY\b)"
+    + FIX_NAME
+    + r"(?: VOR)? AT|AT OR ABOVE|AT OR BELOW|MAKE THAT|CORRECTION) (?P<number>\d{2,5})"
     r")\b"
 )
 
@@ -173,7 +184,9 @@ def slots(text):
         elif kind == "number":
             if text[m.end() :].startswith(" KNOTS"):
                 kind = "speed"
-            elif len(value) >= 4:
+            elif len(value) >= 4 or (
+                len(value) == 3 and text[m.end() :].startswith(" FEET")
+            ):
                 kind = "altitude"
             else:
                 kind = "untyped"
@@ -183,6 +196,10 @@ def slots(text):
             continue
         elif kind == "frequency" and not 118 <= float(value) < 137:
             continue
+        if kind == "turn":
+            value = m[0].split()[-1].lower() + " " + value
+        elif kind == "speed_change":
+            value = m[0].split()[0].lower() + " " + value
         if correct or m["instruction"] in ("CORRECTION", "MAKE THAT"):
             for prev in reversed(out):
                 if prev["kind"] == kind:
@@ -194,7 +211,9 @@ def slots(text):
 
 
 FIX = re.compile(
-    r"\b(?:DIRECT|CROSS|MILES FROM|KNOTS(?: OR GREATER)? TO|AFTER|AT(?= [A-Z]+ CLEAR)) ([A-Z]{3,12})\b"
+    r"\b(?:DIRECT|CROSS(?: AT)?(?! RUNWAY\b)|MILES FROM|KNOTS(?: OR GREATER)? TO|AFTER PASSING|AFTER|AT(?= [A-Z]+ CLEAR)) ("
+    + FIX_NAME
+    + r")\b"
 )
 
 

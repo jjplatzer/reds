@@ -62,6 +62,78 @@ void testInstructions() {
               other.fields[2].value == "230",
           "Other slots");
 }
+void testPhraseology() {
+  const auto vectors = interpret(
+      "turn twenty degrees left then turn right fly heading zero eight zero",
+      {});
+  require(vectors.fields.size() == 2 && vectors.fields[0].kind == Kind::Turn &&
+              vectors.fields[0].value == "20" &&
+              vectors.fields[1].action == "right heading" &&
+              vectors.fields[1].value == "080",
+          "Relative turn and absolute heading");
+  const auto speeds = interpret(
+      "Reduce speed twenty knots then reduce speed to one eight zero, maintain "
+      "one six zero knots or greater",
+      {});
+  require(speeds.fields.size() == 3 &&
+              speeds.fields[0].kind == Kind::SpeedChange &&
+              speeds.fields[0].value == "20" &&
+              speeds.fields[1].kind == Kind::Speed &&
+              speeds.fields[1].value == "180" &&
+              speeds.fields[2].action == "minimum speed",
+          "Relative, assigned and minimum speed");
+  const QString raw =
+      "Cross JELLI at five thousand, cleared for the localizer approach runway "
+      "eight right";
+  auto arrival = interpret(raw, {});
+  require(arrival.fields.size() == 4 && arrival.fields[0].value == "JELLI" &&
+              arrival.fields[1].kind == Kind::Altitude &&
+              arrival.fields[1].value == "5000" &&
+              arrival.fields[2].action == "cleared" &&
+              arrival.fields[2].value == "LOC" &&
+              arrival.fields[3].value == "08R",
+          "Crossing altitude and localizer clearance");
+  const auto& app = arrival.fields[2];
+  require(
+      raw.mid(app.begin, app.end - app.begin) == "cleared for the localizer",
+      "Alias source span");
+  const auto radio = interpret(
+      "Change to my frequency one two three point four, squawk zero two one "
+      "four and ident",
+      {});
+  require(radio.fields.size() == 2 && radio.fields[0].value == "123.4" &&
+              radio.fields[1].value == "0214" &&
+              radio.fields[1].evidence.contains("ident requested"),
+          "Radio transfer and beacon");
+  const auto crossing = interpret("cross Deer Park at one five thousand", {});
+  require(crossing.fields.size() == 2 &&
+              crossing.fields[0].value == "DEER PARK" &&
+              crossing.fields[1].value == "15000",
+          "Two-word crossing fix");
+  const auto intercept = interpret("intercept 19 center localizer", {});
+  require(intercept.fields.size() == 1 && intercept.fields[0].value == "19C" &&
+              intercept.fields[0].kind == Kind::Runway,
+          "Intercept is not a clearance");
+  const auto reach = interpret("Reach 8000", {});
+  require(reach.fields.size() == 1 && reach.fields[0].value == "RCH8000",
+          "Military telephony");
+  const auto departure = interpret(
+      "Departure frequency 121.2 squawk code 2345 climb to reach 8000", {});
+  require(departure.fields.size() == 3 &&
+              departure.fields[2].action == "CLIMB TO REACH",
+          "Departure and climb");
+  require(interpret("At 1400 fly present heading", {}).fields.isEmpty(),
+          "No altitude from time or heading without value");
+  require(interpret("Contact [unintelligible] 120.5", {}).fields.isEmpty(),
+          "Do not bridge masked radio cue");
+  require(interpret("cross runway 16", {}).fields.first().kind == Kind::Runway,
+          "Runway is not a fix");
+  require(interpret("cleared R NAV G P S runway 18", {}).fields.first().value ==
+              "RNAV",
+          "RNAV GPS");
+  require(interpret("I [unintelligible] S approach", {}).fields.isEmpty(),
+          "No missing letters");
+}
 void testEdits() {
   auto parsed = interpret(
       "Maintain 4,000 heading 090 correction maintain 5000 make that 6000", {});
@@ -159,6 +231,7 @@ int main(int argc, char** argv) {
   try {
     testCaptions();
     testInstructions();
+    testPhraseology();
     testEdits();
     testBoundaryCases();
     testContext();

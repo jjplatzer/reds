@@ -27,7 +27,12 @@ Match identify(const QString& text, const Context& context) {
         R"(\b((?:[A-Z]+ ){1,5})(\d{1,4})(?: HEAVY| SUPER)?$)");
     auto candidate = tail.match(text);
     while (candidate.hasMatch()) {
-      if (aviation::knownTelephony(candidate.captured(1).trimmed())) {
+      // REACH is also military telephony. Preserve standalone REACH calls.
+      const bool altitude =
+          candidate.captured(1) == "REACH " &&
+          text.left(candidate.capturedStart()).endsWith("TO ");
+      if (!altitude &&
+          aviation::knownTelephony(candidate.captured(1).trimmed())) {
         m = candidate;
         break;
       }
@@ -39,7 +44,7 @@ Match identify(const QString& text, const Context& context) {
   const auto codes = aviation::airlineDesignators(spoken);
   const bool inferred = codes.isEmpty();
   static const QRegularExpression command(
-      R"(\b(TURN|HEADING|MAINTAIN|DESCEND|CLIMB|SPEED|REDUCE|SQUAWK|CONTACT|RUNWAY|FLIGHT|LEVEL|KNOTS|FEET|MILES|THOUSAND|POINT|ALTIMETER|FREQUENCY|MONITOR|CORRECTION|CENTER|TOWER)\b)");
+      R"(\b(UNINTELLIGIBLE|CRUISE|CROSS|EXCEED|TURN|HEADING|MAINTAIN|DESCEND|CLIMB|SPEED|REDUCE|SQUAWK|CONTACT|RUNWAY|FLIGHT|LEVEL|KNOTS|FEET|MILES|THOUSAND|POINT|ALTIMETER|FREQUENCY|MONITOR|CORRECTION|CENTER|TOWER)\b)");
   static const QRegularExpression units(
       R"(^ *(KNOTS|FEET|MILES|THOUSAND|POINT|HUNDRED)\b)");
   if (inferred &&

@@ -165,7 +165,13 @@ def active_fields(row, variant):
     for entry in row["diagnostics"]:
         for field in entry[variant]["fields"]:
             if not field["superseded"]:
-                fields[field["kind"]].append(field["value"])
+                kind, value = field["kind"], field["value"]
+                # Equal magnitudes in opposite directions are different instructions.
+                if kind == "turn":
+                    value = field["action"].split()[-1] + " " + value
+                elif kind == "speed_change":
+                    value = field["action"].split()[0] + " " + value
+                fields[kind].append(value)
     return dict(fields)
 
 

@@ -35,6 +35,12 @@ void validate(Field& field, const Context& context) {
   const int n = value.toInt();
   bool plausible = true;
   switch (field.kind) {
+    case Kind::Turn:
+      plausible = n > 0 && n <= 360;
+      break;
+    case Kind::SpeedChange:
+      plausible = n > 0 && n <= 350;
+      break;
     case Kind::Heading:
       plausible = value.size() == 3 && n >= 1 && n <= 360;
       break;
@@ -108,13 +114,29 @@ QList<Word> normalize(const QString& raw) {
     if (w.text == "ALTIMETER" && at(i) == "S" && words[i].begin == w.end + 1 &&
         raw[w.end] == '\'')
       next();
-    if (w.text == "I" && at(i) == "L" && at(i + 1) == "S") {
+    // Closed PCG spellings only. Retain the full original UTF-16 span.
+    const auto triple = w.text + at(i) + at(i + 1);
+    if (w.text.size() == 1 && at(i).size() == 1 && at(i + 1).size() == 1 &&
+        (triple == "ILS" || triple == "VOR" || triple == "GPS" ||
+         triple == "DME" || triple == "LDA" || triple == "LOC")) {
+      w.text = triple;
+      next();
+      next();
+    } else if ((w.text == "R" && at(i) == "NAV") ||
+               (w.text == "AREA" && at(i) == "NAVIGATION")) {
+      w.text = "RNAV";
+      next();
+    } else if (w.text == "INSTRUMENT" && at(i) == "LANDING" &&
+               at(i + 1) == "SYSTEM") {
       w.text = "ILS";
       next();
       next();
-    } else if (w.text == "R" && at(i) == "NAV") {
-      w.text = "RNAV";
+    } else if (w.text == "GLIDE" && at(i) == "SLOPE") {
+      w.text = "GLIDESLOPE";
       next();
+    } else if (w.text == "LOCALIZER" &&
+               (at(i) == "APPROACH" || at(i) == "RUNWAY")) {
+      w.text = "LOC";
     }
     const auto previous = out.isEmpty() ? QString{} : out.last().text;
     const bool numericCue = previous == "HEADING" || previous == "RUNWAY" ||
@@ -298,6 +320,10 @@ QString kindName(Kind kind) {
   switch (kind) {
     case Kind::Callsign:
       return "callsign";
+    case Kind::Turn:
+      return "turn";
+    case Kind::SpeedChange:
+      return "speed_change";
     case Kind::Heading:
       return "heading";
     case Kind::Altitude:
@@ -409,24 +435,28 @@ Interpretation interpret(const QString& raw, const Context& context,
     }
   }
 
+  // FAA JO 7110.65CC §§ 2-1-17, 4-5-7, 4-8-1, 5-2-1, 5-3-3,
+  // 5-6-2 and 5-7-2. Match changes before absolute assignments.
   static const QRegularExpression pattern(
       R"(\b(?:)"
       R"((?<edit>CORRECTION|MAKE THAT|DISREGARD|AMEND)|)"
-      R"((?<turn>TURN (?:LEFT|RIGHT)(?: TO)? |(?:LEFT|RIGHT) )?HEADING (?<heading>\d{1,3})|)"
-      R"(RUNWAY (?<runway>\d{1,2})(?: ?(?<side>LEFT|RIGHT|CENTER|L|R|C))?|)"
-      R"((?<approach>ILS|RNAV|VISUAL|VOR|LOC|GPS)(?= (?:APPROACH|RUNWAY))|)"
-      R"((?<fixcue>DIRECT|VIA|CROSS|MILES FROM|AFTER|KNOTS TO) (?<fix>[A-Z]{3,12})|)"
-      R"((?<radio>CONTACT|MONITOR) (?:[A-Z]+ ){0,4}(?<frequency>\d{3,4}\.\d{1,3})|)"
-      R"(SQUAWK (?<squawk>\d{4})|ALTIMETER (?<altimeter>\d{4}|\d{2}\.\d{2})|)"
-      R"((?<instruction>DESCEND AND MAINTAIN|CLIMB AND MAINTAIN|MAINTAIN|DESCEND TO|CLIMB TO|AT OR ABOVE|AT OR BELOW)(?= (?:\d|FL))|)"
+      R"(TURN (?<degrees>\d{1,3}) DEGREES (?<direction>LEFT|RIGHT)|)"
+      R"((?<turn>(?:TURN )?(?:LEFT|RIGHT)(?: TO)? )?(?:FLY )?HEADING (?<heading>\d{1,3})(?!\.)|)"
+      R"((?:RUNWAY|INTERCEPT(?= \d{1,2}(?: LEFT| RIGHT| CENTER| [LCR])? LOCALIZER\b)) (?<runway>\d{1,2})(?: ?(?<side>LEFT|RIGHT|CENTER|L|R|C))?|)"
+      R"((?<clear>(?<!NOT )CLEARED (?:FOR )?(?:THE )?)?(?<approach>ILS|RNAV|VISUAL|VOR|LOC|GPS|LDA)(?: GPS| DME)?(?: [XYZ])?(?= (?:APPROACH|RUNWAY)\b)|)"
+      R"((?<fixcue>DIRECT|VIA|CROSS(?: AT)?|MILES FROM|AFTER PASSING|AFTER|KNOTS TO|DEPART(?= [A-Z]{3,12} HEADING)) (?!RUNWAY\b|SID\b|STAR\b)(?<fix>(?:(?:(?<=CROSS )|(?<=CROSS AT ))[A-Z]{3,12} (?!VOR\b|MAINTAIN\b|HEADING\b|SQUAWK\b|RUNWAY\b|SPEED\b|ALTIMETER\b)[A-Z]{3,12}(?= AT\b| \d{4,5}\b)|[A-Z]{3,12}))(?: VOR(?= AT))?|)"
+      R"((?<radio>CHANGE TO MY FREQUENCY|DEPARTURE FREQUENCY|CONTACT|MONITOR) (?:(?!UNINTELLIGIBLE\b|HEADING\b|MAINTAIN\b|SQUAWK\b)[A-Z]+ ){0,4}(?<frequency>\d{3,4}\.\d{1,3})|)"
+      R"(SQUAWK (?:CODE )?(?<squawk>\d{4})(?!\.)(?<ident> AND IDENT)?|ALTIMETER (?<altimeter>\d{4}|\d{2}\.\d{2})|)"
+      R"((?<instruction>(?:DESCEND|CLIMB) (?:AND MAINTAIN|TO REACH|TO LEAVE|TO)|MAINTAIN|CRUISE|AT OR ABOVE|AT OR BELOW|(?<crossing>AT))(?= (?:\d|FL))|)"
       R"((?:FLIGHT LEVEL |FL )(?<level>\d{2,3})|)"
-      R"((?:REDUCE SPEED TO|INCREASE SPEED TO|SPEED(?: TO)?) (?<speed>\d{2,3})|)"
-      R"((?<knots>\d{2,3}) (?:KNOTS|ON THE SPEED)|)"
+      R"((?<adjust>REDUCE|INCREASE) SPEED (?:BY )?(?<delta>\d{1,3}) KNOTS|)"
+      R"((?<speedcue>REDUCE SPEED TO|INCREASE SPEED TO|DO NOT EXCEED(?= \d{2,3} KNOTS)|SPEED(?: TO)?) (?<speed>\d{2,3})(?!\.)|)"
+      R"((?<knots>\d{2,3}) (?:KNOTS(?<bound> OR GREATER| OR LESS)?|ON THE SPEED)|)"
       R"((?<number>\d+(?:\.\d+)?))\b)");
   auto matches = pattern.globalMatch(text);
   bool correcting = false;
   QString instruction;
-  qsizetype instruction_start = 0, expected = -1;
+  qsizetype instruction_start = 0, expected = -1, crossing_at = -1;
   while (matches.hasNext()) {
     const auto m = matches.next();
     const auto start = m.capturedStart();
@@ -450,6 +480,11 @@ Interpretation interpret(const QString& raw, const Context& context,
       continue;
     }
     if (m.hasCaptured("instruction")) {
+      if (m.hasCaptured("crossing") && start != crossing_at) {
+        instruction.clear();
+        correcting = false;
+        continue;
+      }
       instruction = m.captured("instruction");
       instruction_start = start;
       continue;
@@ -457,7 +492,12 @@ Interpretation interpret(const QString& raw, const Context& context,
     Kind kind;
     QString action, value, unit;
     QString evidence;
-    if (m.hasCaptured("heading")) {
+    if (m.hasCaptured("degrees")) {
+      kind = Kind::Turn;
+      action = "turn " + m.captured("direction").toLower();
+      value = m.captured("degrees");
+      unit = "deg";
+    } else if (m.hasCaptured("heading")) {
       kind = Kind::Heading;
       action = m.captured("turn").contains("LEFT")    ? "left heading"
                : m.captured("turn").contains("RIGHT") ? "right heading"
@@ -470,6 +510,7 @@ Interpretation interpret(const QString& raw, const Context& context,
     } else if (m.hasCaptured("approach")) {
       kind = Kind::Approach;
       value = m.captured("approach");
+      if (m.hasCaptured("clear")) action = "cleared";
     } else if (m.hasCaptured("fix")) {
       kind = Kind::Fix;
       value = m.captured("fix");
@@ -480,6 +521,7 @@ Interpretation interpret(const QString& raw, const Context& context,
         correcting = false;
         continue;
       }
+      if (action.startsWith("CROSS")) crossing_at = expected;
       const auto candidate =
           fixHint(value, text, context, call.inferred ? nullptr : call.plane);
       if (!candidate.isEmpty()) {
@@ -499,6 +541,7 @@ Interpretation interpret(const QString& raw, const Context& context,
     } else if (m.hasCaptured("squawk")) {
       kind = Kind::Squawk;
       value = m.captured("squawk");
+      if (m.hasCaptured("ident")) evidence = "ident requested";
     } else if (m.hasCaptured("altimeter")) {
       kind = Kind::Altimeter;
       value = m.captured("altimeter");
@@ -508,8 +551,17 @@ Interpretation interpret(const QString& raw, const Context& context,
       kind = Kind::Level;
       value = m.captured("level");
       action = instruction;
+    } else if (m.hasCaptured("delta")) {
+      kind = Kind::SpeedChange;
+      value = m.captured("delta");
+      action = m.captured("adjust").toLower() + " speed by";
+      unit = "kt";
     } else if (m.hasCaptured("speed") || m.hasCaptured("knots")) {
       kind = Kind::Speed;
+      action = m.captured("speedcue").toLower();
+      if (m.hasCaptured("bound"))
+        action = m.captured("bound") == " OR GREATER" ? "minimum speed"
+                                                      : "maximum speed";
       value =
           m.hasCaptured("knots") ? m.captured("knots") : m.captured("speed");
       unit = "kt";
@@ -519,7 +571,10 @@ Interpretation interpret(const QString& raw, const Context& context,
           value.toDouble() < 137 && start == 0) {
         kind = Kind::Frequency;
         unit = "MHz";
-      } else if (!instruction.isEmpty() && value.size() >= 4 &&
+      } else if (!instruction.isEmpty() &&
+                 (value.size() >= 4 ||
+                  (value.size() == 3 &&
+                   text.mid(expected).startsWith("FEET"))) &&
                  !value.contains('.')) {
         kind = Kind::Altitude;
         action = instruction;

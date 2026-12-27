@@ -21,9 +21,11 @@ struct Word {
 enum class Kind {
   Callsign,
   Heading,
+  Turn,
   Altitude,
   Level,
   Speed,
+  SpeedChange,
   Frequency,
   Runway,
   Approach,

@@ -236,3 +236,18 @@ single marker. Gaps without a decoder segment stay empty.
 These cutoffs are experimental. A confident transcription can still be
 wrong. See the [coverage sweep](../cmd/atcreview/multimodal.md#coverage-sweep)
 for measuring this trade-off before changing the defaults.
+
+## FAA phraseology
+
+The interpreter uses selected templates from
+[FAA JO 7110.65CC](https://www.faa.gov/documentLibrary/media/Order/7110.65CC_Basic_dtd_12-24-26.pdf)
+(2-1-17, 4-5-7, 4-8-1, 5-2-1, 5-3-3, 5-6-2 and 5-7-2).
+It distinguishes relative turns and speed changes from assigned headings and
+speeds. A plain “at” needs a preceding crossing fix to introduce an altitude.
+An instruction to intercept a runway localizer identifies the runway without
+implying approach clearance.
+
+The [Pilot/Controller Glossary](https://www.faa.gov/air_traffic/publications/media/PCG_Basic_dtd_12-24-26.pdf)
+informs a small set of exact aliases such as “instrument landing system” and
+“I L S”. The parser retains source offsets and leaves masked words unresolved.
+Neither publication is loaded at runtime or sent to a recognizer.

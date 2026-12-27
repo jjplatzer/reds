@@ -80,3 +80,30 @@ def canonical(text):
         text,
         flags=re.I,
     )
+
+
+# FAA Pilot/Controller Glossary, 2026-12-24. Keep aliases separate from
+# canonical(), which also feeds the training export. No fuzzy substitutions.
+PCG_ALIASES = {
+    "AREA NAVIGATION": "RNAV",
+    "R NAV": "RNAV",
+    "INSTRUMENT LANDING SYSTEM": "ILS",
+    "GLIDE SLOPE": "GLIDESLOPE",
+    **{" ".join(code): code for code in ("ILS", "GPS", "VOR", "LOC", "LDA", "DME")},
+}
+PCG_PATTERN = re.compile(
+    r"\b(?:" + "|".join(re.escape(alias) for alias in PCG_ALIASES) + r")\b"
+)
+
+
+def glossary(text):
+    """Match complete token sequences in uppercase scoring text only."""
+    text = re.sub(
+        rf"\b({PART})(?= DEGREES\b)",
+        lambda m: (
+            TENS[m[1]] + "0" if m[1] in TENS else DIGITS.get(m[1]) or TEENS[m[1]]
+        ),
+        text,
+    )
+    text = PCG_PATTERN.sub(lambda m: PCG_ALIASES[m[0]], text)
+    return re.sub(r"\bLOCALIZER(?= (?:APPROACH|RUNWAY)\b)", "LOC", text)
