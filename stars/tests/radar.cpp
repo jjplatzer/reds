@@ -1971,6 +1971,58 @@ class RadarTest : public QObject {
     QCOMPARE(symbol("4321"), "*");
   }
 
+  void scratchpadTriangle() {
+    // A90, RPA5633, 2026-12-25 20:10:23Z.
+    const auto parse = [](QString site, QString airport, QString type,
+                          QString secondary, QString runway) {
+      const auto xml =
+          QStringLiteral(
+              "<TATrackAndFlightPlan><src>%1</src><record>"
+              "<track><trackNum>2658</trackNum><pseudo>0</pseudo>"
+              "<reportedAltitude>7800</reportedAltitude></track>"
+              "<flightPlan><sfpn>1404</sfpn><cps>1M</cps><acid>RPA5633</acid>"
+              "<airport>%2</airport><type>%3</type>"
+              "<scratchPad2>%4</scratchPad2><runway>%5</runway>"
+              "<acType>E75S</acType><flightRules>IFR</flightRules>"
+              "</flightPlan></record></TATrackAndFlightPlan>")
+              .arg(site, airport, type, secondary, runway);
+      net::RadarTrack track;
+      track.report = net::parseTrackReports(xml.toUtf8(), site).value(0);
+      track.owner = "1M";
+      return track;
+    };
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto line = [&](const QString& site, const net::RadarTrack& track,
+                          int ms = 5500) {
+      const auto config = parseJson(
+          readCompressedResource(":/resources/config/" + site + ".json.zst"));
+      STARSPane pane(config, "", "1M");
+      net::TaisCache cache(site, {directory.path(), {}});
+      pane.updateTraffic(cache, 72000000 + ms);
+      return pane.trackDatablock(track).rows[3];
+    };
+    const QString missing = "&#xFFFD;";
+    const auto arrival = parse("A90", "BOS", "A", missing, missing);
+    QVERIFY(arrival.report.plan);
+    QVERIFY(arrival.report.plan->secondary.isEmpty());
+    QVERIFY(arrival.report.plan->runway.isEmpty());
+    const auto triangle = QString(QChar(0x80)) + "  +E75S ";
+    QCOMPARE(line("A90", arrival, 2500), triangle);
+    QCOMPARE(line("A90", arrival), triangle);
+    QCOMPARE(line("A90", parse("A90", "BOS", "A", missing, "")), "078 E75S ");
+    QCOMPARE(line("A90", parse("A90", "BOS", "D", missing, missing)),
+             "078 E75S ");
+    QCOMPARE(line("A90", parse("A90", "MHT", "A", missing, missing)),
+             "078 E75S ");
+    QCOMPARE(line("N90", parse("N90", "BOS", "A", missing, missing)),
+             "078 E75S ");
+    QCOMPARE(line("N90", parse("N90", "JFK", "A", "Δ", "")), triangle);
+    QCOMPARE(line("CVG", parse("CVG", "CVG", "A", missing, missing)), triangle);
+    QCOMPARE(line("CVG", parse("CVG", "CVG", "A", "ILS", "R27")), "ILS+E75S ");
+    QCOMPARE(line("CVG", parse("CVG", "CVG", "A", "", "18L")), "078 E75S ");
+  }
+
   void recordedIndicators() {
     const auto block = [](QString dbi, int ms = 500, bool full = true) {
       const auto xml =

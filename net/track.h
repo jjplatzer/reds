@@ -30,6 +30,7 @@ struct FlightPlan {
   QString ecid, ptdTime;  // UTC HHMM, coordination time for arrivals.
   int assignedAltitude{}, requestedAltitude{};
   bool rnav{}, suspended{}, deleted{}, ifr{}, vfr{};
+  bool pairedScratchpadRunwayReplacement{};
   Indicators indicators;
 };
 enum class ClockSync : quint8 {

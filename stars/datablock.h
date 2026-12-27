@@ -15,6 +15,7 @@ struct SlewDisplay {
   QString readoutIdentity;
   QString traceAircraftType;
   std::optional<bool> beacon;
+  bool inferredSecondaryTriangle = false;
   bool highlighted = false;
   bool temporaryBeacon = false;
   bool quickLook = false, acknowledged = false, dwelled = false;

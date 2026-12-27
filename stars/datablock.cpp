@@ -27,6 +27,14 @@ QString specialCondition(const QString& beacon) {
   return codes.value(beacon);
 }
 namespace {
+QString scratchpadGlyphs(QString text) {
+  // The STARS bitmap font stores the triangle at 0x80.
+  for (auto& ch : text) {
+    if (ch == u'Δ' || ch == u'∆' || ch == u'△') ch = QChar(0x80);
+  }
+  return text;
+}
+
 // TAIS does not identify primary-only plots explicitly. Treat a zero as a
 // placeholder only over positive terrain, at the reported radar position.
 bool primaryOnly(const net::TrackReport& r) {
@@ -191,7 +199,7 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
     d.adsMark =
         t.adsbLossMs ? Datablock::AdsMark::Hollow : Datablock::AdsMark::Filled;
   QString left = altitude;
-  if (phase != 1 && !primary.isEmpty()) left = primary;
+  if (phase != 1 && !primary.isEmpty()) left = scratchpadGlyphs(primary);
   const bool lossNotice = d.adsMark == Datablock::AdsMark::Hollow &&
                           ms >= t.adsbLossMs && ms - t.adsbLossMs < 10000;
   if (lossNotice) left = "ADB";
@@ -222,8 +230,9 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   if (accepted && ms < t.acceptedMs + 5000 && localTCPs.contains(t.owner))
     handoff = t.owner.right(1);
   if ((phase == 3 || (phase == 2 && primary.isEmpty())) &&
-      !p->secondary.isEmpty()) {
-    left = p->secondary;
+      (!p->secondary.isEmpty() || slew.inferredSecondaryTriangle)) {
+    left = p->secondary.isEmpty() ? QString(QChar(0x80))
+                                  : scratchpadGlyphs(p->secondary);
     handoff = "+";
   }
   QString right;

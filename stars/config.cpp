@@ -108,6 +108,20 @@ void STARSPane::configure(const QJsonObject& config, const QString& position,
     }
   }
   const auto stars = config["starsConfiguration"].toObject();
+  // The recorded plan lacks the route needed to run searchPattern. Use
+  // only exact triangle templates as candidates for damaged arrival text.
+  secondaryTriangleAirports_.clear();
+  secondaryTriangleAllAirports_ = false;
+  for (const auto& entry : stars["secondaryScratchpadRules"].toArray()) {
+    const auto rule = entry.toObject();
+    const auto text = rule["template"].toString();
+    if (text != "Δ" && text != "∆" && text != "△") continue;
+    if (!rule["airportIds"].isArray()) continue;
+    const auto airports = rule["airportIds"].toArray();
+    if (airports.isEmpty()) secondaryTriangleAllAirports_ = true;
+    for (const auto& airport : airports)
+      secondaryTriangleAirports_.insert(airport.toString().toUpper());
+  }
   QJsonObject selected, settings, area;
   QString physicalFacility;
   for (auto value : config["positions"].toArray()) {
