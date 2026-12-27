@@ -19,12 +19,13 @@ def hits(phrases, text):
     return {p for p in phrases if " " + resolve.normalize(p) + " " in normalized}
 
 
-def metrics(reference, hypothesis):
+def metrics(reference, hypothesis, *, normalized_pair=None):
     result = {}
-    for prefix, transform in [("", str), ("normalized_", resolve.normalize)]:
-        truth, predicted = [
-            benchmark.tokens(transform(t)) for t in (reference, hypothesis)
-        ]
+    raw = (reference, hypothesis)
+    if normalized_pair is None:
+        normalized_pair = tuple(map(resolve.normalize, raw))
+    for prefix, pair in [("", raw), ("normalized_", normalized_pair)]:
+        truth, predicted = map(benchmark.tokens, pair)
         digits = benchmark.numbers(truth)
         result[prefix + "words"] = len(truth)
         result[prefix + "errors"] = score.distance(truth, predicted)

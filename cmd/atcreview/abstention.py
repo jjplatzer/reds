@@ -47,11 +47,22 @@ def counts(reference, caption):
     # The marker is never a recognized word. Full WER still charges omissions.
     accepted = bool(benchmark.tokens(caption)) and MARKER not in caption
     visible = caption.replace(MARKER, " ")
-    metrics = audio_score.metrics(reference, visible)
+    # Never join spoken digits across a withheld span.
+    truth = resolve.normalize(reference)
+    normalized = " ".join(resolve.normalize(part) for part in caption.split(MARKER))
+    metrics = audio_score.metrics(
+        reference, visible, normalized_pair=(truth, normalized)
+    )
     result = Counter(
         clips=1,
         complete=accepted,
         blank=not benchmark.tokens(visible),
+        normalized_words=metrics["normalized_words"],
+        normalized_errors=metrics["normalized_errors"],
+        normalized_numeric_exact=metrics["normalized_numeric_exact"],
+        normalized_numeric_clips=metrics["normalized_numeric_clips"],
+        normalized_covered_words=metrics["normalized_words"] if accepted else 0,
+        normalized_covered_errors=metrics["normalized_errors"] if accepted else 0,
         words=metrics["words"],
         errors=metrics["errors"],
         covered_words=metrics["words"] if accepted else 0,
@@ -59,10 +70,10 @@ def counts(reference, caption):
     )
 
     def values(text):
-        return Counter(re.findall(r"\b\w*\d\w*(?:\.\d+)?\b", resolve.normalize(text)))
+        return Counter(re.findall(r"\b\w*\d\w*(?:\.\d+)?\b", text))
 
-    ref = values(reference)
-    emitted = values(visible)
+    ref = values(truth)
+    emitted = values(normalized)
     result.update(
         reference_values=ref.total(),
         emitted_values=emitted.total(),
@@ -74,6 +85,16 @@ def counts(reference, caption):
 def summarize(total):
     return dict(
         total,
+        normalized_wer=(
+            total["normalized_errors"] / total["normalized_words"]
+            if total["normalized_words"]
+            else None
+        ),
+        normalized_covered_wer=(
+            total["normalized_covered_errors"] / total["normalized_covered_words"]
+            if total["normalized_covered_words"]
+            else None
+        ),
         wer=total["errors"] / total["words"] if total["words"] else None,
         covered_wer=(
             total["covered_errors"] / total["covered_words"]

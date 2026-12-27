@@ -111,3 +111,11 @@ known prompt echoes in either stage. This catches some confident errors
 but cannot identify arbitrary invented speech. Raw predictions remain
 available for comparison. Runs created before log probability capture
 can still use audio_score.py but need fresh inference for this sweep.
+
+Use `normalized_wer` for comparisons across models that spell numbers
+differently. Both sides use the same ATC normalizer. Each visible span
+is normalized separately so digits cannot merge across an abstention.
+`normalized_covered_wer` uses only complete clips. Different thresholds
+may retain different clips, so compare coverage and whole-set scores too.
+`normalized_numeric_exact` counts exact digit-bearing token sequences
+among `normalized_numeric_clips` reference clips.

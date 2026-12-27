@@ -211,3 +211,20 @@ class AudioTest(unittest.TestCase):
         self.assertFalse(
             abstention.rejected(dict(text="Delta 123 good day", finish="stop"))
         )
+
+    def test_normalized_coverage(self):
+        for reference, caption in [
+            ("tower 119.3", "tower one one niner point three"),
+            ("tower one one niner point three", "tower 119.3"),
+        ]:
+            counts = abstention.summarize(abstention.counts(reference, caption))
+            self.assertGreater(counts["wer"], 0)
+            self.assertEqual(counts["normalized_wer"], 0)
+            self.assertEqual(counts["normalized_covered_wer"], 0)
+            self.assertEqual(counts["normalized_numeric_exact"], 1)
+        masked = abstention.summarize(
+            abstention.counts("heading 123", "heading one [unintelligible] two three")
+        )
+        self.assertIsNone(masked["normalized_covered_wer"])
+        self.assertNotEqual(masked["normalized_wer"], 0)
+        self.assertEqual(masked["normalized_numeric_exact"], 0)
