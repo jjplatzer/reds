@@ -91,3 +91,24 @@ let () =
   match finals sites with
   | [{site = "TEST"; path = [_; last]; _}] -> assert (last.altitude.reference = Some (-10))
   | _ -> assert false
+
+let () =
+  let open Terminal in
+  let points = Hashtbl.create 8 in
+  let a = { lon = -90000000; lat = 30000000 }
+  and b = { lon = -91000000; lat = 31000000 } in
+  register points "KAAA" "PC" "K4" "TRACE" a;
+  register points "KBBB" "PC" "K4" "TRACE" b;
+  register points "" "EA" "K4" "TRACE" b;
+  assert (resolve points "KAAA" "PC" "K4" "TRACE" = Resolved a);
+  assert (resolve points "KAAA" "EA" "K4" "TRACE" = Resolved b);
+  assert (resolve points "KCCC" "PC" "K4" "TRACE" = Unresolved "TRACE");
+  assert (resolve points "KAAA" "EA" "K5" "TRACE" = Unresolved "TRACE");
+  register points "KAAA" "PC" "K4" "TRACE" b;
+  assert (resolve points "KAAA" "PC" "K4" "TRACE" = Unresolved "TRACE");
+  collect_point points (row [4,"P KAAAK4GRW08R"; 32,"N30000000W090000000"]);
+  assert (resolve points "KAAA" "PG" "K4" "RW08R" = Resolved a);
+  assert (altitude "-0145" = -145);
+  assert (altitude "FL240" = 24000);
+  assert (altitude "" <> altitude "00000");
+  assert (rejected (fun () -> altitude "12X00"))

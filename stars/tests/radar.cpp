@@ -18,6 +18,7 @@
 #include "../aviation/cifp.h"
 #include "../aviation/finals.h"
 #include "../aviation/navigation.h"
+#include "../aviation/procedures.h"
 #include "../radar/magnetic.h"
 #include "../util/resources.h"
 #include "config.h"
@@ -81,6 +82,83 @@ void close(QPointF a, QPointF b, double epsilon = 1e-8) {
 class RadarTest : public QObject {
   Q_OBJECT
  private slots:
+  void terminalProcedures() {
+    using aviation::ProcedureBranch;
+    const auto& db = aviation::procedures();
+    QVERIFY(db.at(u"????").isEmpty());
+    const auto iah = db.at(u" kiah ");
+    const auto find = [&](QStringView procedure,
+                          QStringView transition) -> const ProcedureBranch& {
+      for (const auto& branch : iah)
+        if (branch.procedure == procedure && branch.transition == transition)
+          return branch;
+      throw std::runtime_error("Missing KIAH procedure");
+    };
+    const auto& south = find(u"I08R", u"WDLNS");
+    const auto& west = find(u"I08R", u"LASSY");
+    const auto& common = find(u"I08R", u"");
+    QVERIFY(south.connectsTo(common));
+    QVERIFY(west.connectsTo(common));
+    QVERIFY(!south.connectsTo(west));
+    QStringList names;
+    for (const auto& leg : south.legs) names.append(leg.fix);
+    QCOMPARE(names, (QStringList{"WDLNS", "POLLN", "DPLOY", "JELLI", "REIGN",
+                                 "EELPO"}));
+    QCOMPARE(south.legs.first().role(), aviation::ProcedureLeg::Role::Initial);
+    QCOMPARE(south.legs.at(3).altitudeCode, '+');
+    QCOMPARE(south.legs.at(3).altitudeFeet.value(), 5000);
+    QCOMPARE(common.legs.first().role(),
+             aviation::ProcedureLeg::Role::Intermediate);
+    QCOMPARE(common.legs.at(1).fix, QString("MATON"));
+    QCOMPARE(common.legs.at(1).role(), aviation::ProcedureLeg::Role::Final);
+    QCOMPARE(common.legs.at(2).fix, QString("RW08R"));
+    QVERIFY(common.legs.at(2).point);
+    QVERIFY(!common.legs.at(2).missed);
+    QVERIFY(common.legs.at(3).missed);
+    QVERIFY(!common.legs.at(3).point);
+    QVERIFY(common.legs.last().missed);
+    // Eastbound between the two entries, WDLNS lies right and LASSY left.
+    const QPointF position{-96.1, 29.94};
+    QVERIFY(south.legs.first().offset(position, 90).value().rightNm > 0);
+    QVERIFY(west.legs.first().offset(position, 90).value().rightNm < 0);
+    QVERIFY(south.legs.first().offset(position, 270).value().alongNm < 0);
+    const auto& star = find(u"HTOWN3", u"ALL");
+    QVERIFY(find(u"HTOWN3", u"CRP").connectsTo(star));
+    QCOMPARE(star.legs.first().altitudeCode, 'B');
+    QCOMPARE(star.legs.first().secondAltitudeFeet.value(), 13000);
+    QCOMPARE(star.legs.at(1).fix, QString("HTOWN"));
+    QCOMPARE(star.legs.at(1).speedKnots.value(), 240);
+    QVERIFY(star.connectsTo(south));
+    QVERIFY(!star.connectsTo(west));
+    QCOMPARE(star.legs.last().point.value(), south.legs.first().point.value());
+  }
+
+  void procedureResource() {
+    const auto data =
+        readCompressedResource(":/resources/cfp/procedures.zst", 16 << 20);
+    using aviation::ProcedureDatabase;
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+                             ProcedureDatabase{data.first(15)});
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error,
+                             ProcedureDatabase{data.chopped(1)});
+    auto bad = data;
+    qToBigEndian(quint32(1), bad.data() + 20);
+    QVERIFY_THROWS_EXCEPTION(std::runtime_error, ProcedureDatabase{bad});
+    const auto count = qFromBigEndian<quint32>(data.constData() + 8);
+    bool arc = false, shortName = false;
+    for (quint32 i = 0; i < count; ++i) {
+      const auto site = QString::fromLatin1(data.constData() + 16 + i * 8, 4)
+                            .section(QChar::Null, 0, 0);
+      const auto branches = aviation::procedures().at(site);
+      QVERIFY(!branches.isEmpty());
+      shortName |= site.size() < 4;
+      for (const auto& branch : branches)
+        for (const auto& leg : branch.legs)
+          if (leg.path == "RF" && leg.arcCenter && leg.radiusNm > 0) arc = true;
+    }
+    QVERIFY(arc && shortName);
+  }
+
   void physicalKeyboard() {
     STARSPane a(configuration(), "position", "2A"),
         b(configuration(), "position", "2A");

@@ -1,0 +1,338 @@
+#include "context.h"
+
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMap>
+#include <QRegularExpression>
+#include <QSet>
+#include <algorithm>
+#include <cmath>
+
+#include "aviation/callsigns.h"
+#include "aviation/navigation.h"
+#include "aviation/procedures.h"
+#include "interpretation.h"
+#include "util/resources.h"
+
+namespace stars::stt {
+Match identify(const QString& text, const Context& context) {
+  const auto& aircraft = context.aircraft;
+  static const QRegularExpression call(
+      R"(^(?:THE )?((?:[A-Z]+ ){0,5})(\d{1,4})\b(?!\.\d))");
+  auto m = call.match(text);
+  // Check suffixes from longest to shortest. An unqualified number at
+  // the end of a readback is never evidence of a flight identity.
+  if (!m.hasMatch() || !aviation::knownTelephony(m.captured(1).trimmed())) {
+    static const QRegularExpression tail(
+        R"(\b((?:[A-Z]+ ){1,5})(\d{1,4})(?: HEAVY| SUPER)?$)");
+    auto candidate = tail.match(text);
+    while (candidate.hasMatch()) {
+      // REACH is also military telephony. Preserve standalone REACH calls.
+      const bool altitude =
+          candidate.captured(1) == "REACH " &&
+          text.left(candidate.capturedStart()).endsWith("TO ");
+      if (!altitude &&
+          aviation::knownTelephony(candidate.captured(1).trimmed())) {
+        m = candidate;
+        break;
+      }
+      candidate = tail.match(text, candidate.capturedStart() + 1);
+    }
+  }
+  if (!m.hasMatch()) return {};
+  const auto spoken = m.captured(1).trimmed(), number = m.captured(2);
+  const auto codes = aviation::airlineDesignators(spoken);
+  const bool inferred = codes.isEmpty();
+  static const QRegularExpression command(
+      R"(\b(UNINTELLIGIBLE|CRUISE|CROSS|EXCEED|TURN|HEADING|MAINTAIN|DESCEND|CLIMB|SPEED|REDUCE|SQUAWK|CONTACT|RUNWAY|FLIGHT|LEVEL|KNOTS|FEET|MILES|THOUSAND|POINT|ALTIMETER|FREQUENCY|MONITOR|CORRECTION|CENTER|TOWER)\b)");
+  static const QRegularExpression units(
+      R"(^ *(KNOTS|FEET|MILES|THOUSAND|POINT|HUNDRED)\b)");
+  if (inferred &&
+      (spoken.size() == 1 || number.size() < 3 ||
+       aviation::knownTelephony(spoken) || command.match(spoken).hasMatch() ||
+       units.match(text.mid(m.capturedEnd())).hasMatch()))
+    return {};
+  QStringList candidates;
+  for (const auto& code : codes) candidates.append(code + number);
+  Match result;
+  result.begin = m.capturedStart(1);
+  result.end = m.capturedEnd(2);
+  const auto suffix = [&](const QString& id) {
+    if (!id.endsWith(number)) return false;
+    const auto prefix = id.left(id.size() - number.size());
+    return (prefix.size() == 3 || prefix.size() == 4) &&
+           std::ranges::all_of(prefix, [](QChar c) { return c.isLetter(); });
+  };
+  for (const auto& plane : aircraft) {
+    for (const auto& id : {plane.plan, plane.broadcast}) {
+      if (inferred ? !suffix(id) : !candidates.contains(id)) continue;
+      if (result.plane && (result.plane != &plane || result.flight != id)) {
+        result.flight.clear();
+        result.plane = nullptr;
+        result.issue = "ambiguous_callsign";
+        return result;
+      }
+      result.flight = id;
+      result.plane = &plane;
+      result.inferred = inferred;
+    }
+  }
+  if (result.plane && !result.plane->plan.isEmpty() &&
+      !result.plane->broadcast.isEmpty() &&
+      result.plane->plan != result.plane->broadcast) {
+    result.issue = "identity_conflict";
+    result.flight.clear();
+    result.plane = nullptr;
+    return result;
+  }
+  if (inferred &&
+      (!result.plane || result.plane->broadcast != result.flight ||
+       (!result.plane->plan.isEmpty() && result.plane->plan != result.flight)))
+    return {};
+  if (!result.plane && candidates.size() == 1) {
+    result.flight = candidates.first();
+    // Only correct a leading operator when the decoded identity is absent.
+    // Count competing suffixes even if their plan and broadcast disagree.
+    if (context.allowCallsignCorrection && result.begin == 0 &&
+        number.size() >= 2 && !text.contains("UNINTELLIGIBLE")) {
+      const Aircraft* match = nullptr;
+      for (const auto& plane : aircraft) {
+        if (!plane.broadcast.endsWith(number) && !plane.plan.endsWith(number))
+          continue;
+        if (match || (!plane.plan.isEmpty() && plane.plan != plane.broadcast))
+          return result;
+        match = &plane;
+      }
+      if (!match) return result;
+      // Require a complete flight number or one collapsed leading repeat.
+      const auto expanded = number.left(1) + number;
+      const auto digits =
+          suffix(match->broadcast) && number.size() >= 3 ? number : expanded;
+      if (digits.size() <= 4 && match->broadcast.endsWith(digits)) {
+        const auto code = match->broadcast.chopped(digits.size());
+        auto name = aviation::airlineTelephony(code);
+        if (name.isEmpty() ||
+            !aviation::airlineDesignators(name).contains(code))
+          return result;
+        // FAA telephony is uppercase. Preserve familiar mixed-case spellings.
+        if (name == "BIGSTRIPE")
+          name = "BigStripe";
+        else if (name == "JETBLUE")
+          name = "JetBlue";
+        else {
+          name = name.toLower();
+          for (qsizetype i = 0; i < name.size(); ++i)
+            if (i == 0 || !name[i - 1].isLetter()) name[i] = name[i].toUpper();
+        }
+        result.replacement = name + " " + digits;
+        result.flight = match->broadcast;
+        result.plane = match;
+        result.inferred = true;
+      }
+    }
+  }
+  return result;
+}
+
+namespace {
+QString sound(QString word) {
+  static const QRegularExpression soft("G(?=[EI])"), doubleLetter(R"((.)\1+)");
+  return word.replace('Y', 'I').replace("PH", "F").replace(soft, "J").replace(
+      doubleLetter, "\\1");
+}
+
+}  // namespace
+QString fixHint(const QString& spoken, const QString& text,
+                const Context& context, const Aircraft* plane) {
+  if (spoken.isEmpty()) return {};
+  static const QRegularExpression runway(
+      R"(\bRUNWAY (\d{1,2}) ?(LEFT|RIGHT|CENTER|[LCR])?\b)");
+  const auto m = runway.match(text);
+  const auto rw = m.captured(1).rightJustified(2, '0') + m.captured(2).left(1);
+  const auto key = sound(spoken);
+  static const QRegularExpression vowels("[AEIOU]");
+  const auto consonants = QString(key).remove(vowels);
+  QMap<QString, double> scores;
+  // A receiver can cover arrivals for several airports. Only allow close
+  // spellings of coordination fixes published for this facility.
+  if (!m.hasMatch()) {
+    auto alias = [](QString name) {
+      if (name.startsWith("GUE")) name.replace(0, 3, "GWE");
+      if (name.endsWith("IE")) name.chop(1);
+      return sound(name);
+    };
+    const auto spokenKey = alias(spoken);
+    for (const auto& fix : context.coordinationFixes) {
+      if (fix == spoken) return {};
+      if (alias(fix) == spokenKey) scores.insert(fix, 1.);
+    }
+  }
+  for (const auto& path : context.routes) {
+    if (m.hasMatch() &&
+        (path.kind == aviation::ProcedureBranch::Kind::Arrival ||
+         !path.procedure.mid(1).startsWith(rw)))
+      continue;
+    for (const auto& leg : path.legs) {
+      if (leg.missed) break;
+      if (!leg.point || leg.fix.size() != 5 || scores.contains(leg.fix))
+        continue;
+      if (leg.fix == spoken) return {};
+      const auto candidate = sound(leg.fix);
+      double score = 1.;
+      if (candidate != key) {
+        if (consonants.size() < 3 ||
+            QString(candidate).remove(vowels) != consonants)
+          continue;
+        score = .9;
+      }
+      if (plane) {
+        auto offset = leg.offset(plane->position, std::max(0., plane->track));
+        if (!offset) continue;
+        score -=
+            std::min(.25, std::hypot(offset->alongNm, offset->rightNm) / 200);
+        if (plane->track >= 0 && offset->alongNm < -2) score -= .14;
+      }
+      scores.insert(leg.fix, score);
+    }
+  }
+  if (scores.isEmpty()) return {};
+  auto best = std::max_element(scores.cbegin(), scores.cend());
+  if (best.value() < .65) return {};
+  for (auto it = scores.cbegin(); it != scores.cend(); ++it)
+    if (it != best && best.value() - it.value() <= .06) return {};
+  return best.key();
+}
+
+QString hint(QString text, const QString& airport,
+             const QList<Aircraft>& aircraft) {
+  Context context;
+  context.airport = airport;
+  context.aircraft = aircraft;
+  loadLocalData(context, {});
+  return hint(std::move(text), context);
+}
+
+QString hint(QString text, const Context& context) {
+  QStringList hints;
+  const auto parsed = interpret(text, context);
+  for (const auto& field : parsed.fields) {
+    if (field.superseded) continue;
+    if (field.flags.contains("no_radar_match")) continue;
+    if (field.kind == Kind::Callsign || field.flags.contains("inferred_fix"))
+      hints.append(field.value);
+  }
+  return hints.join(" · ");
+}
+
+void loadLocalData(Context& context, const QString& catalogue) {
+  context.coordinationFixes.clear();
+  context.radioNames.clear();
+  const auto path = ":/resources/config/" + context.facility + ".json.zst";
+  if (QFile::exists(path)) {
+    try {
+      const auto data =
+          QJsonDocument::fromJson(util::readCompressedResource(path));
+      for (const auto& entry : data["positions"].toArray()) {
+        const auto row = entry.toObject();
+        if (row["facility"].toString() != context.facility) continue;
+        const auto name =
+            row["position"].toObject()["radioName"].toString().simplified();
+        if (!name.isEmpty() &&
+            !context.radioNames.contains(name, Qt::CaseInsensitive))
+          context.radioNames.append(name);
+      }
+      const auto routes = data["starsConfiguration"]
+                              .toObject()["routeBasedCoordinations"]
+                              .toArray();
+      for (const auto& route : routes) {
+        for (const auto& entry :
+             route.toObject()["coordinationFixes"].toArray()) {
+          const auto fix = entry.toObject()["coordinationFixRef"].toString();
+          if (fix.size() == 5 &&
+              aviation::navigation().lookup(fix.toLatin1()) &&
+              !context.coordinationFixes.contains(fix))
+            context.coordinationFixes.append(fix);
+        }
+      }
+    } catch (const std::exception& e) {
+      qWarning() << "No transcription coordination fixes:" << e.what();
+    }
+  }
+  if (context.airport.isEmpty()) return;
+  try {
+    context.routes = aviation::procedures().at(context.airport);
+  } catch (const std::exception& e) {
+    qWarning() << "No transcription procedures:" << e.what();
+  }
+  QFile file(catalogue);
+  if (catalogue.isEmpty() || !file.open(QIODevice::ReadOnly)) return;
+  static const QRegularExpression channel(
+      R"(^(?:11[89]|12[0-9]|13[0-6])\.\d{1,3}$)");
+  while (!file.atEnd()) {
+    const auto row = QJsonDocument::fromJson(file.readLine()).object();
+    if (row["icao"].toString().toUpper() != context.airport) continue;
+    for (const auto& item : row["frequencies"].toArray()) {
+      auto value = item.toObject()["frequency"].toString().trimmed();
+      if (!channel.match(value).hasMatch()) continue;
+      while (value.endsWith('0') && value.size() > 5) value.chop(1);
+      if (!context.frequencies.contains(value))
+        context.frequencies.append(value);
+    }
+  }
+}
+
+QList<Phrase> phrases(const Context& context) {
+  QList<Phrase> result;
+  QSet<QString> seen;
+  const auto add = [&](const QString& cue, const QString& value,
+                       bool airline = false) {
+    const auto key = cue + " " + value;
+    if (!cue.isEmpty() && !seen.contains(key)) {
+      seen.insert(key);
+      result.append({cue, value, airline});
+    }
+  };
+  static const QRegularExpression airline(R"(^([A-Z]{3,4})(\d{1,4})$)");
+  for (const auto& plane : context.aircraft) {
+    if (!plane.plan.isEmpty() && !plane.broadcast.isEmpty() &&
+        plane.plan != plane.broadcast)
+      continue;
+    const auto m =
+        airline.match(plane.plan.isEmpty() ? plane.broadcast : plane.plan);
+    if (!m.hasMatch()) continue;
+    auto name = aviation::airlineTelephony(m.captured(1)).toLower();
+    if (name.isEmpty()) continue;
+    name[0] = name[0].toUpper();
+    add(name, m.captured(2), true);
+  }
+  static const QRegularExpression runway(
+      R"(^[A-Z](0?[1-9]|[12]\d|3[0-6])([LCR]?)(?:-|$))");
+  for (const auto& route : context.routes) {
+    if (route.kind == aviation::ProcedureBranch::Kind::Approach) {
+      const auto m = runway.match(route.procedure);
+      if (m.hasMatch()) {
+        const auto number = QString::number(m.captured(1).toInt());
+        const auto side = m.captured(2);
+        add("runway", number + side);
+        if (!side.isEmpty())
+          add("runway", number + (side == "L"   ? " left"
+                                  : side == "R" ? " right"
+                                                : " center"));
+      }
+    }
+    for (const auto& leg : route.legs) {
+      if (leg.missed) break;
+      if (!leg.point || leg.fix.size() != 5) continue;
+      for (const auto& cue : {"direct", "via", "cross"}) add(cue, leg.fix);
+    }
+  }
+  for (const auto& freq : context.frequencies) {
+    for (const auto& cue :
+         {"tower", "approach", "departure", "contact", "monitor"})
+      add(cue, freq);
+  }
+  return result;
+}
+}  // namespace stars::stt

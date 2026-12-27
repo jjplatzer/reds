@@ -1,0 +1,345 @@
+#include "interpretation.h"
+
+#include <QCoreApplication>
+#include <QDebug>
+#include <stdexcept>
+
+namespace {
+using namespace stars::stt;
+
+void require(bool ok, const char* message) {
+  if (!ok) throw std::runtime_error(message);
+}
+void testCaptions() {
+  const QString raw = " Contact tower one two four point five, good day.";
+  QList<Token> tokens{{1, " Contact tower one two", 0.8f, 0, 0, 0},
+                      {2, " four", 0.08f, 0, 0, 0},
+                      {3, " point five, good day.", 0.8f, 0, 0, 0}};
+  const auto parsed = interpret(raw, {}, tokens);
+  require(caption(raw, parsed, tokens) ==
+              "Contact tower [unintelligible], good day.",
+          "Mask complete frequency");
+  require(caption(raw, parsed, tokens, 0.02f) == raw.simplified(),
+          "Threshold sweep");
+  require(caption(raw, interpret(raw, {}, tokens, 0.95f), tokens) ==
+              "[unintelligible]",
+          "Silence");
+  require(caption("I'm here", interpret("I'm here", {}),
+                  {{1, "I", 0.01f, -4, 0, 0}, {2, "'m here", 0.9f, 0, 0, 0}}) ==
+              "[unintelligible] here",
+          "No dangling contraction");
+  tokens.first().bytes = "unrelated";
+  require(caption(raw, parsed, tokens) == "[unintelligible]", "Misalignment");
+  require(caption("-", interpret("-", {}), {}) == "[unintelligible]",
+          "No words");
+}
+
+void testInstructions() {
+  const QString raw =
+      "United four five one zero, turn left heading zero niner zero, descend "
+      "and maintain five thousand five hundred, reduce speed to two one zero.";
+  auto result = interpret(raw, {});
+  require(result.fields.size() == 4,
+          "Expected flight, heading, altitude, speed");
+  const auto& fields = result.fields;
+  require(fields[0].value == "UAL4510", "Spoken flight number");
+  require(fields[1].value == "090" && fields[1].action == "left heading",
+          "Heading");
+  require(fields[2].value == "5500" && fields[2].unit == "ft", "Altitude");
+  require(fields[3].value == "210" && fields[3].unit == "kt", "Speed");
+  require(raw.mid(fields[2].begin, fields[2].end - fields[2].begin) ==
+              "descend and maintain five thousand five hundred",
+          "Source span");
+  auto reply = interpret("Three thousand, United forty five ten", {});
+  require(reply.fields.size() == 1 && reply.fields.first().value == "UAL4510",
+          "Trailing callsign");
+  auto other = interpret(
+      "Squawk zero four two one, altimeter two niner niner two, climb and "
+      "maintain flight level two three zero",
+      {});
+  require(other.fields.size() == 3 && other.fields[0].value == "0421" &&
+              other.fields[1].value == "29.92" &&
+              other.fields[2].value == "230",
+          "Other slots");
+}
+void testPhraseology() {
+  const auto vectors = interpret(
+      "turn twenty degrees left then turn right fly heading zero eight zero",
+      {});
+  require(vectors.fields.size() == 2 && vectors.fields[0].kind == Kind::Turn &&
+              vectors.fields[0].value == "20" &&
+              vectors.fields[1].action == "right heading" &&
+              vectors.fields[1].value == "080",
+          "Relative turn and absolute heading");
+  const auto speeds = interpret(
+      "Reduce speed twenty knots then reduce speed to one eight zero, maintain "
+      "one six zero knots or greater",
+      {});
+  require(speeds.fields.size() == 3 &&
+              speeds.fields[0].kind == Kind::SpeedChange &&
+              speeds.fields[0].value == "20" &&
+              speeds.fields[1].kind == Kind::Speed &&
+              speeds.fields[1].value == "180" &&
+              speeds.fields[2].action == "minimum speed",
+          "Relative, assigned and minimum speed");
+  const QString raw =
+      "Cross JELLI at five thousand, cleared for the localizer approach runway "
+      "eight right";
+  auto arrival = interpret(raw, {});
+  require(arrival.fields.size() == 4 && arrival.fields[0].value == "JELLI" &&
+              arrival.fields[1].kind == Kind::Altitude &&
+              arrival.fields[1].value == "5000" &&
+              arrival.fields[2].action == "cleared" &&
+              arrival.fields[2].value == "LOC" &&
+              arrival.fields[3].value == "08R",
+          "Crossing altitude and localizer clearance");
+  const auto& app = arrival.fields[2];
+  require(
+      raw.mid(app.begin, app.end - app.begin) == "cleared for the localizer",
+      "Alias source span");
+  const auto radio = interpret(
+      "Change to my frequency one two three point four, squawk zero two one "
+      "four and ident",
+      {});
+  require(radio.fields.size() == 2 && radio.fields[0].value == "123.4" &&
+              radio.fields[1].value == "0214" &&
+              radio.fields[1].evidence.contains("ident requested"),
+          "Radio transfer and beacon");
+  const auto crossing = interpret("cross Deer Park at one five thousand", {});
+  require(crossing.fields.size() == 2 &&
+              crossing.fields[0].value == "DEER PARK" &&
+              crossing.fields[1].value == "15000",
+          "Two-word crossing fix");
+  const auto intercept = interpret("intercept 19 center localizer", {});
+  require(intercept.fields.size() == 1 && intercept.fields[0].value == "19C" &&
+              intercept.fields[0].kind == Kind::Runway,
+          "Intercept is not a clearance");
+  const auto reach = interpret("Reach 8000", {});
+  require(reach.fields.size() == 1 && reach.fields[0].value == "RCH8000",
+          "Military telephony");
+  const auto departure = interpret(
+      "Departure frequency 121.2 squawk code 2345 climb to reach 8000", {});
+  require(departure.fields.size() == 3 &&
+              departure.fields[2].action == "CLIMB TO REACH",
+          "Departure and climb");
+  require(interpret("At 1400 fly present heading", {}).fields.isEmpty(),
+          "No altitude from time or heading without value");
+  require(interpret("Contact [unintelligible] 120.5", {}).fields.isEmpty(),
+          "Do not bridge masked radio cue");
+  require(interpret("cross runway 16", {}).fields.first().kind == Kind::Runway,
+          "Runway is not a fix");
+  require(interpret("cleared R NAV G P S runway 18", {}).fields.first().value ==
+              "RNAV",
+          "RNAV GPS");
+  require(interpret("I [unintelligible] S approach", {}).fields.isEmpty(),
+          "No missing letters");
+}
+void testEdits() {
+  auto parsed = interpret(
+      "Maintain 4,000 heading 090 correction maintain 5000 make that 6000", {});
+  require(parsed.fields.size() == 4 && parsed.fields[0].superseded &&
+              !parsed.fields[1].superseded && parsed.fields[2].superseded &&
+              !parsed.fields[3].superseded,
+          "Same type correction");
+  require(
+      !parsed.summary().contains("5000") && parsed.summary().contains("6000"),
+      "Active values");
+  auto cancelled = interpret("Turn right heading 180 disregard", {});
+  require(cancelled.fields.first().superseded, "Cancelled heading");
+  require(interpret("maintain 250", {}).fields.isEmpty(),
+          "Don't invent altitude");
+}
+void testBoundaryCases() {
+  Context context;
+  context.aircraft = {{"VXP373", "VXP373", {}}};
+  require(interpret("L373, good night", context).fields.isEmpty(),
+          "No single-letter operator guess");
+  const auto tail =
+      interpret("November one two three alpha bravo, squawk 1200", context);
+  require(tail.fields.size() == 2 && tail.fields[0].value == "N123AB",
+          "Full tail");
+  const auto qnh = interpret("Altimeter's three triple zero", context);
+  require(qnh.fields.size() == 1 && qnh.fields.first().value == "30.00",
+          "Repeated digits");
+  context.frequencies = {"124.875"};
+  const auto freq = interpret("Contact tower 124.87", context);
+  require(freq.fields.first().value == "124.875" &&
+              freq.fields.first().flags.contains("expanded_channel"),
+          "Local shortened channel");
+  const auto bad = interpret("Contact tower 1190.3", context);
+  require(bad.fields.first().flags.contains("check_value") &&
+              bad.fields.first().value == "1190.3",
+          "Preserve questionable digits");
+  const auto levels = interpret(
+      "Climb and maintain 15000 correction flight level 190", context);
+  require(levels.fields.size() == 2 && levels.fields.first().superseded &&
+              levels.fields.last().kind == Kind::Level,
+          "Correct altitude to level");
+  const auto speed = interpret(
+      "two ten on the speed, make that one eight zero knots", context);
+  require(speed.fields.size() == 2 && speed.fields.first().superseded &&
+              speed.fields.last().value == "180",
+          "Speed correction");
+  const auto incomplete = interpret("heading 090 correction 2", context);
+  require(incomplete.fields.size() == 1 &&
+              !incomplete.fields.first().superseded &&
+              incomplete.flags.contains("ambiguous_number"),
+          "Incomplete correction");
+  require(interpret("turn left heading", context)
+              .flags.contains("unparsed_instruction"),
+          "Missing value");
+  const auto noFix = interpret("Descend via the", context);
+  require(noFix.fields.isEmpty() && noFix.flags.contains("unresolved_fix"),
+          "Partial route");
+}
+void testLocalEvidence() {
+  Context context;
+  context.facility = "N90";
+  context.airport = "KBDR";
+  context.aircraft = {{"", "JBU614", {}}};
+  loadLocalData(context, {});
+  const auto foreign = interpret(
+      "36L South Florida Approach, good evening, the ICAO code is 300.",
+      context);
+  require(foreign.flags.contains("facility_mismatch") &&
+              foreign.summary().contains("New York Approach") &&
+              !foreign.summary().contains("300"),
+          "Flag foreign greeting without guessing pressure");
+  for (const auto& text : {"36HF New York Approach, good evening",
+                           "JetBlue 614 Newark Approach good evening",
+                           "Contact South Florida Approach, good evening",
+                           "Cleared visual approach good evening"})
+    require(interpret(text, context).facilityNotice.isEmpty(),
+            "Local or transfer");
+  const QString raw = "Boeing 614, you can approach, you up?";
+  const auto wrong = interpret(raw, context);
+  require(wrong.fields.size() == 1 && wrong.fields.first().value == "JBU614" &&
+              wrong.fields.first().flags.contains("radar_correction") &&
+              wrong.displayText(raw, raw) ==
+                  "JetBlue 614, you can approach, you up?" &&
+              interpret(raw, {}).fields.first().value == "BOE614",
+          "Correct display while preserving literal telephony");
+  require(!hint("Boeing 614", context).contains("BOE614"),
+          "No dictionary-only radar hint");
+  context.aircraft.first().plan = "UAL777";
+  require(interpret(raw, context).displayText(raw, raw) == raw,
+          "Conflicting plan");
+  context.aircraft.first().plan.clear();
+  context.aircraft.append({"", "AAL614", {}});
+  require(interpret("Boeing 614", context).summary().isEmpty(),
+          "Ambiguous number");
+  context.aircraft.append({"", "BOE614", {}});
+  require(interpret("Boeing 614", context).summary() == "BOE614",
+          "Confirmed operator wins");
+}
+void testCoordination() {
+  Context context;
+  context.facility = "N90";
+  context.airport = "KBDR";
+  context.aircraft = {{"", "JSX881", {}}};
+  loadLocalData(context, {});
+  require(context.coordinationFixes.contains("GWENY"), "N90 coordination fix");
+  const QString raw =
+      "United 81, cross Deer Park 15000 and Gwennie, maintain 11000";
+  const auto parsed = interpret(raw, context);
+  require(parsed.fields.size() == 4 && parsed.fields[0].value == "JSX881" &&
+              parsed.fields[1].value == "DEER PARK" &&
+              parsed.fields[2].value == "GWENY" &&
+              parsed.fields[2].flags.contains("inferred_fix") &&
+              parsed.fields[3].value == "11000" &&
+              parsed.displayText(raw, raw) ==
+                  "BigStripe 881, cross Deer Park 15000 and Gwennie, maintain "
+                  "11000",
+          "Restore collapsed leading digit only in the display");
+  const QString masked = "[unintelligible] 81, cross Deer Park";
+  require(parsed.displayText(raw, masked) == masked, "Keep masked operator");
+  require(parsed.displayText(raw, "United 81, [unintelligible]") ==
+              "BigStripe 881, [unintelligible]",
+          "Keep unrelated mask");
+  const QString spaced = "  United   eighty one, hello";
+  require(interpret(spaced, context)
+                  .displayText(spaced, "United eighty one, hello") ==
+              "BigStripe 881, hello",
+          "Caption whitespace and spoken digits");
+  require(interpret("eight eighty one, New York Approach", context)
+              .summary()
+              .contains("JSX881"),
+          "Spoken group flight number");
+  require(interpret("at Gwenny uh maintain 11000", context)
+              .summary()
+              .contains("GWENY"),
+          "AT fix");
+  require(interpret("and Gwennie, I'm maintaining 11000", context)
+              .summary()
+              .contains("GWENY"),
+          "Maintaining at fix");
+  require(interpret("and then maintain 11000", context).fields.size() == 1,
+          "No filler fix");
+  require(
+      interpret("and [unintelligible] maintain 11000", context).fields.size() ==
+          1,
+      "Masked fix");
+  require(interpret("United 82", context).replacementCallsign.isEmpty(),
+          "Different digits");
+  context.aircraft.append({"", "DAL481", {}});
+  require(interpret("United 81", context).replacementCallsign.isEmpty(),
+          "Ambiguous suffix");
+  context.aircraft.last().broadcast = "UAL81";
+  require(interpret("United 81", context).replacementCallsign.isEmpty(),
+          "Exact radar match");
+  context.coordinationFixes.append("GWENI");
+  require(!interpret("and Gwennie maintain 11000", context)
+               .summary()
+               .contains("GWENY"),
+          "Ambiguous coordination spelling");
+}
+void testContext() {
+  Context context;
+  context.aircraft = {{"UAL4510", "UAL4510", {}}};
+  context.airport = "KIAH";
+  context.frequencies = {"119.1"};
+  loadLocalData(context, {});
+  auto result = interpret(
+      "4510 direct Jelly cleared I L S approach runway eight right contact "
+      "tower one one niner point one",
+      context);
+  require(result.fields.size() == 5, "Call, fix, approach, runway, frequency");
+  require(result.fields[0].flags.contains("inferred_operator"),
+          "Inferred callsign");
+  require(result.fields[1].value == "JELLI" &&
+              result.fields[1].flags.contains("inferred_fix"),
+          "Fix");
+  require(result.fields[3].value == "08R" &&
+              result.fields[3].evidence.contains("CIFP"),
+          "Runway");
+  require(result.fields[4].value == "119.1" &&
+              result.fields[4].evidence.contains("catalogue"),
+          "Frequency");
+  context.aircraft.append({"DAL4510", "DAL4510", {}});
+  require(interpret("4510", context).flags.contains("ambiguous_callsign"),
+          "Conflicting flights");
+  auto weak = interpret(
+      "heading 400", context,
+      {{1, "heading", 1, 0, 0, 100}, {2, " 400", 0.01f, -4, 100, 200}}, 0.9f);
+  require(weak.flags.contains("possible_silence") &&
+              weak.fields.first().flags.contains("weak_audio") &&
+              weak.fields.first().flags.contains("check_value"),
+          "Questionable value");
+}
+}  // namespace
+int main(int argc, char** argv) {
+  QCoreApplication app(argc, argv);
+  try {
+    testCaptions();
+    testInstructions();
+    testPhraseology();
+    testEdits();
+    testBoundaryCases();
+    testLocalEvidence();
+    testCoordination();
+    testContext();
+  } catch (const std::exception& e) {
+    qCritical() << e.what();
+    return 1;
+  }
+}

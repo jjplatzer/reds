@@ -100,6 +100,10 @@ class STARSPane {
   void setAtpaDisplay(QChar control, bool on) {
     atpa_.setDisplay(control, on, prefs_);
   }
+  const auto& radarTracks() const { return traffic_.tracks(); }
+  QString broadcastIdentity(const net::RadarTrack& track) const {
+    return fusion_.readoutIdentity(track, trafficMs_);
+  }
   bool trafficCurrent() const { return traffic_.processedThrough(trafficMs_); }
   bool trafficInitialized() const { return traffic_.initialized(); }
   bool assisted() const { return fusion_.assisted(); }

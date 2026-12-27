@@ -3,9 +3,142 @@
 Run these commands from the repository root with Go 1.25 or newer. Desktop
 builds use Go to install maps. The renderer-only CMake configuration
 (`STARS_UI=OFF`) does not need it. The desktop runtime has no interpreter
-dependency. The only remaining project Python scripts are the five optional
-BARCO calibration and reporting tools in `cmd/barco`. Their scientific stack
-includes NumPy, SciPy with HiGHS, Matplotlib and scikit-image.
+dependency. Optional Python research tools include BARCO calibration
+and track-quality experiments.
+
+## Communications search
+
+The ATC Communications window reads an optional local `feeds.jsonl` next to
+`profiles.json` each time the window opens. On macOS this is
+`~/Library/Application Support/STARS/feeds.jsonl`. No catalogue is bundled.
+Search by airport, feed name, mount, channel description or MHz. For example,
+`KSFO 135.65` and `KSFO 135650` match a listed 135.650 MHz channel. Hover
+over a result for the full channel list. A listed feed does not establish
+recording availability for any playback date.
+
+Use the [GitHub pyliveatc exporter](https://github.com/LeMetadatarr/pyliveatc/tree/1e362c377908e20fd3679132ccd151c470a34bcf)
+to prepare this file offline. The unrelated PyPI package named `pyliveatc`
+at version 0.1.0 lacks these APIs. From a checkout of the linked revision,
+with Beautiful Soup and lxml available, this example converts a saved airport
+search page to a local export. Supply the actual airport because a mount can
+serve several airports and its prefix may be misleading.
+
+```sh
+python3 - KSFO ~/Downloads/ksfo.mhtml <<'PY'
+import dataclasses, email, email.policy, pathlib, sys
+from pyliveatc import parse_search_html, export_feeds_jsonl
+
+airport, path = sys.argv[1:]
+page = pathlib.Path(path).read_bytes()
+if path.lower().endswith((".mhtml", ".mht")):
+    msg = email.message_from_bytes(page, policy=email.policy.default)
+    page = next(p.get_payload(decode=True) for p in msg.walk()
+                if p.get_content_type() == "text/html")
+feeds = parse_search_html(page.decode("utf-8", errors="replace"))
+if not feeds:
+    sys.exit("No feed tables found")
+export_feeds_jsonl([dataclasses.replace(f, icao=airport.upper()) for f in feeds],
+                   airport.upper() + ".jsonl")
+PY
+```
+
+Combine the desired airport exports, one JSON object per line, into
+`feeds.jsonl`. Preserve the previous file until the new export is verified.
+REDS uses `mount_id`, `title`, `icao` and the optional `frequencies` array
+of `title` and `frequency` strings. REDS combines channel tables for shared
+mounts. When no table exists, it also searches explicit decimal VHF/UHF
+channels in feed titles and marks them “from title”. Numbers embedded in
+mount IDs are ignored for frequency searches. “Frequency unavailable in
+catalogue” means the local metadata is incomplete.
+
+### LiveATC recordings on macOS
+
+1. Load a radar recording and open **ATC Communications → Play LiveATC
+   Recording** (⌘⇧R). Click a feed or press Return for the first result.
+   Selection pauses running playback. A receiver can carry several frequencies.
+2. REDS checks Downloads for the receiver and UTC half-hour. On a miss it
+   opens LiveATC in the default browser. Verify the receiver, date and time,
+   complete the site's verification and submit. With the Chrome helper the
+   MP3 saves automatically. Otherwise save it in Downloads. REDS watches for
+   completed filenames and prepares audio in the background. Grant Downloads access if macOS asks.
+3. For manual downloads, if the archive name differs from the mount,
+   use **Open MP3…** once for the current slot. Check the receiver yourself. REDS remembers that filename
+   prefix for the mount. Automatic matching otherwise treats underscores in
+   the mount as hyphens and ignores case. For example, `kiah2_app_134000`
+   matches `KIAH2-App-134000-Dec-20-2026-2300Z.mp3`.
+4. Tap Shift or click Play on the radar title bar. The waveform spans the next
+   60 seconds. **Mute ATC Communications** silences only that pane's radio.
+   Closing the dialog leaves it attached. **Remove** detaches it.
+5. **Get Next Recording** requests the following UTC slot without pausing.
+   Download before the boundary. REDS prepares the next file automatically
+   when available. Without it, radar continues and radio falls silent.
+
+#### Optional Chrome helper
+
+In `chrome://extensions`, enable Developer mode, select **Load unpacked**
+and choose [tools/liveatc](../tools/liveatc). After updating, reload the
+extension and allow the Downloads permission. Set Chrome as the default
+browser and use the standard Downloads directory. Open a fresh archive
+page from REDS.
+
+The helper fills the date and time and waits for you to verify and click
+Submit. It asks Chrome to save the matching MP3 as
+`REDS-<mount>-<UTC stamp>.mp3` so archive aliases work without manual
+mapping. It does not read tokens, cookies or download history. If the
+form changes or the signed link is missing, use the manual workflow.
+Run `node tools/liveatc/test.cjs` for an offline simulation of the form
+and download service. Node is only needed for this optional check.
+
+#### Timing and calibration
+
+Radar time drives the SDL audio queue and waveform. **Audio advance** is
+saved per receiver. If a known radio event sounds 500 ms late, enter 500.
+Use a negative value to delay audio and zero to reset. This does not change
+radar time. A controller instruction and the aircraft's response are distinct
+events and cannot establish an absolute time offset.
+
+AudioToolbox decodes up to 32 minutes per file at 8 kHz mono. Two decoded
+slots use at most 61.44 MB of PCM plus 3.072 MB of waveform data per pane.
+Dark blue shows signed peaks and light blue shows RMS amplitude. The extra
+tail supports alignment. REDS looks for two distinct, unique, non-quiet
+200 ms PCM matches at least one second apart within ±10 s of the nominal
+boundary. A verified offset carries forward through consecutive recordings.
+Without a match it uses the nominal UTC boundary. Opening a new session starts
+from the selected file's nominal UTC time and saved manual adjustment.
+Overlap establishes relative timing only. Device latency and the original
+receiver's UTC accuracy remain unmeasured.
+
+See [local transcription](../stt/README.md) for model setup.
+
+## Spoken callsigns
+
+The generator reads FAA JO 7340.2 Chapter 3
+[operator assignments](https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_1.html)
+and [US special callsigns](https://www.faa.gov/air_traffic/publications/atpubs/cnt_html/chap3_section_4.html).
+The HTML snapshot identifies itself as 7340.2P. It may lag the
+[current order](https://www.faa.gov/regulations_policies/orders_notices/index.cfm/go/document.current/documentNumber/7340.2)
+and subsequent notices. Assignments are not keyed by playback date.
+
+```sh
+go test ./cmd/callsigns
+go run ./cmd/callsigns
+zstd -dc resources/meta/callsigns.csv.zst > /tmp/callsigns.csv
+```
+
+Use `-input directory` with saved `chap3_section_1.html` and `chap3_section_4.html`.
+Section 1 includes all 6,243 Section 3 identifiers. For the 540 blank phrases
+REDS generates phonetic spellings (ALW → ALPHA LIMA WHISKY) as recognition
+hints. Section 4 adds 22 special identifiers, including NASA and FEMA.
+The remaining 98 phrases without IDs are available through `knownTelephony`
+and have an empty CSV identifier. Special assignment expiration dates are
+not evaluated during lookup.
+
+REDS builds two in-memory indexes on first use. Pass the operator phrase alone
+to `aviation::airlineDesignators` and handle multiple candidates. It ignores
+case, spacing, periods, hyphens and apostrophes, preferring the exact spelling
+when possible (RYAN AIR → RYA, RYANAIR → RYR). Identical phrases prefer the
+longest identifier (NOAA → NOAA). Use `aviation::airlineTelephony`
+for the reverse lookup. Flight-number parsing and speech recognition are separate.
 
 ## Video maps
 
