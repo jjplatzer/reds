@@ -39,6 +39,8 @@ struct Field {
   qsizetype begin, end;
   bool superseded = false;
   QStringList evidence, flags;
+  // Only the fix name, excluding the cue and any trailing VOR.
+  qsizetype fixBegin = -1, fixEnd = -1;
 };
 struct Interpretation {
   QList<Word> words;
@@ -47,7 +49,7 @@ struct Interpretation {
   QString facilityNotice;
   QString replacementCallsign;
   QStringList callsignAlternatives;
-  // Only replace an intact leading callsign after confidence masking.
+  // Apply local spelling and callsign corrections after confidence masking.
   QString displayText(const QString& raw, const QString& gated) const;
   QString normalized() const;
   QString summary() const;
@@ -61,6 +63,8 @@ QString caption(const QString& raw, const Interpretation& parsed,
 
 // Return a single climb or descent value for an acoustic cross-check.
 QString altitudeReading(const Interpretation& parsed, bool flagged);
+// For a disputed three-digit reading immediately before a maintained altitude.
+QString headingCheck(const QString& caption, bool explicitHeading);
 QString kindName(Kind kind);
 QList<Word> normalize(const QString& raw);
 Interpretation interpret(const QString& raw, const Context& context,

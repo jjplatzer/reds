@@ -266,16 +266,44 @@ void testSnapshotCorrections() {
                   interpret("descend to 4000 climb to 6000", context), false)
                   .isEmpty(),
           "Single retry altitude");
-  context.allowCallsignCorrection = false;
+  context.allowDisplayCorrections = false;
   require(interpret(raw, context).replacementCallsign.isEmpty(),
           "Literal review");
-  context.allowCallsignCorrection = true;
+  context.allowDisplayCorrections = true;
   context.aircraft.append({"", "JBU382", {}});
   require(interpret(raw, context).replacementCallsign.isEmpty(),
           "Two matching operator fragments");
   context.aircraft.last().broadcast = "JST3812";
   require(interpret(raw, context).summary() == "JST3812",
           "Exact identity wins");
+}
+void testFlightLevelCheck() {
+  Context context;
+  context.airport = "KJFK";
+  const QString raw = "Delta 1324, flight level is 040, maintain 5000.";
+  const auto parsed = interpret(raw, context);
+  require(parsed.summary().contains("below FL180") &&
+              !parsed.summary().contains("FL040") &&
+              parsed.summary().contains("5000") &&
+              !parsed.summary().contains("heading"),
+          "Reject low level without inventing heading");
+  require(interpret("FL040", context).summary().contains("below FL180") &&
+              interpret("flight level 180", context).summary() == "FL180",
+          "Level threshold");
+  context.airport = "EGLL";
+  require(!interpret(raw, context).summary().contains("below FL180"),
+          "US scope");
+  const auto check = headingCheck(raw, false);
+  require(
+      check == "040 5000" &&
+          headingCheck("flooding is 0.40, maintain 5000", false) == check &&
+          headingCheck("heading is 040, maintain 5000", true) == check &&
+          headingCheck("heading 040, maintain 6000", true) != check &&
+          headingCheck("flight level is 040, maintain 5000", true).isEmpty() &&
+          headingCheck("heading [unintelligible], maintain 5000", true)
+              .isEmpty() &&
+          headingCheck("FL240, maintain 5000", false).isEmpty(),
+      "Require matching explicit heading and altitude");
 }
 void testCoordination() {
   Context context;
@@ -293,7 +321,7 @@ void testCoordination() {
               parsed.fields[2].flags.contains("inferred_fix") &&
               parsed.fields[3].value == "11000" &&
               parsed.displayText(raw, raw) ==
-                  "BigStripe 881, cross Deer Park 15000 and Gwennie, maintain "
+                  "BigStripe 881, cross Deer Park 15000 and GWENY, maintain "
                   "11000",
           "Restore collapsed leading digit only in the display");
   const QString masked = "[unintelligible] 81, cross Deer Park";
@@ -332,7 +360,23 @@ void testCoordination() {
   context.aircraft.last().broadcast = "UAL81";
   require(interpret("United 81", context).replacementCallsign.isEmpty(),
           "Exact radar match");
+  const QString fix = "Gwennie, cross Gwennie at 11000.";
+  require(interpret(fix, context).displayText(fix, fix) ==
+              "Gwennie, cross GWENY at 11000.",
+          "Only replace the fix span");
+  const QString hidden = "Gwennie, cross [unintelligible] at 11000.";
+  require(interpret(fix, context).displayText(fix, hidden) == hidden,
+          "Keep withheld fix");
+  require(interpret(fix, {}).displayText(fix, fix) == fix, "No local data");
+  const QString runway = "Direct Gwennie runway 22";
+  require(interpret(runway, context).displayText(runway, runway) == runway,
+          "Runway blocks unrelated coordination fix");
+  const QString unknown = "Gwennie, good evening.";
+  require(interpret(unknown, context).displayText(unknown, unknown) == unknown,
+          "No fix cue");
   context.coordinationFixes.append("GWENI");
+  require(interpret(fix, context).displayText(fix, fix) == fix,
+          "Ambiguous fix must stay literal");
   require(!interpret("and Gwennie maintain 11000", context)
                .summary()
                .contains("GWENY"),
@@ -382,6 +426,7 @@ int main(int argc, char** argv) {
     testBoundaryCases();
     testLocalEvidence();
     testSnapshotCorrections();
+    testFlightLevelCheck();
     testCoordination();
     testContext();
   } catch (const std::exception& e) {

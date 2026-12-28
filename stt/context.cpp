@@ -122,7 +122,7 @@ Match identify(const QString& text, const Context& context) {
   // A single letter may be a clipped operator. Show matching tracks
   // separately, including flights with a missing leading digit.
   if (spoken.size() == 1 && spoken != "N" && number.size() == 3 &&
-      m.capturedStart(1) == 0 && context.allowCallsignCorrection &&
+      m.capturedStart(1) == 0 && context.allowDisplayCorrections &&
       !units.match(text.mid(m.capturedEnd())).hasMatch()) {
     Match partial;
     for (const auto& plane : aircraft) {
@@ -175,7 +175,7 @@ Match identify(const QString& text, const Context& context) {
     result.plane = nullptr;
     return result;
   }
-  if (context.allowCallsignCorrection && result.begin == 0 &&
+  if (context.allowDisplayCorrections && result.begin == 0 &&
       !text.contains("UNINTELLIGIBLE")) {
     if (!result.plane) {
       const auto alternative =
@@ -200,7 +200,7 @@ Match identify(const QString& text, const Context& context) {
     result.flight = candidates.first();
     // Only correct a leading operator when the decoded identity is absent.
     // Count competing suffixes even if their plan and broadcast disagree.
-    if (context.allowCallsignCorrection && result.begin == 0 &&
+    if (context.allowDisplayCorrections && result.begin == 0 &&
         number.size() >= 2 && !text.contains("UNINTELLIGIBLE")) {
       const Aircraft* match = nullptr;
       for (const auto& plane : aircraft) {
@@ -235,13 +235,19 @@ QString sound(QString word) {
 }
 
 }  // namespace
-QString fixHint(const QString& spoken, const QString& text,
-                const Context& context, const Aircraft* plane) {
+FixMatch fixHint(const QString& spoken, const QString& text,
+                 const Context& context, const Aircraft* plane) {
   if (spoken.isEmpty()) return {};
   static const QRegularExpression runway(
       R"(\bRUNWAY (\d{1,2}) ?(LEFT|RIGHT|CENTER|[LCR])?\b)");
   const auto m = runway.match(text);
   const auto rw = m.captured(1).rightJustified(2, '0') + m.captured(2).left(1);
+  auto alias = [](QString name) {
+    if (name.startsWith("GUE")) name.replace(0, 3, "GWE");
+    if (name.endsWith("IE")) name.chop(1);
+    return sound(name);
+  };
+  const auto spokenKey = alias(spoken);
   const auto key = sound(spoken);
   static const QRegularExpression vowels("[AEIOU]");
   const auto consonants = QString(key).remove(vowels);
@@ -249,12 +255,6 @@ QString fixHint(const QString& spoken, const QString& text,
   // A receiver can cover arrivals for several airports. Only allow close
   // spellings of coordination fixes published for this facility.
   if (!m.hasMatch()) {
-    auto alias = [](QString name) {
-      if (name.startsWith("GUE")) name.replace(0, 3, "GWE");
-      if (name.endsWith("IE")) name.chop(1);
-      return sound(name);
-    };
-    const auto spokenKey = alias(spoken);
     for (const auto& fix : context.coordinationFixes) {
       if (fix == spoken) return {};
       if (alias(fix) == spokenKey) scores.insert(fix, 1.);
@@ -272,7 +272,7 @@ QString fixHint(const QString& spoken, const QString& text,
       if (leg.fix == spoken) return {};
       const auto candidate = sound(leg.fix);
       double score = 1.;
-      if (candidate != key) {
+      if (alias(leg.fix) != spokenKey) {
         if (consonants.size() < 3 ||
             QString(candidate).remove(vowels) != consonants)
           continue;
@@ -293,7 +293,8 @@ QString fixHint(const QString& spoken, const QString& text,
   if (best.value() < .65) return {};
   for (auto it = scores.cbegin(); it != scores.cend(); ++it)
     if (it != best && best.value() - it.value() <= .06) return {};
-  return best.key();
+  // Geometry may rank hints, but cannot resolve a spelling ambiguity.
+  return {best.key(), scores.size() == 1 && alias(best.key()) == spokenKey};
 }
 
 QString hint(QString text, const QString& airport,

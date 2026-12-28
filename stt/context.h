@@ -21,7 +21,14 @@ struct Context {
   QStringList frequencies;
   QStringList coordinationFixes;
   QStringList radioNames;
-  bool allowCallsignCorrection = true;
+  bool allowDisplayCorrections = true;
+  bool usAirspace() const {
+    // REDS facility identifiers refer to domestic STARS adaptations.
+    return airport.isEmpty()
+               ? !facility.isEmpty()
+               : airport.startsWith('K') || airport.startsWith("PA") ||
+                     airport.startsWith("PH");
+  }
 };
 
 // Call on the worker before decoding. Missing optional data leaves audio
@@ -45,8 +52,12 @@ struct Match {
   qsizetype begin{}, end{};
 };
 Match identify(const QString& normalized, const Context& context);
-QString fixHint(const QString& spoken, const QString& normalized,
-                const Context& context, const Aircraft* plane);
+struct FixMatch {
+  QString name;
+  bool uniqueSpelling{};
+};
+FixMatch fixHint(const QString& spoken, const QString& normalized,
+                 const Context& context, const Aircraft* plane);
 
 // A hint never edits speech or executes commands.
 QString hint(QString text, const Context& context);

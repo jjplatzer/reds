@@ -98,11 +98,15 @@ int replay(const QString& path) {
       }
       const auto raw = entry["raw"].toString();
       const auto silence = float(entry["noSpeech"].toDouble());
-      context.allowCallsignCorrection =
+      context.allowDisplayCorrections =
           entry["allowCallsignCorrection"].toBool(true);
       const auto parsed = interpret(raw, context, tokens, silence);
       entry["interpretation"] = describe(parsed);
       entry["display"] = parsed.displayText(raw, raw);
+      if (context.usAirspace()) {
+        entry["headingCheck"] = headingCheck(raw, false);
+        entry["explicitHeading"] = headingCheck(raw, true);
+      }
       if (!tokens.isEmpty()) {
         QJsonObject captions;
         for (const float threshold :

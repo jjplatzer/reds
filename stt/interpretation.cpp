@@ -371,16 +371,45 @@ QString kindName(Kind kind) {
 
 QString Interpretation::displayText(const QString& raw,
                                     const QString& gated) const {
-  if (replacementCallsign.isEmpty() || fields.isEmpty()) return gated;
-  const auto& call = fields.first();
-  if (call.kind != Kind::Callsign || call.superseded) return gated;
-  const auto prefix = raw.left(call.end);
-  if (gated == raw)
-    return raw.left(call.begin) + replacementCallsign + raw.mid(call.end);
-  // caption() simplifies whitespace. Never restore a masked digit or operator.
-  if (!gated.startsWith(prefix.simplified())) return gated;
-  return raw.left(call.begin).simplified() + replacementCallsign +
-         gated.mid(prefix.simplified().size());
+  QString display = gated;
+  // Apply edits backwards so earlier offsets stay valid. A mask before the
+  // span makes its position uncertain, so leave that part alone.
+  for (auto it = fields.crbegin(); it != fields.crend(); ++it) {
+    if (it->superseded || it->flags.contains("weak_audio")) continue;
+    const bool call =
+        it->kind == Kind::Callsign && !replacementCallsign.isEmpty();
+    if (!call && it->fixBegin < 0) continue;
+    auto first = call ? it->begin : it->fixBegin;
+    auto end = call ? it->end : it->fixEnd;
+    if (gated != raw) {
+      const auto prefix = raw.left(end).simplified();
+      if (!gated.startsWith(prefix)) continue;
+      const auto length = raw.mid(first, end - first).simplified().size();
+      end = prefix.size();
+      first = end - length;
+    }
+    display.replace(first, end - first, call ? replacementCallsign : it->value);
+  }
+  return display;
+}
+
+QString headingCheck(const QString& caption, bool explicitHeading) {
+  // A decimal-shaped misrecognition is never a heading by itself. Require
+  // a separate pass with an explicit heading and the same altitude.
+  static const QRegularExpression suspect(
+      R"(\b(?:(?:FLIGHT LEVEL|FL)(?: IS)? |IS (?=0\.))(\d\.?\d{2}) MAINTAIN (\d{4,5})\b)");
+  static const QRegularExpression heading(
+      R"(\bHEADING (?:IS )?(\d{3}) MAINTAIN (\d{4,5})\b)");
+  QStringList words;
+  for (const auto& word : normalize(caption)) words.append(word.text);
+  const auto match =
+      (explicitHeading ? heading : suspect).match(words.join(' '));
+  if (!match.hasMatch()) return {};
+  auto digits = match.captured(1).remove('.');
+  if (digits.toInt() < 1 || digits.toInt() >= 180 ||
+      match.captured(2).toInt() < 1 || match.captured(2).toInt() >= 18000)
+    return {};
+  return digits + " " + match.captured(2);
 }
 
 QString altitudeReading(const Interpretation& parsed, bool flagged) {
@@ -407,6 +436,10 @@ QString Interpretation::summary() const {
   for (const auto& f : fields) {
     if (f.superseded) continue;
     if (f.flags.contains("no_radar_match")) continue;
+    if (f.flags.contains("low_us_flight_level")) {
+      parts.append("check audio (flight level below FL180)");
+      continue;
+    }
     auto part = f.value;
     if (f.kind == Kind::Callsign && !replacementCallsign.isEmpty())
       part.prepend("radar ");
@@ -510,14 +543,14 @@ Interpretation interpret(const QString& raw, const Context& context,
       R"(\b(?:)"
       R"((?<edit>CORRECTION|MAKE THAT|DISREGARD|AMEND)|)"
       R"(TURN (?<degrees>\d{1,3}) DEGREES (?<direction>LEFT|RIGHT)|)"
-      R"((?<turn>(?:TURN )?(?:LEFT|RIGHT)(?: TO)? )?(?:FLY )?HEADING (?<heading>\d{1,3})(?!\.)|)"
+      R"((?<turn>(?:TURN )?(?:LEFT|RIGHT)(?: TO)? )?(?:FLY )?HEADING (?:IS )?(?<heading>\d{1,3})(?!\.)|)"
       R"((?:RUNWAY|INTERCEPT(?= \d{1,2}(?: LEFT| RIGHT| CENTER| [LCR])? LOCALIZER\b)) (?<runway>\d{1,2})(?: ?(?<side>LEFT|RIGHT|CENTER|L|R|C))?|)"
       R"((?<clear>(?<!NOT )CLEARED (?:FOR )?(?:THE )?)?(?<approach>ILS|RNAV|VISUAL|VOR|LOC|GPS|LDA)(?: GPS| DME)?(?: [XYZ])?(?= (?:APPROACH|RUNWAY)\b)|)"
       R"((?<fixcue>(?:AND|AT)(?= [A-Z]{3,12}(?: UH+| I M| AT)? MAINTAIN(?:ING)?(?: THE)? \d)|DIRECT|VIA|CROSS(?: AT)?|MILES FROM|AFTER PASSING|AFTER|KNOTS TO|DEPART(?= [A-Z]{3,12} HEADING)) (?!RUNWAY\b|SID\b|STAR\b)(?<fix>(?:(?:(?<=CROSS )|(?<=CROSS AT ))[A-Z]{3,12} (?!VOR\b|MAINTAIN\b|HEADING\b|SQUAWK\b|RUNWAY\b|SPEED\b|ALTIMETER\b)[A-Z]{3,12}(?= AT\b| \d{4,5}\b)|[A-Z]{3,12}))(?: VOR(?= AT))?|)"
       R"((?<radio>CHANGE TO MY FREQUENCY|DEPARTURE FREQUENCY|CONTACT|MONITOR) (?:(?!UNINTELLIGIBLE\b|HEADING\b|MAINTAIN\b|SQUAWK\b)[A-Z]+ ){0,4}(?<frequency>\d{3,4}\.\d{1,3})|)"
       R"(SQUAWK (?:CODE )?(?<squawk>\d{4})(?!\.)(?<ident> AND IDENT)?|ALTIMETER (?<altimeter>\d{4}|\d{2}\.\d{2})|)"
       R"((?<instruction>(?:DESCEND|CLIMB) (?:AND MAINTAIN|MAINTAINING|MAINTAIN|TO REACH|TO LEAVE|TO)|MAINTAIN|CRUISE|AT OR ABOVE|AT OR BELOW|(?<crossing>AT))(?= (?:\d|FL))|)"
-      R"((?:FLIGHT LEVEL |FL )(?<level>\d{2,3})|)"
+      R"((?:FLIGHT LEVEL |FL )(?:IS )?(?<level>\d{2,3})(?!\.)|)"
       R"((?<adjust>REDUCE|INCREASE) SPEED (?:BY )?(?<delta>\d{1,3}) KNOTS|)"
       R"((?<speedcue>REDUCE SPEED TO|INCREASE SPEED TO|DO NOT EXCEED(?= \d{2,3} KNOTS)|SPEED(?: TO)?) (?<speed>\d{2,3})(?!\.)|)"
       R"((?<knots>\d{2,3}) (?:KNOTS(?<bound> OR GREATER| OR LESS)?|ON THE SPEED)|)"
@@ -561,6 +594,7 @@ Interpretation interpret(const QString& raw, const Context& context,
     Kind kind;
     QString action, value, unit;
     QString evidence;
+    bool spellFix = false;
     if (m.hasCaptured("degrees")) {
       kind = Kind::Turn;
       action = "turn " + m.captured("direction").toLower();
@@ -593,8 +627,9 @@ Interpretation interpret(const QString& raw, const Context& context,
       if (action.startsWith("CROSS")) crossing_at = expected;
       const auto candidate =
           fixHint(value, text, context, call.inferred ? nullptr : call.plane);
-      if (!candidate.isEmpty()) {
-        value = candidate;
+      if (!candidate.name.isEmpty()) {
+        spellFix = candidate.uniqueSpelling;
+        value = candidate.name;
         evidence = "CIFP phonetic";
       } else if (context.coordinationFixes.contains(value) ||
                  std::ranges::any_of(context.routes, [&](const auto& route) {
@@ -603,6 +638,7 @@ Interpretation interpret(const QString& raw, const Context& context,
                    });
                  })) {
         evidence = "CIFP";
+        spellFix = true;
       } else if (action == "AND" || action == "AT") {
         // These weak cues alone do not establish that a word is a fix.
         continue;
@@ -694,6 +730,15 @@ Interpretation interpret(const QString& raw, const Context& context,
     auto& field =
         add(kind, action, value, unit,
             instruction.isEmpty() ? start : instruction_start, m.capturedEnd());
+    if (kind == Kind::Level && value.toInt() < 180 && context.usAirspace())
+      field.flags.append("low_us_flight_level");
+    if (spellFix && context.allowDisplayCorrections) {
+      const auto index = std::lower_bound(starts.begin(), starts.end(),
+                                          m.capturedStart("fix")) -
+                         starts.begin();
+      field.fixBegin = result.words[index].begin;
+      field.fixEnd = result.words[index].end;
+    }
     if (!evidence.isEmpty()) field.evidence.append(evidence);
     if (kind == Kind::Fix && evidence.isEmpty())
       field.flags.append("unverified_fix");

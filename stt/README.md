@@ -32,6 +32,17 @@ of padding, stopping at neighboring transmissions. If two distinct retries
 agree on a plausible altitude, the caption shows that alternative separately.
 Check the audio to resolve the discrepancy.
 
+In US airspace, REDS flags flight levels below FL180. A suspect low level
+or decimal before a maintained altitude can trigger a 750 ms retry. REDS
+suggests a heading only if the retry explicitly says heading and agrees on
+both the three digits and the maintained altitude.
+
+Fix spelling depends on a cue such as “direct” or “cross”, or a phrase such
+as “at … maintain”. REDS checks local CIFP procedure legs and the facility's
+CIFP-verified coordination fixes. An explicit runway narrows the search to
+matching approaches. Only a unique close spelling changes the displayed
+name. Weaker matches remain suggestions. Masked names stay masked.
+
 The decoder receives no radar or facility lists. Post-processing can correct
 a leading callsign using the current radar snapshot and spoken operator names.
 A clipped operator can yield several radar candidates without a correction. **Possible** shows

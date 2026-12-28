@@ -285,7 +285,24 @@ void Transcript::update() {
               stt::caption(segment.raw, segment.interpretation, segment.tokens);
           segment.text = segment.interpretation.displayText(segment.raw, gated);
           if (segment.text != gated && gated.contains("[unintelligible]"))
-            segment.text += tr(" · radar correction");
+            segment.text += tr(" · context correction");
+          const auto disputed = stt::headingCheck(gated, false);
+          if (context.usAirspace() && !disputed.isEmpty() && !*stop) {
+            const auto wider = window(750);
+            if (wider.size() > data.size()) {
+              const auto retry =
+                  engine.decode(path, wider, AtcClip::rate, *stop, context);
+              if (retry.segments.size() == 1) {
+                const auto& candidate = retry.segments.first();
+                const auto caption = stt::caption(
+                    candidate.raw, candidate.interpretation, candidate.tokens);
+                if (stt::headingCheck(caption, true) == disputed)
+                  segment.text +=
+                      tr("\nCheck audio · wider window suggests heading %1")
+                          .arg(disputed.left(3));
+              }
+            }
+          }
           // Never substitute a disputed clearance. Two distinct wider
           // windows must agree before showing an alternative.
           const auto suspect =
