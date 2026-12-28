@@ -284,8 +284,8 @@
     "sha256": "9f4040bee2fcb75217c56b788202814dbe116e997dba10e3c48b49de629df8ee"
   },
   "HNL": {
-    "release": "videomaps-50811069952-1",
-    "sha256": "c27eeb720f1867262dc92360e9b380554a79c1f020d6bb7532df7dc528ee306a"
+    "release": "videomaps-52318332490-1",
+    "sha256": "011353a705c143e1f6eb8e1dec5024d03b3a0b0ccaecde9fecc5532a393038af"
   },
   "HSV": {
     "release": "videomaps-47879118969-1",
@@ -312,8 +312,8 @@
     "sha256": "35eb05d7bb3e728ef56c572ccba31fc2e42a34f4fc07b6803b8dd9242751fa6d"
   },
   "IND": {
-    "release": "videomaps-v0.2.0",
-    "sha256": "4b87299906a4cb3adc7aa7e1399b09d5eb74096670273ed23694a38efbdd6a8b"
+    "release": "videomaps-52318332490-1",
+    "sha256": "4b255203ea1f304e06fc146a736ebef4eacd9a9179d75b21369f3cd303ce303a"
   },
   "ITO": {
     "release": "videomaps-v0.2.0",
