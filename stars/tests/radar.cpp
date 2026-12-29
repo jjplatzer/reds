@@ -2461,9 +2461,13 @@ class RadarTest : public QObject {
         report(7, "2345", "FROZEN", "2A", "", 6)
             .replace("</track>", "<frozen>true</frozen></track>");
     const auto suspended =
-        report(7, "2345", "SUSP", "2A", "", 8)
-            .replace("</flightPlan>",
-                     "<suspended>true</suspended></flightPlan>");
+        report(7, "2345", "SUSP", "2A", "2345", 8)
+            .replace("</track>",
+                     "<reportedAltitude>600</reportedAltitude></track>")
+            .replace(
+                "</flightPlan>",
+                "<type>A</type><airport>JFK</airport><ptdTime>1230</ptdTime>"
+                "<suspended>true</suspended></flightPlan>");
     const auto pending =
         report(7, "7700", "PENDING", "2B", "7700", 10)
             .replace("</flightPlan>", "<ocr>PENDING</ocr></flightPlan>");
@@ -2659,8 +2663,20 @@ class RadarTest : public QObject {
     QVERIFY(owner.preview().isEmpty());
     QVERIFY(owner.systemListText("TC").join(' ').contains("C 2345 ZZ"));
     load(8, "SUSP");
-    clickTrack(owner, 7);
-    QVERIFY(owner.preview().isEmpty());
+    other.key("F7");
+    other.key("T");
+    other.key("C");
+    other.key("Enter");
+    QVERIFY(
+        owner.systemListText("TC").join(' ').contains("SUSP    S 2345 006"));
+    QCOMPARE(other.systemListText("TC"), QStringList{"COAST/SUSPEND"});
+    for (auto* pane : {&owner, &other}) {
+      clickTrack(*pane, 7);
+      QCOMPARE(pane->preview(), "SUSP 2345 2A 006\nA1230 JFK");
+      QVERIFY(!db(*pane, 7).visible);
+      pane->key("Enter");
+      QVERIFY(pane->preview().isEmpty());
+    }
     load(10, "PENDING");
     clickTrack(owner, 7);
     QVERIFY(owner.preview().isEmpty());

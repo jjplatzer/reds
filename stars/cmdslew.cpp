@@ -316,6 +316,12 @@ void STARSPane::selectTrack(const QString& key) {
       }
   }
   if (acknowledgedLA || acknowledgedConflict || acknowledgedSPC) return;
+  // TI 6191.409 §5.7.2. Any position may read a suspended plan. This
+  // implied command takes precedence over single-track Quick Look.
+  if (plan && plan->suspended) {
+    selectReadout({}, key);
+    return;
+  }
   // Implied remove blinking indicators (TI 6191.409 p. 5-150).
   if (owned && !track->pending &&
       !blinkingIndicator(plan->indicators).isEmpty()) {
@@ -338,7 +344,7 @@ void STARSPane::selectTrack(const QString& key) {
       return;
     }
   }
-  if (owned && r.frozen && !track->pending && !plan->suspended) {
+  if (owned && r.frozen && !track->pending) {
     const auto& conflicts = conflictPlayback_.events();
     const bool conflict = std::any_of(
         conflicts.keyBegin(), conflicts.keyEnd(), [&](const auto& pair) {
@@ -355,13 +361,12 @@ void STARSPane::selectTrack(const QString& key) {
   }
   if (!plan) {
     selection.readout.setRemainingTime(5000);
-  } else if (owned && !plan->deleted && !plan->suspended && !r.frozen &&
-             !track->pending) {
+  } else if (owned && !plan->deleted && !r.frozen && !track->pending) {
     const auto received = beaconCode(r.beacon),
                assigned = beaconCode(plan->assignedBeacon);
     if (received.isEmpty() || assigned.isEmpty() || received == assigned)
       response_ = beaconReadout(*track);
-  } else if (!owned && !plan->suspended &&
+  } else if (!owned &&
              (!symbolTCP(track->owner).isEmpty() ||
               (track->pending && !symbolTCP(plan->cps).isEmpty())) &&
              !(track->pending && plan->cps == tcp_)) {
