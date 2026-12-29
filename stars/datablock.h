@@ -28,7 +28,7 @@ struct SlewDisplay {
   std::optional<int> direction;
 };
 struct Datablock {
-  QString symbol, alertSuffix;
+  QString symbol, alertSuffix, suspendedLabel;
   colors::RGB alertSuffixColor;
   colors::RGB color, symbolColor, alertColor, leaderColor;
   // Relative to the leader-aligned row. The limited block can extend two rows

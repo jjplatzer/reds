@@ -95,8 +95,8 @@ void STARSPane::resetTraffic() {
   listRows_.clear();
   vfrRows_.clear();
   vfrListInitialized_ = false;
-  listNumbers_.clear();
-  nextListNumber_ = 0;
+  tabNumbers_.clear();
+  suspendedLabels_->clear();
   atpa_.resetTracks();
   setTracks({});
 }
@@ -194,8 +194,8 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
     ghostHits_.clear();
     vfrRows_.clear();
     vfrListInitialized_ = false;
-    listNumbers_.clear();
-    nextListNumber_ = 0;
+    tabNumbers_.clear();
+    suspendedLabels_->clear();
     minPair_ = {};
     minFirst_.clear();
     dwellTrack_.clear();
@@ -409,6 +409,14 @@ void STARSPane::drawTraffic(renderer::CmdBuffer& cb, const Fonts& fonts,
       outlines.addText(fonts.outlines[ps], symbol, origin,
                        {palette_.PositionSymbolOutline.rgba()});
       symbols.addText(fonts.sizes[ps], symbol, origin, {d.symbolColor.rgba()});
+      if (!d.suspendedLabel.isEmpty()) {
+        const float x = origin.x +
+                        d.symbol.size() * fonts.sizes[ps].charSize().x +
+                        datablockClearance;
+        text.addText(font, d.suspendedLabel.toStdString(),
+                     {x, anchor.y - .5f * font.lineHeight},
+                     {d.symbolColor.rgba()});
+      }
     }
     if (!d.visible) continue;
     const bool west = d.direction >= 4;

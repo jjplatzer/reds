@@ -29,6 +29,7 @@ struct FlightPlan {
   QString entryFix, origin, destination, gufi, equipmentSuffix;
   QString ecid, ptdTime;  // UTC HHMM, coordination time for arrivals.
   int assignedAltitude{}, requestedAltitude{};
+  std::optional<int> pilotReportedAltitude;
   bool rnav{}, suspended{}, deleted{}, ifr{}, vfr{};
   bool pairedScratchpadRunwayReplacement{};
   Indicators indicators;

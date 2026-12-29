@@ -636,10 +636,10 @@ struct Pane::Impl {
       }
       const auto character =
           SDL_GetKeyFromScancode(e.key.scancode, e.key.mod, false);
-      if (e.key.key == SDLK_F7 &&
+      if ((e.key.key == SDLK_F3 || e.key.key == SDLK_F7) &&
           !(e.key.mod &
             (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI | SDL_KMOD_SHIFT))) {
-        if (!e.key.repeat) scope->key("F7");
+        if (!e.key.repeat) scope->key(e.key.key == SDLK_F3 ? "F3" : "F7");
       } else if (character == SDLK_GRAVE || character == 0x0300)
         scope->key("`");
       else if (e.key.key == SDLK_KP_MULTIPLY || character == '*')

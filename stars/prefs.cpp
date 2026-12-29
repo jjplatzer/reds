@@ -120,6 +120,7 @@ QJsonObject STARSPane::preferenceSnapshot() const {
                                          {"stopBlink", it->stopBlink}};
   snapshot.insert("restrictionDisplay", restrictions);
   snapshot.insert("dwell", prefs_.dwell);
+  snapshot.insert("suspendedAltitude", prefs_.suspendedAltitude);
   snapshot.insert("ptlOwn", prefs_.ptlOwn);
   snapshot.insert("ptlAll", prefs_.ptlAll);
   snapshot.insert("ptlHalfMinutes", prefs_.ptlHalfMinutes);
@@ -171,6 +172,7 @@ void STARSPane::applyPreferenceSnapshot(const QJsonObject& s) {
         (it.key() == "ALL" ||
          (localTCPs_.contains(it.key()) && it.key() != tcp_)))
       next.quickLook.insert(it.key(), it.value().toBool());
+  next.suspendedAltitude = s.value("suspendedAltitude").toBool();
   next.ptlAll = s.value("ptlAll").toBool();
   next.dwell = std::clamp(s.value("dwell").toInt(1), 0, 2);
   next.ptlOwn = !next.ptlAll && s.value("ptlOwn").toBool();

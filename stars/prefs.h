@@ -63,6 +63,7 @@ struct Preferences {
   // Individual owners override ALL when both are selected. True denotes QL+.
   QMap<QString, bool> quickLook;
   int dwell = 1;  // 0 inhibit, 1 enable, 2 lock (TI 4.15.5).
+  bool suspendedAltitude = false;
   bool ptlOwn = false, ptlAll = false;
   int ptlHalfMinutes = 2;
   QString ptlLength() const {

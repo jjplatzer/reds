@@ -115,6 +115,11 @@ FlightPlan flightPlan(const Fields& f) {
   p.pairedScratchpadRunwayReplacement =
       f.value("scratchPad2") == QChar::ReplacementCharacter &&
       f.value("runway") == QChar::ReplacementCharacter;
+  // Optional replay extension in feet. JMSDD Rev E only specifies Mode C.
+  bool hasPilotAltitude = false;
+  const int pilot = f.value("pilotReportedAltitude").toInt(&hasPilotAltitude);
+  if (hasPilotAltitude && pilot > 0 && pilot <= 99900)
+    p.pilotReportedAltitude = pilot;
   p.assignedAltitude = f.value("assignedAltitude").toInt();
   p.requestedAltitude = f.value("requestedAltitude").toInt();
   p.rnav = f.value("rnav").toInt() != 0;

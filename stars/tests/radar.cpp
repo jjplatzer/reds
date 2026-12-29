@@ -2468,6 +2468,14 @@ class RadarTest : public QObject {
                 "</flightPlan>",
                 "<type>A</type><airport>JFK</airport><ptdTime>1230</ptdTime>"
                 "<suspended>true</suspended></flightPlan>");
+    // A third position has no open pane and runs out of tab numbers.
+    QString overflow;
+    for (int id = 20; id <= 120; ++id) {
+      overflow +=
+          report(id, "4321", "TEST" + QString::number(id), "2C", "4321", 8)
+              .replace("</flightPlan>",
+                       "<suspended>true</suspended></flightPlan>");
+    }
     const auto pending =
         report(7, "7700", "PENDING", "2B", "7700", 10)
             .replace("</flightPlan>", "<ocr>PENDING</ocr></flightPlan>");
@@ -2482,7 +2490,23 @@ class RadarTest : public QObject {
                             report(7, "2345", "NOABC", "2A", "", 4)
                                 .replace("</flightPlan>",
                                          "<dbi>FP</dbi></flightPlan>")) +
-            envelope(6, frozen) + envelope(8, suspended) +
+            envelope(6, frozen) +
+            envelope(
+                8,
+                overflow + suspended +
+                    report(9, "", "PRIMARY", "2A", "2346", 8)
+                        .replace("</flightPlan>",
+                                 "<suspended>true</suspended></flightPlan>") +
+                    report(10, "2347", "PILOT", "2A", "2347", 8)
+                        .replace("</flightPlan>",
+                                 "<suspended>true</"
+                                 "suspended><pilotReportedAltitude>3200</"
+                                 "pilotReportedAltitude></flightPlan>") +
+                    report(11, "2340", "BEACON", "2A", "2340", 8)
+                        .replace("</flightPlan>",
+                                 "<suspended>true</"
+                                 "suspended><assignedAltitude>5000</"
+                                 "assignedAltitude></flightPlan>")) +
             envelope(10, pending) +
             envelope(12, report(7, "7700", "ACCEPTED", "2B", "7700", 12)));
     net::TaisCache cache("N90", {dir.path(), {}});
@@ -2670,13 +2694,63 @@ class RadarTest : public QObject {
     QVERIFY(
         owner.systemListText("TC").join(' ').contains("SUSP    S 2345 006"));
     QCOMPARE(other.systemListText("TC"), QStringList{"COAST/SUSPEND"});
+    QSet<QString> numbers;
+    for (int id = 20; id <= 120; ++id) {
+      const auto label = db(other, id).suspendedLabel;
+      QCOMPARE(db(owner, id).suspendedLabel, label);
+      numbers.insert(label);
+    }
+    QCOMPARE(numbers.size(), 101);
+    QVERIFY(numbers.contains("#"));
+    QVERIFY(numbers.contains("99"));
+    const auto list = owner.systemListText("TC");
+    QVERIFY(list.join(' ').contains("PILOT   S 2347 032*"));
+    QVERIFY(list.join(' ').contains("PRIMARY S 2346 RDR"));
+    const auto number = list.filter("SUSP    S").value(0).left(2).trimmed();
+    QVERIFY(!number.isEmpty());
     for (auto* pane : {&owner, &other}) {
+      QCOMPARE(db(*pane, 7).suspendedLabel, number);
       clickTrack(*pane, 7);
       QCOMPARE(pane->preview(), "SUSP 2345 2A 006\nA1230 JFK");
       QVERIFY(!db(*pane, 7).visible);
+      QCOMPARE(db(*pane, 7).suspendedLabel, number + " 006");
       pane->key("Enter");
       QVERIFY(pane->preview().isEmpty());
+      QCOMPARE(db(*pane, 7).suspendedLabel, number + " 006");
+      clickTrack(*pane, 7);
+      QVERIFY(pane->preview().isEmpty());
+      QCOMPARE(db(*pane, 7).suspendedLabel, number);
     }
+    owner.key("F3");
+    owner.key("X");
+    owner.key("Enter");
+    QVERIFY(owner.preview().contains("FORMAT"));
+    owner.key("Escape");
+    QVERIFY(owner.keyboardKey("TRK_SUSP"));
+    owner.key("E");
+    owner.key("Enter");
+    const auto enabled = owner.preferenceSnapshot();
+    QCOMPARE(db(owner, 7).suspendedLabel, number + " 006");
+    QCOMPARE(db(other, 7).suspendedLabel, number);
+    for (int i = 0; i < 2; ++i) {
+      clickTrack(owner, 7);
+      QVERIFY(owner.preview().startsWith("SUSP 2345 2A 006"));
+    }
+    clickTrack(owner, 9);
+    QVERIFY(owner.preview().startsWith("PRIMARY 2346 2A RDR"));
+    QVERIFY(db(owner, 9).suspendedLabel.endsWith(" RDR"));
+    clickTrack(owner, 10);
+    QVERIFY(owner.preview().startsWith("PILOT 2347 2A 032*"));
+    QVERIFY(db(owner, 10).suspendedLabel.endsWith(" 032*"));
+    clickTrack(owner, 11);
+    QCOMPARE(owner.preview().section('\n', 0, 0), "BEACON 2340 2A");
+    owner.key("F3");
+    owner.key("I");
+    owner.key("Enter");
+    QCOMPARE(db(owner, 7).suspendedLabel, number);
+    QCOMPARE(owner.systemListText("TC"), list);
+    owner.applyPreferenceSnapshot(enabled);
+    QCOMPARE(db(owner, 7).suspendedLabel, number + " 006");
     load(10, "PENDING");
     clickTrack(owner, 7);
     QVERIFY(owner.preview().isEmpty());
