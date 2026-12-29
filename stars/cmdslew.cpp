@@ -69,11 +69,13 @@ Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
   display.adsIndicators = adsIndicators_;
   display.taisLeaderDirection = taisLeaderDirection_;
   display.dwelled = dwellTrack_ == report.number && !report.number.isEmpty();
+  bool showAltitude = prefs_.suspendedAltitude;
   bool requested = requestedAltitude_;
   const auto selection = selections_.constFind(report.number);
   display.acknowledged = spcAcknowledged(track);
   if (selection != selections_.cend() &&
       selection->firstMrt == track.firstMrtMs) {
+    showAltitude |= selection->suspendedAltitude;
     display.beacon = selection->beacon;
     display.temporaryBeacon = !report.plan && !selection->readout.hasExpired();
     display.direction = selection->direction;
@@ -85,10 +87,30 @@ Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
     display.readoutIdentity = fusion_.readoutIdentity(track, trafficMs_);
   if (report.plan && report.plan->aircraftType.isEmpty())
     display.traceAircraftType = fusion_.aircraftType(track, trafficMs_);
-  return datablock(track, tcp_, localTCPs_, prefs_, palette_,
-                   vfrSymbolOverride_.value_or(vfrSymbol_), beaconReadout_,
-                   requested, trafficMs_, atpa_.display(track, prefs_), display,
-                   hideAssignedAltitudes_, subsetSymbols_);
+  auto block =
+      datablock(track, tcp_, localTCPs_, prefs_, palette_,
+                vfrSymbolOverride_.value_or(vfrSymbol_), beaconReadout_,
+                requested, trafficMs_, atpa_.display(track, prefs_), display,
+                hideAssignedAltitudes_, subsetSymbols_);
+  if (report.plan && report.plan->suspended && !block.visible) {
+    // A concurrent owner may have removed a frozen track locally and
+    // consumed a tab number. Use its actual list for the same radar report.
+    auto label = suspendedLabels_->value(report.number);
+    if (!track.owner.isEmpty() && track.owner != tcp_) {
+      if (auto owner = alertSite_->ownerLabels.value(track.owner).lock()) {
+        const auto line = owner->constFind(report.number);
+        if (line != owner->cend() && line->mrt == report.mrtMs) label = *line;
+      }
+    }
+    block.suspendedLabel =
+        label.text.isEmpty() ? QStringLiteral("#") : label.text;
+    if (showAltitude) {
+      const auto value =
+          suspendedAltitudeText(*report.plan, report.altitude, report.beacon);
+      if (!value.isEmpty()) block.suspendedLabel += ' ' + value;
+    }
+  }
+  return block;
 }
 
 void STARSPane::toggleHighlight(QPointF mouse, QSizeF size) {
@@ -140,6 +162,7 @@ void STARSPane::pruneSelections() {
     if (it->associationSince != t->associationSinceMs) {
       it->direction.reset();
       it->singlePtl = false;
+      it->suspendedAltitude = false;
       it->beacon.reset();
       it->readout = QDeadlineTimer(0);
       it->highlighted = false;
@@ -149,6 +172,9 @@ void STARSPane::pruneSelections() {
     if (!t->report.plan || t->report.plan->sfpn != it->planId ||
         t->report.plan->acid != it->acid)
       it->requestedAltitude.reset();
+    if (!t->report.plan || !t->report.plan->suspended ||
+        t->report.plan->sfpn != it->planId || t->report.plan->acid != it->acid)
+      it->suspendedAltitude = false;
     if (t->report.status != "active") it->singlePtl = false;
     if (it->acknowledged && (it->acknowledged->code != t->report.beacon ||
                              t->beaconSinceMs > it->acknowledged->at))
@@ -157,8 +183,8 @@ void STARSPane::pruneSelections() {
                            (t->pending && t->report.plan->cps == tcp_)))
       it->highlighted = false;
     if (!it->highlighted && !it->direction && !it->requestedAltitude &&
-        !it->singlePtl && !it->beacon && !it->quickLook && !it->acknowledged &&
-        it->readout.hasExpired())
+        !it->suspendedAltitude && !it->singlePtl && !it->beacon &&
+        !it->quickLook && !it->acknowledged && it->readout.hasExpired())
       it = selections_.erase(it);
     else
       ++it;
@@ -316,6 +342,18 @@ void STARSPane::selectTrack(const QString& key) {
       }
   }
   if (acknowledgedLA || acknowledgedConflict || acknowledgedSPC) return;
+  // TI 6191.409 §5.7.2. Any position may read a suspended plan. This
+  // implied command takes precedence over single-track Quick Look.
+  if (plan && plan->suspended) {
+    if (!prefs_.suspendedAltitude) {
+      selection.planId = plan->sfpn;
+      selection.acid = plan->acid;
+      selection.suspendedAltitude = !selection.suspendedAltitude;
+      if (!selection.suspendedAltitude) return;
+    }
+    selectReadout({}, key);
+    return;
+  }
   // Implied remove blinking indicators (TI 6191.409 p. 5-150).
   if (owned && !track->pending &&
       !blinkingIndicator(plan->indicators).isEmpty()) {
@@ -338,7 +376,7 @@ void STARSPane::selectTrack(const QString& key) {
       return;
     }
   }
-  if (owned && r.frozen && !track->pending && !plan->suspended) {
+  if (owned && r.frozen && !track->pending) {
     const auto& conflicts = conflictPlayback_.events();
     const bool conflict = std::any_of(
         conflicts.keyBegin(), conflicts.keyEnd(), [&](const auto& pair) {
@@ -355,13 +393,12 @@ void STARSPane::selectTrack(const QString& key) {
   }
   if (!plan) {
     selection.readout.setRemainingTime(5000);
-  } else if (owned && !plan->deleted && !plan->suspended && !r.frozen &&
-             !track->pending) {
+  } else if (owned && !plan->deleted && !r.frozen && !track->pending) {
     const auto received = beaconCode(r.beacon),
                assigned = beaconCode(plan->assignedBeacon);
     if (received.isEmpty() || assigned.isEmpty() || received == assigned)
       response_ = beaconReadout(*track);
-  } else if (!owned && !plan->suspended &&
+  } else if (!owned &&
              (!symbolTCP(track->owner).isEmpty() ||
               (track->pending && !symbolTCP(plan->cps).isEmpty())) &&
              !(track->pending && plan->cps == tcp_)) {

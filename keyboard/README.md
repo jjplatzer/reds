@@ -22,10 +22,10 @@ xcodebuild -project keyboard/ios/Keyboard.xcodeproj -scheme Keyboard \
 
 Keys send one event on press. Release and cancellation clear local travel. Slide horizontally across the roller to step the active DCB adjustment or zoom around the scope center.
 
-- Letters, numbers, punctuation, delta, editing keys, MULTI FUNC, MIN, CA, F12, CNTR and PREF SET use the desktop command handlers. SHIFT invokes playback and DCB toggles the control bar.
+- Letters, numbers, punctuation, delta, editing keys, MULTI FUNC, TRK SUSP (E/I), MIN, CA, F12, CNTR and PREF SET use the desktop command handlers. SHIFT invokes playback and DCB toggles the control bar.
 - With the DCB visible, BRITE and CHAR SIZE open their pages. Select the parameter with the mouse and turn the wheel. RNG RING selects spacing. LDR uses the printed arrow directions (23698741 clockwise from north). Space switches to length where direction entry is available. Enter confirms the value.
 - RANGE takes a range in NM, MAPS a map number or delta to clear, and WX a weather command. Finish with Enter.
-- Blank keys, CORE, SIGN ON, SITE, MODE, INIT CNTL, TRK RPOS, TRK SUSP, TERM CNTL, HND OFF, FLT DATA, F8–F10, F13, F14, TGT GEN and F16 have local feedback only. REDS does not implement these operations through the companion. There is no auto-repeat.
+- Blank keys, CORE, SIGN ON, SITE, MODE, INIT CNTL, TRK RPOS, TERM CNTL, HND OFF, FLT DATA, F8–F10, F13, F14, TGT GEN and F16 have local feedback only. REDS does not implement these operations through the companion. There is no auto-repeat.
 
 ## Transport
 

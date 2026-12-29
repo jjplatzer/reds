@@ -228,10 +228,23 @@ class STARSPane {
   qint64 readoutFirstMrt_{};
   void updateTrackReadout();
   void selectReadout(const QString& identifier, const QString& track = {});
+  static QString suspendedAltitudeText(const net::FlightPlan& plan,
+                                       std::optional<int> modeC,
+                                       const QString& beacon);
   QString flightPlanReadout() const;
   QStringList pendingAtpaLines_;
   QString nextAtpaPage();
-  enum class Mode { None, Multi, CA, Min, Restriction, Range, Weather, Maps };
+  enum class Mode {
+    None,
+    Multi,
+    Suspend,
+    CA,
+    Min,
+    Restriction,
+    Range,
+    Weather,
+    Maps
+  };
   std::optional<std::array<bool, 6>> previousWeather_;
   Mode mode_ = Mode::None;
   bool repeatTerrain_ = false;
@@ -289,7 +302,13 @@ class STARSPane {
              track.associationSinceMs <= at;
     }
   };
+  struct SuspendedLabel {
+    QString text;
+    qint64 mrt;
+  };
+  using SuspendedLabels = QMap<QString, SuspendedLabel>;
   struct AlertSite {
+    QMap<QString, std::weak_ptr<SuspendedLabels>> ownerLabels;
     QMap<QString, MciSuppression> mci;
     QMap<ConflictPlayback::Pair, ConflictEvent> conflictAck;
     QMap<QString, LowAltitudeEvent> lowAltitude;
@@ -306,6 +325,7 @@ class STARSPane {
     QString planId, acid;
     std::optional<int> direction;
     std::optional<bool> requestedAltitude;
+    bool suspendedAltitude = false;
     bool singlePtl = false, quickLook = false, highlighted = false;
     std::optional<Acknowledgement> acknowledged;
   };
@@ -386,8 +406,14 @@ class STARSPane {
   };
   QMap<QString, VfrRow> vfrRows_;
   bool vfrListInitialized_ = false;
-  QMap<QString, int> listNumbers_;
-  int nextListNumber_ = 0;
+  struct TabNumbers {
+    QMap<QString, int> assigned;
+    int next = 0;
+    void update(const QStringList& ordered, const QSet<QString>& retained);
+  };
+  QMap<QString, TabNumbers> tabNumbers_;
+  std::shared_ptr<SuspendedLabels> suspendedLabels_ =
+      std::make_shared<SuspendedLabels>();
   QObject planTraceOwner_;
   QMap<QString, net::adsb::Consumer> planTraces_;
   quint64 planTraceRevision_{};

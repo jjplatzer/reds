@@ -114,6 +114,7 @@ QString STARSPane::preview() const {
   if (!readoutPlans_.isEmpty()) return flightPlanReadout();
   if (mode_ == Mode::Restriction) return response_ + "\nRESTR AREA\n" + input_;
   if (mode_ == Mode::Min) return response_ + "\nMIN\n" + input_;
+  if (mode_ == Mode::Suspend) return response_ + "\nTRK SUSP\n" + input_;
   if (mode_ == Mode::CA) return response_ + "\nCA\n" + input_;
   if (mode_ == Mode::Range) return response_ + "\nRANGE\n" + input_;
   if (mode_ == Mode::Weather) return response_ + "\nWX\n" + input_;
@@ -165,6 +166,7 @@ void STARSPane::slew(QPointF mouse, QSizeF size) {
   readoutPlans_.clear();
   readoutTrack_.clear();
   trackText_.clear();
+  if (mode_ == Mode::Suspend) return;
   // TI 6191.409 §6.23 selects the cursor position even over a target.
   // REDS has USGS ground elevations, not the site's adapted MSAW mosaic.
   if (mode_ == Mode::Multi && input_ == "ZT") {
@@ -277,15 +279,22 @@ bool STARSPane::keyboardKey(const QString& id) {
     if (direction) abcDirection_ = true;
     return handled;
   }
-  static const QMap<QString, QString> bindings{
-      {"MULTI_FUNC", "F7"},    {"CA", "F11"},
-      {"F12", "F12"},          {"MIN", "End"},
-      {"CLEAR", "Escape"},     {"ENTER", "Enter"},
-      {"SPACE", " "},          {"BACK_SPACE", "Backspace"},
-      {"DELTA", "△"},          {"DOT", "."},
-      {"ASTERISK", "*"},       {"IFR_+", "+"},
-      {"VFR_/", "/"},          {"CNTR", "Ctrl+F2"},
-      {"PREF_SET", "Ctrl+F12"}};
+  static const QMap<QString, QString> bindings{{"TRK_SUSP", "F3"},
+                                               {"MULTI_FUNC", "F7"},
+                                               {"CA", "F11"},
+                                               {"F12", "F12"},
+                                               {"MIN", "End"},
+                                               {"CLEAR", "Escape"},
+                                               {"ENTER", "Enter"},
+                                               {"SPACE", " "},
+                                               {"BACK_SPACE", "Backspace"},
+                                               {"DELTA", "△"},
+                                               {"DOT", "."},
+                                               {"ASTERISK", "*"},
+                                               {"IFR_+", "+"},
+                                               {"VFR_/", "/"},
+                                               {"CNTR", "Ctrl+F2"},
+                                               {"PREF_SET", "Ctrl+F12"}};
   if (auto it = bindings.constFind(id); it != bindings.cend()) return key(*it);
   if (id == "BRITE" || id == "CHAR_SIZE" || id == "RNG_RING" || id == "LDR") {
     if (!showDcb_) return false;
@@ -343,14 +352,18 @@ bool STARSPane::key(const QString& key) {
     if (showDcb_) dcb_.openPref();
     return true;
   }
-  if (key == "End" || key == "F7" || key == "Ctrl+F8" || key == "F11") {
+  if (key == "F3" || key == "End" || key == "F7" || key == "Ctrl+F8" ||
+      key == "F11") {
     repeatTerrain_ = key == "F7" && mode_ == Mode::None && input_ == "M";
     dcb_.cancelCommand();
     input_.clear();
     response_.clear();
     start_.reset();
     minFirst_.clear();
-    mode_ = key == "End" ? Mode::Min : key == "F7" ? Mode::Multi : Mode::CA;
+    mode_ = key == "F3"    ? Mode::Suspend
+            : key == "End" ? Mode::Min
+            : key == "F7"  ? Mode::Multi
+                           : Mode::CA;
     return true;
   }
   if (key == "Ctrl+F9") {
@@ -388,6 +401,18 @@ bool STARSPane::key(const QString& key) {
     if (input_.isEmpty() || (mode_ == Mode::Multi && input_ == "L"))
       abcDirection_ = false;
     input_ += delta ? QString(QChar(0x80)) : key.toUpper();
+    return true;
+  }
+  if (mode_ == Mode::Suspend) {
+    if (input_ != "E" && input_ != "I") {
+      response_ = "FORMAT";
+      return true;
+    }
+    prefs_.suspendedAltitude = input_ == "E";
+    for (auto& selection : selections_) selection.suspendedAltitude = false;
+    input_.clear();
+    response_.clear();
+    mode_ = Mode::None;
     return true;
   }
   if (mode_ == Mode::Range || mode_ == Mode::Maps || mode_ == Mode::Weather) {

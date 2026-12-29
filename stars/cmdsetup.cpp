@@ -108,7 +108,7 @@ void STARSPane::selectReadout(const QString& identifier, const QString& track) {
             : p.plan.acid == identifier ||
                   p.plan.assignedBeacon == identifier ||
                   (numeric && identifier.size() <= 2 &&
-                   listNumbers_.value(identity, -1) == number)) {
+                   tabNumbers_[tcp_].assigned.value(identity, -1) == number)) {
       if (!info) {
         readoutPlans_.append({it.key(), p.firstSeen});
       } else if (traffic_.tracks().contains(p.track)) {
@@ -181,6 +181,16 @@ void STARSPane::updateTrackReadout() {
   if (r.frozen) readoutTrack_.clear();
 }
 
+QString STARSPane::suspendedAltitudeText(const net::FlightPlan& plan,
+                                         std::optional<int> modeC,
+                                         const QString& beacon) {
+  if (modeC) return altitude(modeC);
+  if (plan.pilotReportedAltitude)
+    return altitude(plan.pilotReportedAltitude) + '*';
+  // A beacon return without Mode C is not a primary-only return.
+  return beacon.isEmpty() ? QStringLiteral("RDR") : QString{};
+}
+
 QString STARSPane::flightPlanReadout() const {
   const auto& [key, generation] = readoutPlans_.front();
   const auto& plans = traffic_.flightPlans();
@@ -206,7 +216,9 @@ QString STARSPane::flightPlanReadout() const {
   const QString requested =
       f.requestedAltitude > 0 ? "R" + altitude(f.requestedAltitude) : QString{};
   const QString suspended =
-      f.suspended && it->altitude ? altitude(it->altitude) : QString{};
+      f.suspended && !it->track.isEmpty()
+          ? suspendedAltitudeText(f, it->altitude, it->beacon)
+          : QString{};
   const QString entry = usable(f.entryFix), exit = usable(f.exitFix);
   const QString acid = mark(f.acid), code = mark(usable(f.assignedBeacon));
   QStringList rows;
@@ -248,6 +260,28 @@ void STARSPane::setVfrList(QJsonObject settings) {
   updateListRows();
 }
 
+void STARSPane::TabNumbers::update(const QStringList& ordered,
+                                   const QSet<QString>& retained) {
+  const QSet<QString> eligible(ordered.cbegin(), ordered.cend());
+  assigned.removeIf([&](auto it) {
+    return !eligible.contains(it.key()) && !retained.contains(it.key());
+  });
+  std::array<bool, 100> used{};
+  for (int number : assigned) used[number] = true;
+  for (const auto& identity : ordered) {
+    if (!assigned.contains(identity)) {
+      for (int i = 0; i < 100; ++i) {
+        const int n = (next + i) % 100;
+        if (used[n]) continue;
+        assigned[identity] = n;
+        used[n] = true;
+        next = (n + 1) % 100;
+        break;
+      }
+    }
+  }
+}
+
 void STARSPane::updateListRows() {
   listRows_.clear();
   const auto& plans = traffic_.flightPlans();
@@ -257,42 +291,49 @@ void STARSPane::updateListRows() {
     bool coast, suspend, coastedOut;
     qint64 entered;
   };
-  QList<Candidate> candidates;
-  QSet<QString> eligible;
+  // Reconstruct each owner's tab numbers even when its list is hidden.
+  // Pending and VFR plans share the same 100 slots with coast/suspend.
+  suspendedLabels_->clear();
+  if (!tcp_.isEmpty()) alertSite_->ownerLabels[tcp_] = suspendedLabels_;
   QMap<QString, int> acids, codes;
+  QList<Candidate> common;
+  QMap<QString, QList<Candidate>> coastLists;
   for (auto it = plans.cbegin(); it != plans.cend(); ++it) {
     const auto& p = *it;
     const auto& f = p.plan;
-    const auto visible = traffic_.tracks().constFind(p.track);
-    const bool coastedOut =
-        p.lastMrt &&
-        trafficMs_ >= p.lastMrt + net::Traffic::coastSeconds * 1000 &&
-        (visible == traffic_.tracks().cend() || visible->specialCoast);
-    const bool coast = p.removedFrozenMs || coastedOut;
-    const bool own = !tcp_.isEmpty() &&
-                     (p.owner == tcp_ || (p.track.isEmpty() && f.cps == tcp_));
-    const bool suspend = f.suspended && own;
-    const bool showCoast =
-        !f.suspended && coast &&
-        (own ||
-         (!tcp_.isEmpty() && !localTCPs_.contains(p.owner) &&
-          (p.formerOwner == tcp_ || (f.ocr == "PENDING" && f.cps == tcp_))));
     if (p.pending || !p.track.isEmpty() || f.suspended) {
       if (!f.acid.isEmpty()) ++acids[f.acid];
       if (!f.assignedBeacon.isEmpty() && f.assignedBeacon != "0000")
         ++codes[f.assignedBeacon];
     }
-    if (f.suspended && !suspend) continue;
-    if (!p.pending && !f.vfr && !suspend && !showCoast) continue;
+    const auto visible = traffic_.tracks().constFind(p.track);
+    const bool coastedOut =
+        p.lastMrt &&
+        trafficMs_ >= p.lastMrt + net::Traffic::coastSeconds * 1000 &&
+        (visible == traffic_.tracks().cend() || visible->specialCoast);
+    const bool coast = !f.suspended && (p.removedFrozenMs || coastedOut);
+    if (!p.pending && !f.vfr && !coast && !f.suspended) continue;
     const auto identity = it.key() + '@' + QString::number(p.firstSeen);
-    candidates.append({identity, &p, showCoast, suspend, coastedOut,
-                       suspend             ? p.suspendSince
-                       : p.removedFrozenMs ? p.removedFrozenMs
-                       : showCoast
-                           ? p.lastMrt + net::Traffic::coastSeconds * 1000
-                           : p.firstSeen});
-    eligible.insert(identity);
+    if (!f.suspended && (p.pending || f.vfr))
+      common.append({identity, &p, false, false, coastedOut, p.firstSeen});
+    if (!coast && !f.suspended) continue;
+    QSet<QString> owners{p.owner};
+    if (p.track.isEmpty()) owners.insert(f.cps);
+    if (coast && !localTCPs_.contains(p.owner)) {
+      owners.insert(p.formerOwner);
+      if (f.ocr == "PENDING") owners.insert(f.cps);
+    }
+    for (const auto& owner : owners) {
+      if (owner.isEmpty()) continue;
+      coastLists[owner].append(
+          {identity, &p, coast, f.suspended, coastedOut,
+           f.suspended ? p.suspendSince
+           : p.removedFrozenMs
+               ? p.removedFrozenMs
+               : p.lastMrt + net::Traffic::coastSeconds * 1000});
+    }
   }
+  QSet<QString> retained;
   const bool hadSnapshot = vfrListInitialized_;
   vfrListInitialized_ = traffic_.initialized();
   auto previousVfr = std::move(vfrRows_);
@@ -301,54 +342,78 @@ void STARSPane::updateListRows() {
     for (auto it = previousVfr.cbegin(); it != previousVfr.cend(); ++it)
       if (traffic_.planTerminated(it->planKey)) {
         vfrRows_.insert(it.key(), *it);
-        eligible.insert(it.key());
+        retained.insert(it.key());
       }
   }
-  listNumbers_.removeIf([&](auto it) { return !eligible.contains(it.key()); });
-  std::array<bool, 100> used{};
-  for (int number : listNumbers_) used[number] = true;
-  std::sort(
-      candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
-        return std::tuple{!(a.coast || a.suspend), a.entered, a.identity} <
-               std::tuple{!(b.coast || b.suspend), b.entered, b.identity};
-      });
+
+  const auto earlier = [](const Candidate& a, const Candidate& b) {
+    return std::tie(a.entered, a.identity) < std::tie(b.entered, b.identity);
+  };
+  std::sort(common.begin(), common.end(), earlier);
+  // Positions share a numbering history until their first coast/suspend.
+  // Keep the common history under the empty position for new owners.
+  const auto previous = tabNumbers_[QString{}];
+  if (!tabNumbers_.contains(tcp_)) tabNumbers_.insert(tcp_, previous);
+  for (auto it = coastLists.begin(); it != coastLists.end(); ++it) {
+    std::sort(it->begin(), it->end(), earlier);
+    if (!tabNumbers_.contains(it.key())) tabNumbers_.insert(it.key(), previous);
+  }
+
+  QList<Candidate> local;
+  for (auto it = tabNumbers_.begin(); it != tabNumbers_.end(); ++it) {
+    const auto coast = coastLists.value(it.key());
+    const bool here = it.key() == tcp_;
+    QSet<QString> priority;
+    QStringList ordered;
+    for (const auto& c : coast) {
+      priority.insert(c.identity);
+      ordered.append(c.identity);
+      if (here) local.append(c);
+    }
+    for (const auto& c : common) {
+      if (priority.contains(c.identity)) continue;
+      ordered.append(c.identity);
+      if (here) local.append(c);
+    }
+    it->update(ordered, retained);
+    for (const auto& c : coast) {
+      if (!c.suspend || c.p->track.isEmpty()) continue;
+      const auto n = it->assigned.value(c.identity, -1);
+      suspendedLabels_->insert(
+          c.p->track,
+          {n < 0 ? QStringLiteral("#") : QString::number(n), c.p->lastMrt});
+    }
+  }
+  const auto& listNumbers = tabNumbers_[tcp_].assigned;
   struct Row {
     qint64 time;
     QString acid, key, text;
   };
   QMap<QString, QList<Row>> entries;
   QMap<QString, int> pendingAddresses;
-  for (const auto& c : candidates)
+  for (const auto& c : local)
     if (c.p->pending)
       if (auto key = net::adsb::normalizeIcao(c.p->pendingAddress))
         ++pendingAddresses[*key];
   QSet<QString> wanted;
-  for (const auto& c : candidates) {
+  for (const auto& c : local) {
     const auto& p = *c.p;
     const auto& f = p.plan;
-    if (!listNumbers_.contains(c.identity)) {
-      for (int i = 0; i < 100; ++i) {
-        const int n = (nextListNumber_ + i) % 100;
-        if (used[n]) continue;
-        listNumbers_[c.identity] = n;
-        used[n] = true;
-        nextListNumber_ = (n + 1) % 100;
-        break;
-      }
-    }
     const auto number =
-        listNumbers_.contains(c.identity)
-            ? QString::number(listNumbers_.value(c.identity)).rightJustified(2)
+        listNumbers.contains(c.identity)
+            ? QString::number(listNumbers.value(c.identity)).rightJustified(2)
             : QString("  ");
     const auto acid = f.acid.left(7).leftJustified(7);
     if (c.coast || c.suspend) {
       QString beacon = c.coast ? p.beacon : f.assignedBeacon;
       if (beacon.isEmpty()) beacon = c.coast ? f.assignedBeacon : p.beacon;
-      const QString detail = c.suspend && (p.coasting || c.coastedOut) ? "CST"
-                             : p.track.isEmpty()                       ? "NT"
-                             : p.frozen                                ? "ZZ"
-                             : p.altitude ? altitude(p.altitude)
-                                          : QString{};
+      const QString detail =
+          c.suspend && (p.coasting || c.coastedOut) ? "CST"
+          : p.track.isEmpty()                       ? "NT"
+          : p.frozen                                ? "ZZ"
+          : c.suspend  ? suspendedAltitudeText(f, p.altitude, p.beacon)
+          : p.altitude ? altitude(p.altitude)
+                       : QString{};
       const auto text = number + ' ' + acid + (c.coast ? " C " : " S ") +
                         beacon.rightJustified(4);
       entries["TC"].append({c.entered, f.acid, c.identity,
