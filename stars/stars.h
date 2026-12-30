@@ -150,6 +150,7 @@ class STARSPane {
   QList<SsaRow> ssaRows() const;
   void setWeather(WeatherPictures pictures) { weather_ = std::move(pictures); }
   void resetWeather();
+  QString positionTcp() const { return tcp_; }
   QString positionFacility() const { return positionFacility_; }
   QStringList positionCodes() const {
     auto codes = localTCPs_.values();

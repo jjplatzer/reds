@@ -16,11 +16,15 @@ struct Segment {
   Interpretation interpretation;
   QString approachAlternative;
   int pathCount{}, selectedRank{};
+  QString voted;
+  int speedPasses{};
 };
 struct Result {
   QList<Segment> segments;
   QString error;
 };
+
+QByteArray stretchSpeech(const QByteArray& pcm, int rate, double speed);
 
 // One worker owns the decoder and reuses its buffers across independent
 // windows.
@@ -32,6 +36,8 @@ class Engine {
                 std::atomic_bool& stop, const Context& context = {});
 
  private:
+  Result decodeOnce(const QString& model, const QByteArray& pcm, int rate,
+                    std::atomic_bool& stop, const Context& context);
   struct Decoder;
   std::unique_ptr<Decoder> decoder_;
   QString path_;

@@ -1,5 +1,6 @@
 #pragma once
 #include <QList>
+#include <QMap>
 #include <QPointF>
 #include <QStringList>
 
@@ -12,6 +13,8 @@ struct Aircraft {
   double track = -1;
   QString assignedRunway;
   QStringList leaderRunways;
+  QString owner, handoffPeer;
+  bool pending = false;
 };
 
 // One audio window. Times are UTC milliseconds, independent of decode latency.
@@ -25,7 +28,18 @@ struct Context {
   QStringList radioNames;
   QStringList previousFields;
   double memoryWeight{};
+  QString mount, selectedTcp;
+  QStringList feedTcps;
+  QMap<QString, QList<int>> channelsKhz;
+  QMap<QString, QStringList> positionNames;
   bool allowDisplayCorrections = true;
+  bool hasPosition() const {
+    return !feedTcps.isEmpty() || !selectedTcp.isEmpty();
+  }
+  bool onChannel(const QString& tcp) const {
+    return !tcp.isEmpty() &&
+           (feedTcps.isEmpty() ? tcp == selectedTcp : feedTcps.contains(tcp));
+  }
   bool usAirspace() const {
     // REDS facility identifiers refer to domestic STARS adaptations.
     return airport.isEmpty()

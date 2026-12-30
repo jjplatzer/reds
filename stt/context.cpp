@@ -121,8 +121,9 @@ Match identify(const QString& text, const Context& context) {
       R"(^ *(KNOTS|FEET|MILES|THOUSAND|POINT|HUNDRED)\b)");
   // A single letter may be a clipped operator. Show matching tracks
   // separately, including flights with a missing leading digit.
-  if (spoken.size() == 1 && spoken != "N" && number.size() == 3 &&
-      m.capturedStart(1) == 0 && context.allowDisplayCorrections &&
+  if (!context.hasPosition() && spoken.size() == 1 && spoken != "N" &&
+      number.size() == 3 && m.capturedStart(1) == 0 &&
+      context.allowDisplayCorrections &&
       !units.match(text.mid(m.capturedEnd())).hasMatch()) {
     Match partial;
     for (const auto& plane : aircraft) {
@@ -138,8 +139,9 @@ Match identify(const QString& text, const Context& context) {
     return partial;
   }
   if (inferred &&
-      (spoken.size() == 1 || number.size() < 3 ||
-       aviation::knownTelephony(spoken) || command.match(spoken).hasMatch() ||
+      ((spoken.size() == 1 && (!context.hasPosition() || spoken == "N")) ||
+       number.size() < 3 || aviation::knownTelephony(spoken) ||
+       command.match(spoken).hasMatch() ||
        units.match(text.mid(m.capturedEnd())).hasMatch()))
     return {};
   QStringList candidates;
@@ -153,6 +155,44 @@ Match identify(const QString& text, const Context& context) {
     return (prefix.size() == 3 || prefix.size() == 4) &&
            std::ranges::all_of(prefix, [](QChar c) { return c.isLetter(); });
   };
+  // Only infer a missing operator from an exact flight number. A decoded
+  // operator that actually matches a track remains independent evidence.
+  if (context.allowDisplayCorrections && context.hasPosition() &&
+      result.begin == 0 && number.size() >= 3 &&
+      !units.match(text.mid(result.end)).hasMatch()) {
+    const Aircraft* local = nullptr;
+    bool ambiguous = false, explicitMatch = false;
+    for (const auto& plane : aircraft) {
+      if (!suffix(plane.plan) && !suffix(plane.broadcast)) continue;
+      if (candidates.contains(plane.plan) ||
+          candidates.contains(plane.broadcast))
+        explicitMatch = true;
+      if (!context.onChannel(plane.owner) &&
+          !context.onChannel(plane.handoffPeer))
+        continue;
+      if (local || !consistent(plane)) ambiguous = true;
+      local = &plane;
+    }
+    if (!explicitMatch) {
+      if (ambiguous || !local || !context.onChannel(local->owner)) {
+        if (ambiguous)
+          result.issue = "ambiguous_callsign";
+        else if (std::ranges::any_of(aircraft, [&](const Aircraft& plane) {
+                   return suffix(plane.plan) || suffix(plane.broadcast);
+                 }))
+          result.issue = "unconfirmed_position";
+        return result;
+      }
+      const auto id = local->plan.isEmpty() ? local->broadcast : local->plan;
+      const auto name = spokenFlight(id);
+      if (name.isEmpty()) return {};
+      result.flight = id;
+      result.plane = local;
+      result.replacement = name;
+      result.inferred = true;
+      return result;
+    }
+  }
   for (const auto& plane : aircraft) {
     for (const auto& id : {plane.plan, plane.broadcast}) {
       if (inferred ? !suffix(id) : !candidates.contains(id)) continue;
@@ -321,16 +361,36 @@ QString hint(QString text, const Context& context) {
 void loadLocalData(Context& context, const QString& catalogue) {
   context.coordinationFixes.clear();
   context.radioNames.clear();
+  context.channelsKhz.clear();
+  context.positionNames.clear();
+  context.feedTcps.clear();
   const auto path = ":/resources/config/" + context.facility + ".json.zst";
   if (QFile::exists(path)) {
     try {
       const auto data =
           QJsonDocument::fromJson(util::readCompressedResource(path));
+      QMap<QString, QString> codes;
+      for (const auto& entry :
+           data["starsConfiguration"].toObject()["tcps"].toArray()) {
+        const auto tcp = entry.toObject();
+        codes.insert(tcp["id"].toString(),
+                     QString::number(tcp["subset"].toInt()) +
+                         tcp["sectorId"].toString());
+      }
       for (const auto& entry : data["positions"].toArray()) {
         const auto row = entry.toObject();
+        const auto position = row["position"].toObject();
+        const auto name = position["radioName"].toString().simplified();
+        const auto tcp = codes.value(
+            position["starsConfiguration"].toObject()["tcpId"].toString());
+        const int khz = position["frequency"].toInt() / 1000;
+        if (!tcp.isEmpty() && khz >= 118000 && khz <= 136975) {
+          if (!context.channelsKhz[tcp].contains(khz))
+            context.channelsKhz[tcp].append(khz);
+          if (!name.isEmpty())
+            context.positionNames[tcp].append(name.toUpper());
+        }
         if (row["facility"].toString() != context.facility) continue;
-        const auto name =
-            row["position"].toObject()["radioName"].toString().simplified();
         if (!name.isEmpty() &&
             !context.radioNames.contains(name, Qt::CaseInsensitive))
           context.radioNames.append(name);
@@ -368,6 +428,14 @@ void loadLocalData(Context& context, const QString& catalogue) {
     for (const auto& item : row["frequencies"].toArray()) {
       auto value = item.toObject()["frequency"].toString().trimmed();
       if (!channel.match(value).hasMatch()) continue;
+      if (!context.mount.isEmpty() &&
+          row["mount_id"].toString() == context.mount) {
+        const int khz = qRound(value.toDouble() * 1000);
+        for (auto it = context.channelsKhz.cbegin();
+             it != context.channelsKhz.cend(); ++it)
+          if (it.value().contains(khz) && !context.feedTcps.contains(it.key()))
+            context.feedTcps.append(it.key());
+      }
       while (value.endsWith('0') && value.size() > 5) value.chop(1);
       if (!context.frequencies.contains(value))
         context.frequencies.append(value);

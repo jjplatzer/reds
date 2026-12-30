@@ -46,6 +46,12 @@ The caption masks uncertain spans with `[unintelligible]`. Minimum token
 probabilities are 0.15 for ordinary words, 0.4 for callsigns, runways and
 fixes, 0.6 for frequencies and squawks, and 0.5 for other numeric values.
 
+Numeric captions require agreement at normal speed and at least two of
+0.95×, 0.90× and 0.85×. The slower passes use pitch-preserving overlap-add
+and the same beam search. REDS skips unnecessary passes once the result is
+decided. This increases latency and can withhold correct values. All speeds
+can repeat the same error. Masked values stay out of readback memory.
+
 For a flagged climb or descent, the decoder can retry with 500 and 750 ms
 of padding, stopping at neighboring transmissions. If two distinct retries
 agree on a plausible altitude, the caption shows that alternative separately.
@@ -64,7 +70,14 @@ name. Weaker matches remain suggestions. Masked names stay masked.
 
 The decoder receives no radar or facility lists. Post-processing can correct
 a leading callsign using the current radar snapshot and spoken operator names.
-A clipped operator can yield several radar candidates without a correction. **Possible** shows
+When the recording has mapped frequencies, REDS considers all matching CRC
+positions together. Otherwise it uses the selected scope position. A unique
+current owner can supply an inferred operator for a leading flight number.
+Pending handoffs and the former owner for 20 seconds after acceptance can
+block an ambiguous match. Ownership does not prove which radio a pilot uses.
+A handoff can favor an existing beam with a matching contact frequency or
+an incoming check-in. It never supplies missing audio.
+**Possible** shows
 additional interpretations. These estimates can be wrong, especially on
 overlapping or clipped transmissions. Check the recording before relying on
 a value. Captions never change radar tracks.

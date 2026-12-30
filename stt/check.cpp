@@ -9,7 +9,7 @@
 #include <QStandardPaths>
 #include <cstdio>
 
-#include "engine.h"
+#include "reranker.h"
 
 namespace {
 using namespace stars::stt;
@@ -25,11 +25,18 @@ bool readContext(const QFileInfo& clip, Context& context) {
   context.end_ms = context.start_ms + clip.size() / 32;
   context.airport = data["airport"].toString();
   context.facility = data["facility"].toString();
+  context.selectedTcp = data["tcp"].toString();
+  context.mount = data["mount_id"].toString();
   QMap<QString, Aircraft> tracks;
   for (const auto& item : data["traffic"].toArray()) {
     const auto row = item.toObject();
     auto& plane = tracks[row["address"].toString()];
     auto& id = row["source"] == "TAIS" ? plane.plan : plane.broadcast;
+    if (row["source"] == "TAIS") {
+      plane.owner = row["owner"].toString();
+      plane.handoffPeer = row["handoffPeer"].toString();
+      plane.pending = row["pending"].toBool();
+    }
     const auto flight = row["flight"].toString();
     if (!id.isEmpty() && id != flight)
       id = "?";
@@ -106,9 +113,10 @@ int replay(const QString& path) {
       const auto approach =
           approachCaption(parsed.displayText(raw, raw), context, alternative);
       entry["display"] = approach.text;
-      const auto gated = tokens.isEmpty() ? raw : caption(raw, parsed, tokens);
-      const auto shown =
-          approachCaption(parsed.displayText(raw, gated), context, alternative);
+      const auto gated = entry["voted"].toString(
+          tokens.isEmpty() ? raw : caption(raw, parsed, tokens));
+      const auto shown = approachCaption(
+          verifiedCaption(raw, parsed, gated, context), context, alternative);
       entry["captionDisplay"] = shown.text;
       entry["finalFix"] = shown.finalFix;
       if (context.usAirspace()) {
@@ -147,17 +155,18 @@ QJsonArray diagnostics(const Result& result, const Context& context) {
     const auto approach = approachCaption(
         segment.interpretation.displayText(segment.raw, segment.raw), context,
         segment.approachAlternative);
-    const auto gated =
-        caption(segment.raw, segment.interpretation, segment.tokens);
-    const auto shown =
-        approachCaption(segment.interpretation.displayText(segment.raw, gated),
-                        context, segment.approachAlternative);
+    const auto& gated = segment.voted;
+    const auto shown = approachCaption(
+        verifiedCaption(segment.raw, segment.interpretation, gated, context),
+        context, segment.approachAlternative);
     rows.append(
         QJsonObject{{"raw", segment.raw},
                     {"display", approach.text},
                     {"approachAlternative", segment.approachAlternative},
                     {"pathCount", segment.pathCount},
                     {"selectedRank", segment.selectedRank},
+                    {"voted", gated},
+                    {"speedPasses", segment.speedPasses},
                     {"captionDisplay", shown.text},
                     {"finalFix", shown.finalFix},
                     {"noSpeech", segment.no_speech},

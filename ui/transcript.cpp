@@ -160,7 +160,11 @@ stt::Context Transcript::capture(qint64 start, qint64 end) const {
   context.airport = audio_.airport();
   context.start_ms = start;
   context.end_ms = end;
-  if (scope_) context.facility = scope_->positionFacility();
+  context.mount = audio_.mount();
+  if (scope_) {
+    context.facility = scope_->positionFacility();
+    context.selectedTcp = scope_->positionTcp();
+  }
   if (scope_ && scope_->trafficCurrent()) {
     for (const auto& track : scope_->radarTracks()) {
       const auto& r = track.report;
@@ -174,6 +178,12 @@ stt::Context Transcript::capture(qint64 start, qint64 end) const {
         plane.plan = r.plan->acid;
       if (!plane.plan.isEmpty()) {
         const auto& plan = *r.plan;
+        plane.owner = track.owner;
+        plane.pending = track.pending;
+        if (track.pending)
+          plane.handoffPeer = plan.cps;
+        else if (start >= track.acceptedMs && start - track.acceptedMs < 20000)
+          plane.handoffPeer = track.formerOwner;
         auto airport = context.airport;
         if (airport.size() == 4 && airport.startsWith('K'))
           airport.remove(0, 1);
@@ -313,13 +323,19 @@ void Transcript::update() {
         const auto data = window(250);
         auto r = engine.decode(path, data, AtcClip::rate, *stop, context);
         for (auto& segment : r.segments) {
-          const auto gated =
-              stt::caption(segment.raw, segment.interpretation, segment.tokens);
-          segment.text = segment.interpretation.displayText(segment.raw, gated);
+          const auto& gated = segment.voted;
+          segment.text = stt::verifiedCaption(
+              segment.raw, segment.interpretation, gated, context);
+          const bool inferred =
+              segment.text != gated &&
+              (gated.startsWith("[unintelligible]") ||
+               !segment.interpretation.replacementCallsign.isEmpty());
           const auto approach = stt::approachCaption(
               segment.text, context, segment.approachAlternative);
           segment.text = approach.text;
-          if (segment.text != gated && gated.contains("[unintelligible]"))
+          if (inferred)
+            segment.text += tr(" · inferred operator");
+          else if (segment.text != gated && gated.contains("[unintelligible]"))
             segment.text += tr(" · context correction");
           if (!approach.finalFix.isEmpty())
             segment.text += tr(" · chart FAF %1").arg(approach.finalFix);
@@ -331,8 +347,7 @@ void Transcript::update() {
                   engine.decode(path, wider, AtcClip::rate, *stop, context);
               if (retry.segments.size() == 1) {
                 const auto& candidate = retry.segments.first();
-                const auto caption = stt::caption(
-                    candidate.raw, candidate.interpretation, candidate.tokens);
+                const auto& caption = candidate.voted;
                 if (stt::headingCheck(caption, true) == disputed)
                   segment.text +=
                       tr("\nCheck audio · wider window suggests heading %1")
@@ -358,8 +373,7 @@ void Transcript::update() {
                   engine.decode(path, audio, AtcClip::rate, *stop, context);
               if (retry.segments.size() != 1) break;
               const auto& candidate = retry.segments.first();
-              const auto caption = stt::caption(
-                  candidate.raw, candidate.interpretation, candidate.tokens);
+              const auto& caption = candidate.voted;
               const auto reading =
                   stt::altitudeReading(stt::interpret(caption, context), false);
               if (reading.isEmpty() ||
@@ -371,6 +385,9 @@ void Transcript::update() {
               first = reading;
             }
           }
+          // Never expose a masked number through the summary or tooltip.
+          if (gated != segment.raw || inferred)
+            segment.interpretation = stt::interpret(gated, context);
           segment.begin += begin;
           segment.end += begin;
         }

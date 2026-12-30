@@ -13,5 +13,10 @@ struct Hypothesis {
 // Completed paths only. No contextual bonuses enter the token probabilities.
 Segment rerank(QList<Hypothesis> paths, const Context& context,
                qint64 duration);
+// No result while another slower pass could change the decision.
+std::optional<QString> voteNumbers(const QString& base,
+                                   const QStringList& slower);
+QString verifiedCaption(const QString& raw, const Interpretation& parsed,
+                        const QString& voted, const Context& context);
 void remember(Context& context, const Segment& previous, qint64 gapMs);
 }  // namespace stars::stt

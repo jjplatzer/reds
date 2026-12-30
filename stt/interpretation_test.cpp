@@ -2,6 +2,10 @@
 
 #include <QCoreApplication>
 #include <QDebug>
+#include <QTemporaryFile>
+#include <cmath>
+#include <cstring>
+#include <numbers>
 #include <stdexcept>
 
 #include "reranker.h"
@@ -12,6 +16,119 @@ using namespace stars::stt;
 void require(bool ok, const char* message) {
   if (!ok) throw std::runtime_error(message);
 }
+void testSpeedVotes() {
+  require(voteNumbers("Roger", {}) == "Roger", "No numeric retries");
+  require(!voteNumbers("heading 030", {"030", "30"}),
+          "Split needs fourth pass");
+  require(voteNumbers("heading 030", {"030", "30", "30"}) ==
+              "heading [unintelligible]",
+          "Preserve leading zeroes");
+  require(voteNumbers("250, 250, 2000", {"250, 2000", "250, 2000"}) ==
+              "[unintelligible], 250, 2000",
+          "One vote per occurrence");
+  require(voteNumbers("runway 22L contact 132.4",
+                      {"contact 132.4", "contact 132.4"}) ==
+              "runway [unintelligible] contact 132.4",
+          "Mask runway suffix");
+  require(voteNumbers("one five thousand", {"15000", "15,000"}) ==
+              "one five thousand",
+          "Number normalization");
+  Context context;
+  auto segment = rerank(
+      {{"Heading 250", {{1, "Heading 250", .9f, 0, 0, 0}}, 0}}, context, 500);
+  segment.voted = "Heading [unintelligible]";
+  remember(context, segment, 100);
+  require(context.previousFields.isEmpty(),
+          "Disputed digits cannot seed memory");
+  for (int rate : {8000, 16000}) {
+    QList<qint16> samples;
+    for (int i = 0; i < rate; ++i)
+      samples.append(
+          qint16(15000 * std::sin(2 * std::numbers::pi * 220 * i / rate)));
+    const QByteArray pcm(reinterpret_cast<const char*>(samples.constData()),
+                         rate * 2);
+    for (double speed : {.85, .9, .95}) {
+      const auto slowed = stretchSpeech(pcm, rate, speed);
+      require(slowed.size() == 2 * qRound(rate / speed), "Stretched duration");
+      int crossings = 0;
+      qint16 last = 0;
+      for (int i = 0; i < slowed.size(); i += 2) {
+        qint16 sample;
+        std::memcpy(&sample, slowed.constData() + i, 2);
+        if (sample > 0 && last <= 0) ++crossings;
+        last = sample;
+      }
+      require(std::abs(crossings * speed - 220) < 2, "Pitch preserved");
+    }
+  }
+}
+
+void testPositionContext() {
+  Context ctx;
+  ctx.selectedTcp = "2A";
+  Aircraft delta{"DAL2340", "DAL2340", {}}, american{"AAL2340", "AAL2340", {}};
+  delta.owner = "2A";
+  american.owner = "3B";
+  ctx.aircraft = {delta, american};
+  auto show = [&](const QString& text, const QString& voted) {
+    return verifiedCaption(text, interpret(text, ctx), voted, ctx);
+  };
+  require(show("2340", "2340") == "Delta 2340", "Different position");
+  require(show("Delta 2340", "[unintelligible] 2340") == "Delta 2340",
+          "Masked operator");
+  require(
+      show("heading 2340", "[unintelligible] 2340") == "[unintelligible] 2340",
+      "Masked cue");
+  require(
+      show("Delta 2340", "Delta [unintelligible]") == "Delta [unintelligible]",
+      "No number restoration");
+  ctx.feedTcps = {"4C"};
+  require(show("2340", "2340") == "[unintelligible] 2340", "Off channel");
+  ctx.feedTcps.clear();
+  ctx.aircraft[1].owner.clear();
+  require(show("2340", "2340") == "Delta 2340", "Unknown competitor");
+  ctx.aircraft[1].owner = "3B";
+  ctx.feedTcps = {"2A", "3B"};
+  require(show("2340", "2340") == "[unintelligible] 2340", "Combined feed");
+  require(show("Q2340", "Q2340") == "[unintelligible] 2340",
+          "Ambiguous clipped operator");
+  require(show("American 2340", "American 2340") == "American 2340",
+          "Explicit operator");
+  ctx.feedTcps = {"2A"};
+  ctx.aircraft[1].handoffPeer = "2A";
+  require(show("2340", "2340") == "[unintelligible] 2340", "Handoff ambiguity");
+  ctx.aircraft = {delta};
+  ctx.channelsKhz["3B"] = {132400};
+  ctx.aircraft[0].handoffPeer = "3B";
+  ctx.aircraft[0].pending = true;
+  const auto path = [](QByteArray text, double score) {
+    return Hypothesis{text, {{1, text, .95f, -.1f, -1, -1}}, score};
+  };
+  const auto wrong = path("Delta 2340 contact approach 132.5", -.1);
+  const auto right = path("Delta 2340 contact approach 132.4", -.2);
+  require(rerank({wrong, right}, ctx, 500).selectedRank == 2,
+          "Outbound handoff frequency");
+  ctx.aircraft[0].pending = false;
+  require(rerank({wrong, right}, ctx, 500).selectedRank == 1,
+          "Inbound cannot bias outbound frequency");
+  ctx.positionNames["2A"] = {"NEW YORK APPROACH"};
+  const auto a = path("Delta 2340 Boston Approach", -.1);
+  const auto b = path("Delta 2340 New York Approach", -.2);
+  require(rerank({a, b}, ctx, 500).selectedRank == 2, "Inbound check-in");
+  QTemporaryFile feeds;
+  require(feeds.open(), "Feed fixture");
+  feeds.write(
+      R"({"icao":"KJFK","mount_id":"final","frequencies":[{"frequency":"132.400"}]})");
+  feeds.close();
+  ctx.selectedTcp = "3B";
+  ctx.mount = "final";
+  ctx.airport = "KJFK";
+  ctx.facility = "N90";
+  loadLocalData(ctx, feeds.fileName());
+  require(ctx.onChannel("2A") && !ctx.onChannel("3B"),
+          "Recorded channel overrides scope");
+}
+
 void testBeamRanking() {
   const auto path = [](QByteArray text, double score) {
     return Hypothesis{text, {{1, text, .9f, -.1f, -1, -1}}, score};
@@ -575,6 +692,8 @@ void testContext() {
 int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
   try {
+    testSpeedVotes();
+    testPositionContext();
     testBeamRanking();
     testApproachCaption();
     testCaptions();

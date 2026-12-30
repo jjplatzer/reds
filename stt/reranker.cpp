@@ -149,6 +149,45 @@ double phraseScore(const QStringList& words) {
   return .32 * std::min(2., value);
 }
 
+// Treat ownership changes as soft evidence only for an audible, unique
+// flight. Never inject a frequency or a greeting into the decoder.
+double handoffSupport(const Candidate& c, const Context& context) {
+  if (!context.hasPosition() || c.shown.calls.size() != 1 ||
+      c.gated.contains("[unintelligible]"))
+    return 0;
+  const auto& id = c.shown.calls.first();
+  const Aircraft* target = nullptr;
+  for (const auto& plane : context.aircraft) {
+    if (plane.plan != id && plane.broadcast != id) continue;
+    if (target || (!plane.plan.isEmpty() && !plane.broadcast.isEmpty() &&
+                   plane.plan != plane.broadcast))
+      return 0;
+    target = &plane;
+  }
+  if (!target || target->handoffPeer.isEmpty() || target->owner.isEmpty())
+    return 0;
+  const auto& from = target->pending ? target->owner : target->handoffPeer;
+  const auto& to = target->pending ? target->handoffPeer : target->owner;
+  if (from == to) return 0;
+  if (context.onChannel(from)) {
+    const auto channels = context.channelsKhz.value(to);
+    for (const auto& f : c.segment.interpretation.fields)
+      if (f.kind == Kind::Frequency && !f.superseded && f.flags.isEmpty() &&
+          (f.action == "CONTACT" || f.action == "MONITOR") &&
+          channels.contains(qRound(f.value.toDouble() * 1000)))
+        return .65;
+  }
+  if (!target->pending && context.onChannel(to)) {
+    const auto text = c.shown.words.join(' ');
+    static const QRegularExpression greeting(
+        R"(\b(GOOD (MORNING|AFTERNOON|EVENING)|HELLO|WITH YOU)\b)");
+    if (greeting.match(text).hasMatch()) return .25;
+    for (const auto& name : context.positionNames.value(to))
+      if (text.contains(name)) return .25;
+  }
+  return 0;
+}
+
 // Pairwise linear model fitted on 7,042 comparisons across nine recordings.
 // Scores are relative within a window. No future trajectory is required.
 double score(const Candidate& c, const QList<Candidate>& paths,
@@ -217,6 +256,7 @@ double score(const Candidate& c, const QList<Candidate>& paths,
       result += 1.00484 * context.memoryWeight *
                 (f.kind == Kind::Callsign ? .75 : .28);
   }
+  result += handoffSupport(c, context);
   result += .890515 * phraseScore(c.raw.words);
   if (plane && !c.raw.calls.isEmpty() && !c.raw.calls.contains(plane->plan) &&
       !c.raw.calls.contains(plane->broadcast))
@@ -225,12 +265,133 @@ double score(const Candidate& c, const QList<Candidate>& paths,
 }
 }  // namespace
 
+namespace {
+QList<Word> numericWords(const QString& text) {
+  QList<Word> result;
+  for (const auto& word : normalize(text))
+    if (std::ranges::any_of(word.text, [](QChar c) { return c.isDigit(); }))
+      result.append(word);
+  return result;
+}
+
+// Anchor on the longest common contiguous run (earliest on ties), then
+// match both flanks independently. A repetition gets only one vote per
+// occurrence, and an omitted number doesn't shift every following slot.
+void alignNumbers(const QList<Word>& base, const QList<Word>& other, int first,
+                  int end, int left, int right, QList<int>& votes) {
+  int a = 0, b = 0, length = 0;
+  for (int i = first; i < end; ++i) {
+    for (int j = left; j < right; ++j) {
+      int n = 0;
+      while (i + n < end && j + n < right &&
+             base[i + n].text == other[j + n].text)
+        ++n;
+      if (n > length) {
+        a = i;
+        b = j;
+        length = n;
+      }
+    }
+  }
+  if (!length) return;
+  for (int i = a; i < a + length; ++i) ++votes[i];
+  alignNumbers(base, other, first, a, left, b, votes);
+  alignNumbers(base, other, a + length, end, b + length, right, votes);
+}
+}  // namespace
+
+std::optional<QString> voteNumbers(const QString& base,
+                                   const QStringList& slower) {
+  const auto numbers = numericWords(base);
+  QList<int> votes(numbers.size(), 1);
+  for (const auto& pass : slower) {
+    const auto other = numericWords(pass);
+    alignNumbers(numbers, other, 0, int(numbers.size()), 0, int(other.size()),
+                 votes);
+  }
+  QString result = base;
+  for (auto i = numbers.size(); i-- > 0;) {
+    if (votes[i] >= 3) continue;
+    if (votes[i] + 3 - slower.size() >= 3) return std::nullopt;
+    const auto& word = numbers[i];
+    auto end = word.end;
+    if (end < base.size() &&
+        QStringLiteral("LRC").contains(base[end].toUpper()) &&
+        (end + 1 == base.size() || !base[end + 1].isLetter()))
+      ++end;
+    result.replace(word.begin, end - word.begin, "[unintelligible]");
+  }
+  return result;
+}
+
+QString verifiedCaption(const QString& raw, const Interpretation& parsed,
+                        const QString& voted, const Context& context) {
+  // Radar may supply an operator, never a different set of voted digits.
+  auto edits = parsed;
+  if (!edits.replacementCallsign.isEmpty()) {
+    for (const auto& field : parsed.fields) {
+      if (field.kind != Kind::Callsign) continue;
+      const auto original =
+          numericWords(raw.mid(field.begin, field.end - field.begin));
+      const auto replacement = numericWords(edits.replacementCallsign);
+      if (original.size() != 1 || replacement.size() != 1 ||
+          original.first().text != replacement.first().text)
+        edits.replacementCallsign.clear();
+    }
+  }
+  auto text = edits.displayText(raw, voted);
+  if (!context.hasPosition() || !context.allowDisplayCorrections) return text;
+  const auto words = normalize(text);
+  if (words.isEmpty()) return text;
+  const bool masked = text.startsWith("[unintelligible] ");
+  // If radar cannot disambiguate a garbled leading operator, keep just
+  // its confirmed number. An explicitly matched operator has no such flag.
+  if (!masked && (parsed.flags.contains("ambiguous_callsign") ||
+                  parsed.flags.contains("unconfirmed_position"))) {
+    if (identify(parsed.normalized(), context).begin != 0) return text;
+    for (const auto& word : words) {
+      if (word.text == "UNINTELLIGIBLE") return text;
+      if (word.text.front().isDigit()) {
+        if (word.begin > 0) return "[unintelligible] " + text.mid(word.begin);
+        break;
+      }
+    }
+  }
+  const int index = masked ? 1 : 0;
+  if (words.size() <= index) return text;
+  const auto& number = words[index];
+  static const QRegularExpression digits(R"(^\d{3,4}$)");
+  if (!digits.match(number.text).hasMatch()) return text;
+  // A masked command (e.g. "heading") must not turn its argument into a
+  // flight number. Require the original span to be a callsign or ambiguous.
+  if (masked) {
+    const auto original = numericWords(raw);
+    if (original.isEmpty() || original.first().text != number.text) return text;
+  }
+  if (masked && !parsed.flags.contains("ambiguous_callsign") &&
+      !std::ranges::any_of(parsed.fields, [](const Field& f) {
+        return f.kind == Kind::Callsign && f.begin == 0;
+      }))
+    return text;
+  QStringList parts;
+  for (auto i = index; i < words.size(); ++i) parts.append(words[i].text);
+  const auto match = identify(parts.join(' '), context);
+  if (!match.replacement.isEmpty() && match.inferred && match.begin == 0)
+    return match.replacement + text.mid(number.end);
+  if (!masked && (match.issue == "ambiguous_callsign" ||
+                  match.issue == "unconfirmed_position"))
+    return "[unintelligible] " + text;
+  return text;
+}
+
 void remember(Context& context, const Segment& previous, qint64 gapMs) {
   context.previousFields.clear();
   context.memoryWeight = 0;
   if (gapMs < 0 || gapMs >= 20000) return;
   const auto gated =
-      caption(previous.raw, previous.interpretation, previous.tokens);
+      previous.voted.isNull()
+          ? caption(previous.raw, previous.interpretation, previous.tokens)
+          : previous.voted;
   for (const auto& part : gated.split("[unintelligible]")) {
     const auto parsed = interpret(part, context);
     for (const auto& f : parsed.fields) {

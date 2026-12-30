@@ -8,7 +8,9 @@
 #include <QFileInfo>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <mutex>
+#include <numbers>
 #include <numeric>
 #include <vector>
 
@@ -25,8 +27,87 @@ struct Engine::Decoder {
 Engine::Engine() = default;
 Engine::~Engine() = default;
 
+// WSOLA on mono S16. Crossfade 40 ms frames at 20 ms intervals, aligning
+// the overlap within 10 ms of the desired input time to preserve pitch.
+QByteArray stretchSpeech(const QByteArray& pcm, int rate, double speed) {
+  if ((rate != 8000 && rate != 16000) || pcm.isEmpty() || pcm.size() % 2 ||
+      pcm.size() > rate * 60 || !(speed >= .85 && speed <= 1.))
+    return {};
+  const int hop = rate / 50;
+  const int radius = hop / 2;
+  const int count = int(pcm.size() / sizeof(qint16));
+  const int length = int(std::round(count / speed));
+  std::vector<qint16> samples(count + 3 * hop);
+  std::memcpy(samples.data(), pcm.constData(), pcm.size());
+  std::vector<double> input(samples.begin(), samples.end());
+  std::vector<double> output(length + 2 * hop), fade(hop);
+  std::copy_n(input.begin(), 2 * hop, output.begin());
+  for (int j = 0; j < hop; ++j)
+    fade[j] = .5 - .5 * std::cos(std::numbers::pi * j / hop);
+  for (int i = hop; i < length; i += hop) {
+    auto reference = output.begin() + i;
+    const auto energy =
+        std::inner_product(reference, reference + hop, reference, 1.);
+    const int center = int(std::round(i * speed));
+    int best = center;
+    double highest = -2;
+    for (int k = center - radius; k <= center + radius; ++k) {
+      auto candidate = input.begin() + k;
+      const auto dot =
+          std::inner_product(reference, reference + hop, candidate, 0.);
+      const auto power =
+          std::inner_product(candidate, candidate + hop, candidate, 1.);
+      const double lag = double(k - center) / radius;
+      const double score = dot / std::sqrt(energy * power) - .04 * lag * lag;
+      if (score > highest) {
+        highest = score;
+        best = k;
+      }
+    }
+    for (int j = 0; j < hop; ++j)
+      reference[j] += fade[j] * (input[best + j] - reference[j]);
+    std::copy_n(input.begin() + best + hop, hop, reference + hop);
+  }
+  samples.resize(length);
+  std::transform(output.begin(), output.begin() + length, samples.begin(),
+                 [](double x) { return qint16(std::nearbyint(x)); });
+  return QByteArray(reinterpret_cast<const char*>(samples.data()), length * 2);
+}
+
 Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
                       std::atomic_bool& stop, const Context& context) {
+  auto result = decodeOnce(model, pcm, rate, stop, context);
+  if (result.segments.size() != 1) return result;
+  auto& segment = result.segments.front();
+  const auto base =
+      caption(segment.raw, segment.interpretation, segment.tokens);
+  QStringList slower;
+  auto voted = voteNumbers(base, slower);
+  for (const double speed : {.95, .90, .85}) {
+    if (stop) return {};
+    if (voted) break;
+    QString other;
+    // A window stretched beyond the encoder limit cannot provide a vote.
+    if (pcm.size() <= rate * 60 * speed) {
+      auto pass = decodeOnce(model, stretchSpeech(pcm, rate, speed), rate, stop,
+                             context);
+      if (stop) return {};
+      if (!pass.error.isEmpty()) return pass;
+      ++segment.speedPasses;
+      if (pass.segments.size() == 1) {
+        const auto& s = pass.segments.front();
+        other = caption(s.raw, s.interpretation, s.tokens);
+      }
+    }
+    slower.append(other);
+    voted = voteNumbers(base, slower);
+  }
+  segment.voted = *voted;
+  return result;
+}
+
+Result Engine::decodeOnce(const QString& model, const QByteArray& pcm, int rate,
+                          std::atomic_bool& stop, const Context& context) {
   if (stop) return {};
   if ((rate != 8000 && rate != 16000) || pcm.size() % 2 ||
       pcm.size() < rate / 2 || pcm.size() > rate * 60)
