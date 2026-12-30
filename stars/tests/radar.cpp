@@ -1145,6 +1145,148 @@ class RadarTest : public QObject {
     QVERIFY(rendered() - offset != symbol);
   }
 
+  void coordinationList() {
+    auto config = configuration();
+    auto stars = config["starsConfiguration"].toObject();
+    const auto adaptation = document(R"({
+      "tcps":[{"id":"east","subset":1,"sectorId":"E"}],
+      "lists":[{"id":"P1D","title":"DTW DEP","numberOfEntries":7,
+        "showTitle":"DisplayIfEntries","coordinationChannel":{"airportId":"DTW",
+        "receivers":[{"receivingTcpId":"east","autoAcknowledge":true}]}}]})");
+    stars["tcps"] = adaptation["tcps"];
+    stars["lists"] = adaptation["lists"];
+    config["starsConfiguration"] = stars;
+    STARSPane pane(config, "position", "1E"), other(config, "position", "1W");
+    QVERIFY(!other.preferences().lists.contains("P1D"));
+    const auto command = [&](QString key, QString text) {
+      pane.key(key);
+      for (auto ch : text) pane.key(QString(ch));
+      pane.key("Enter");
+      return pane.preview();
+    };
+    QVERIFY(pane.systemListText("P1D").isEmpty());
+    QVERIFY(command("F13", "TE").isEmpty());
+    QCOMPARE(pane.systemListText("P1D"), QStringList{"DTW DEP    AUTO"});
+    pane.setCoordinationSettings(
+        {{"autoAcknowledge", QJsonObject{{"P1D", false}}}});
+    pane.applyPreferenceSnapshot({});
+    QCOMPARE(pane.systemListText("P1D"), QStringList{"DTW DEP"});
+    pane.setCoordinationSettings({});
+    QCOMPARE(pane.systemListText("P1D"), QStringList{"DTW DEP    AUTO"});
+    QVERIFY(command("F13", "P1D M*").isEmpty());
+    QCOMPARE(pane.systemListText("P1D"), QStringList{"DTW DEP"});
+    QVERIFY(command("F13", "TI").isEmpty());
+    QVERIFY(pane.systemListText("P1D").isEmpty());
+    QVERIFY(command("F7", "P1D 101").startsWith("ILL PARAM"));
+    QVERIFY(command("F7", "P1D 3").isEmpty());
+    pane.preferences().lists["P1D"].position = {.2, .3};
+    auto pref = pane.preferenceSnapshot();
+    pane.applyPreferenceSnapshot({});
+    QCOMPARE(pane.preferences().lists["P1D"].lines, 7);
+    pane.applyPreferenceSnapshot(pref);
+    QCOMPARE(pane.preferences().lists["P1D"].lines, 3);
+    QCOMPARE(pane.preferences().lists["P1D"].position, QPointF(.2, .3));
+
+    const qint64 start = 1800000000;
+    QTemporaryDir dir;
+    auto delivery = [&](QString queue, int offset, QString body) {
+      const auto stamp =
+          QDateTime::fromSecsSinceEpoch(start + offset, QTimeZone::utc())
+              .toString("yyyy-MM-ddTHH:mm:ss'Z'");
+      return QJsonDocument(
+                 QJsonObject{{"facility", queue == "N90" ? "N90" : "KDTW"},
+                             {"version", 1},
+                             {"writer", "test"},
+                             {"sequence", offset},
+                             {"receivedAt", stamp},
+                             {"queue", queue},
+                             {"encoding", "text"},
+                             {"body", body}})
+                 .toJson(QJsonDocument::Compact) +
+             '\n';
+    };
+    auto indexed = [&](QString stream, const QByteArray& data) {
+      const auto base = "smes/v1/" + stream;
+      net::test::part(dir, start, 1, data, false, base);
+      QDirIterator files(dir.filePath(base), {"*.zst"}, QDir::Files,
+                         QDirIterator::Subdirectories);
+      QFile file(files.next());
+      QVERIFY(file.open(QIODevice::ReadWrite));
+      const auto frame = file.readAll();
+      QByteArray index(4096, ' ');
+      qToLittleEndian<quint32>(0x184D2A50, index.data());
+      qToLittleEndian<quint32>(4088, index.data() + 4);
+      const auto json = QByteArray("{\"KDTW\":[4100,") +
+                        QByteArray::number(frame.size()) + "]}";
+      index.replace(8, json.size(), json);
+      QVERIFY(file.seek(0));
+      file.write(index + "skip" + frame);
+    };
+    const QString id =
+        "<stid>87</stid><enhancedData><sfdpsGufi>flight</"
+        "sfdpsGufi><departureAirport>KDTW</departureAirport></enhancedData>";
+    indexed("SE", delivery("SE", 1,
+                           "<SurfaceMovementEventMessage>" + id +
+                               "<event>runwayin</event><runway>03L/21R</"
+                               "runway></SurfaceMovementEventMessage>"));
+    const auto report = [&](int seconds, int heading, int speed) {
+      return delivery(
+          "AT", seconds,
+          QString("<asdexMsg><positionReport>%1<flightId><aircraftId>TEST1</"
+                  "aircraftId><mode3ACode>4321</mode3ACode></"
+                  "flightId><flightInfo><fix>ABC</fix><wake>H</wake></"
+                  "flightInfo><movement><heading>%2</heading><speed>%3</"
+                  "speed></movement></positionReport></asdexMsg>")
+              .arg(id)
+              .arg(heading)
+              .arg(speed));
+    };
+    indexed("AT", report(2, 90, 35) + report(3, 29, 25) + report(5, 29, 31));
+    net::test::part(
+        dir, start, 1,
+        delivery(
+            "N90", 0,
+            "<TATrackAndFlightPlan><src>N90</src></TATrackAndFlightPlan>") +
+            delivery(
+                "N90", 10,
+                QString(
+                    "<TATrackAndFlightPlan><src>N90</src><record>"
+                    "<track><trackNum>123</trackNum><mrtTime>%1</"
+                    "mrtTime><status>active</status>"
+                    "<lat>42.2</lat><lon>-83.3</lon><reportedBeaconCode>4321</"
+                    "reportedBeaconCode></track>"
+                    "<flightPlan><sfpn>21</sfpn><acid>TEST1</acid><type>P</"
+                    "type><status>active</status></flightPlan>"
+                    "<enhancedData><sfdpsGufi>flight</sfdpsGufi></"
+                    "enhancedData></record></TATrackAndFlightPlan>")
+                    .arg(QDateTime::fromSecsSinceEpoch(start + 10,
+                                                       QTimeZone::utc())
+                             .toString("yyyy-MM-ddTHH:mm:ss'Z'"))));
+    net::TaisCache cache("N90", {dir.path(), {}});
+    cache.prepare(start, 300);
+    QTRY_VERIFY(cache.ready());
+    auto rows = [&](int second) {
+      pane.updateTraffic(cache, (start + second) * 1000);
+      return pane.systemListText("P1D").join(' ');
+    };
+    QTRY_VERIFY(rows(6).contains("TEST1"));
+    QVERIFY(rows(6).contains("4321 H ABC"));
+    QVERIFY(!rows(6).contains('+'));
+    pane.setCoordinationSettings({});
+    QVERIFY(!rows(6).contains('+'));
+    QVERIFY(command("F13", "P1D A*").isEmpty());
+    QVERIFY(!rows(6).contains('+'));
+    QVERIFY(command("F13", "4321").isEmpty());
+    QVERIFY(rows(6).contains('+'));
+    QVERIFY(command("F13", "TEST1").startsWith("DUP CMD"));
+    QTRY_VERIFY((rows(11), pane.trafficCurrent()));
+    QVERIFY(rows(11).isEmpty());
+    QVERIFY(rows(4).isEmpty());
+    QTRY_VERIFY(rows(6).contains('+'));
+    pane.setCoordinationSettings({{"inferDepartures", false}});
+    pane.applyPreferenceSnapshot(pref);
+    QVERIFY(rows(6).isEmpty());
+  }
   void setupAndTools() {
     auto config = configuration();
     config["facility"] = "SETUP";

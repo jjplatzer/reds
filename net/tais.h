@@ -23,6 +23,7 @@ struct Delivery {
 struct ArchiveSource {
   QString directory, bucket;
   bool itws = false;
+  QString surfaceStream{};  // SMES AT or SE, indexed by airport.
   static ArchiveSource configured();
 };
 
@@ -38,6 +39,7 @@ class TaisCache final : public QObject {
             ArchiveSource source = ArchiveSource::configured());
   ~TaisCache() override;
   bool configured() const;
+  const ArchiveSource& source() const { return source_; }
   // Call on selection and on playback ticks, including while paused.
   void prepare(qint64 utcSecond, int lookbehindSeconds = 0);
   quint64 revision() const { return revision_; }

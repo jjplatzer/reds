@@ -185,6 +185,8 @@ class STARSPane {
   const colors::Palette& defaultPalette() const { return *defaultPalette_; }
   void setPalette(const colors::Palette& palette) { palette_ = palette; }
   renderer::RGB mapColor(int id) const;
+  QJsonObject coordinationDefaults() const;
+  void setCoordinationSettings(const QJsonObject& settings);
   QJsonObject preferenceSnapshot() const;
   void applyPreferenceSnapshot(const QJsonObject& snapshot);
   void configurePrefSets(QJsonObject sets, SavePrefSets save) {
@@ -246,6 +248,7 @@ class STARSPane {
   enum class Mode {
     None,
     Multi,
+    Coordination,
     Suspend,
     CA,
     Min,
@@ -402,6 +405,27 @@ class STARSPane {
     double range;
   };
   QList<TowerList> towerLists_;
+  struct CoordinationEntry {
+    QString gufi, acid, beacon, fix, wake, identity;
+    qint64 triggerNs{};
+    bool acknowledged{};
+  };
+  struct CoordinationChannel {
+    QString title, airport;
+    bool sender{}, defaultAuto{}, automatic{}, alwaysTitle{}, more{}, numbers{};
+    ListPreferences defaults;
+    QList<CoordinationEntry> entries;
+  };
+  struct AirportSurface;
+  QMap<QString, std::shared_ptr<AirportSurface>> surfaces_;
+  QMap<QString, CoordinationChannel> coordination_;
+  QMap<QString, QList<double>> runwayHeadings_;
+  QDeadlineTimer coordinationTitles_{0};
+  int titleSeconds_ = 30;
+  bool inferDepartures_ = true;
+  void coordinationCommand();
+  bool updateCoordination(const net::TaisCache& cache);
+  QStringList coordinationText(const QString& id) const;
   QSet<QString> areaAirports_;
   QMap<QString, QStringList> listRows_;
   void updateConflicts();

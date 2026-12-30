@@ -2445,6 +2445,12 @@ invalid
     editor.configureAtpa({"AAA36", "BBB24"}, {},
                          [&](const QJsonObject& rules) { directions = rules; });
     QJsonObject listSettings;
+    QJsonObject coordination;
+    editor.configureCoordinationSettings(
+        {{"P1D", QJsonObject{{"title", "DTW DEP"}, {"autoAcknowledge", true}}},
+         {"P2D",
+          QJsonObject{{"title", "YIP DEP"}, {"autoAcknowledge", false}}}},
+        {}, [&](const QJsonObject& s) { coordination = s; });
     editor.configureVfrList(
         {}, [&](const QJsonObject& settings) { listSettings = settings; });
     QJsonObject mappings{{"1201", "#"}};
@@ -2598,6 +2604,11 @@ invalid
     }
     auto* seconds = dialog->findChild<QSpinBox*>("caLookaheadSeconds");
     QCOMPARE(seconds->value(), 15);
+    auto* automatic = dialog->findChild<QCheckBox*>("coordinationAuto_P1D");
+    QVERIFY(automatic && automatic->isChecked());
+    QVERIFY(
+        !dialog->findChild<QCheckBox*>("coordinationAuto_P2D")->isChecked());
+    automatic->setChecked(false);
     seconds->setValue(35);
     dialog->findChild<QSpinBox*>("alertDurationSeconds")->setValue(5);
     dialog->findChild<QLineEdit*>("mciDefaultCode")->setText("1200");
@@ -2612,6 +2623,8 @@ invalid
         ->button(QDialogButtonBox::Save)
         ->click();
     QCOMPARE(mappings, (QJsonObject{{"0043", "X"}}));
+    QCOMPARE(coordination.value("autoAcknowledge").toObject(),
+             (QJsonObject{{"P1D", false}}));
     QCOMPARE(lookahead, 35);
     QCOMPARE(duration, 5);
     QCOMPARE(defaultCode, "1200");
@@ -2647,6 +2660,9 @@ invalid
     QCOMPARE(store.load().first().alertDuration, 10);
     QCOMPARE(store.load().first().mciDefaultCode, "0477");
     store.setAlertRules("legacy", 5, "1200");
+    const QJsonObject coordination{
+        {"autoAcknowledge", QJsonObject{{"P1D", false}}}};
+    store.setCoordinationSettings("legacy", coordination);
     store.setCaLookahead("legacy", 40);
     store.setPrefSets("legacy", {}, sets);
     QVERIFY_THROWS_EXCEPTION(std::runtime_error,
@@ -2655,6 +2671,8 @@ invalid
     QVERIFY(store.load().first().menuSettings.isEmpty());
     QCOMPARE(store.load().first().alertDuration, 5);
     QCOMPARE(store.load().first().mciDefaultCode, "1200");
+    QCOMPARE(store.load().first().coordinationSettings, coordination);
+    QVERIFY(store.load().last().coordinationSettings.isEmpty());
     QCOMPARE(store.load().first().caLookahead, 40);
     QCOMPARE(store.load().last().caLookahead, 15);
     store.setMenuSetting("legacy", "adsb", true);

@@ -25,17 +25,22 @@ TaisCache::TaisCache(QString facility, ArchiveSource source)
     if (!cancelled_->load() && windows_.contains(start)) {
       auto& entry = windows_[start];
       const auto result = worker_.result();
+      const auto feed = source_.surfaceStream.isEmpty()
+                            ? QString(source_.itws ? "ITWS" : "TAIS")
+                            : "SMES/" + source_.surfaceStream;
       if (result.data) {
         if (entry.data && entry.data != result.data) ++revision_;
         if (!entry.data || entry.data != result.data)
-          qCInfo(archiveLog) << (source_.itws ? "ITWS" : "TAIS") << facility_
-                             << start << "parts" << result.data->parts.size()
-                             << "events" << result.data->events.size();
+          qCInfo(archiveLog) << feed << facility_ << start << "parts"
+                             << result.data->parts.size() << "events"
+                             << (source_.surfaceStream.isEmpty()
+                                     ? result.data->events.size()
+                                     : result.data->surface.size());
         entry.data = result.data;
       }
       if (!result.error.isEmpty() && result.error != entry.error)
-        qCWarning(archiveLog).noquote() << (source_.itws ? "ITWS" : "TAIS")
-                                        << facility_ << start << result.error;
+        qCWarning(archiveLog).noquote()
+            << feed << facility_ << start << result.error;
       entry.error = result.error;
       // S3 parts are immutable, but another part can arrive after an empty
       // or partial listing. A refresh retains the last complete snapshot.

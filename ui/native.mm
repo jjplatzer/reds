@@ -172,6 +172,12 @@ NativeMouse::NativeMouse(SDL_Window* window, void* context, Hook hook, KeyHook k
                                            key(state->context, event.keyCode == 99 ? "F3" : "F7");
                                          return nil;
                                        }
+                                       if (event.keyCode == 105 ||
+                                           (event.keyCode == 122 &&
+                                            (modifiers & NSEventModifierFlagShift))) {
+                                         if (!event.isARepeat) key(state->context, "F13");
+                                         return nil;
+                                       }
                                        QString entry;
                                        switch (event.keyCode) {
                                          case 111:

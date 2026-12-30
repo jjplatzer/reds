@@ -30,6 +30,8 @@ class Pane final : public QObject {
   void configureAlertRules(int seconds, QString code,
                            std::function<void(int, const QString&)> save);
   void configureCaLookahead(int seconds, std::function<void(int)> save);
+  void configureCoordinationSettings(
+      QJsonObject settings, std::function<void(const QJsonObject&)> save);
   void configureVfrList(QJsonObject settings,
                         std::function<void(const QJsonObject&)> save);
   void configureBeaconSymbols(QJsonObject symbols,

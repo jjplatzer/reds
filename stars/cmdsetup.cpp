@@ -52,9 +52,14 @@ bool STARSPane::setupList(std::optional<QPointF> position) {
   }
   if ((id == "TN" && crda_.pairs.isEmpty()) ||
       (id == "TL" && facilityStations_.isEmpty()) ||
-      (id.startsWith('P') && (!prefs_.lists.contains(id) ||
-                              id.mid(1).toInt() > towerLists_.size()))) {
+      (id.startsWith('P') && !coordination_.contains(id) &&
+       (!prefs_.lists.contains(id) ||
+        id.mid(1).toInt() > towerLists_.size()))) {
     response_ = "ILL FNCT";
+    return true;
+  }
+  if (coordination_.contains(id) && !position && !lines) {
+    response_ = "FORMAT";
     return true;
   }
   auto& list = prefs_.lists[id];
@@ -375,6 +380,11 @@ void STARSPane::updateListRows() {
       ordered.append(c.identity);
       if (here) local.append(c);
     }
+    if (here)
+      for (const auto& channel : std::as_const(coordination_))
+        if (!channel.sender)
+          for (const auto& entry : channel.entries)
+            ordered.append(entry.identity);
     it->update(ordered, retained);
     for (const auto& c : coast) {
       if (!c.suspend || c.p->track.isEmpty()) continue;
@@ -584,6 +594,7 @@ void STARSPane::updateListRows() {
   }
 }
 QStringList STARSPane::systemListText(const QString& id) const {
+  if (coordination_.contains(id)) return coordinationText(id);
   const auto pref = prefs_.lists.constFind(id);
   if (pref == prefs_.lists.cend() || !pref->visible) return {};
   QStringList result;
@@ -738,6 +749,12 @@ void STARSPane::drawSystemLists(renderer::CmdBuffer& cb, const Fonts& fonts,
   cb.loadProjectionMatrix(screenOrtho(size.width(), size.height()));
   for (auto it = prefs_.lists.cbegin(); it != prefs_.lists.cend(); ++it) {
     const auto rows = systemListText(it.key());
+    const auto channel = coordination_.constFind(it.key());
+    const int header =
+        channel == coordination_.cend()
+            ? 0
+            : rows.size() -
+                  std::min<qsizetype>(it->lines, channel->entries.size());
     const float x = size.width() * it->position.x();
     float y = size.height() * it->position.y();
     for (int i = 0; i < rows.size(); ++i, y += font.lineHeight) {
@@ -745,6 +762,15 @@ void STARSPane::drawSystemLists(renderer::CmdBuffer& cb, const Fonts& fonts,
       if (it.key() == "TL" && i > 0) {
         const auto setting = stationSetting(facilityStations_[i - 1].id);
         missing = setting && setting->missing;
+      }
+      if (channel != coordination_.cend() && i >= header) {
+        const auto& entry = channel->entries[i - header];
+        if (blink || entry.acknowledged)
+          text.addText(font, rows[i].toStdString(), {x, y},
+                       {colors::brightness(palette_.CoordMessage,
+                                           prefs_.brightness.lists)
+                            .rgba()});
+        continue;
       }
       if (!missing || blink)
         text.addText(font, rows[i].toStdString(), {x, y},

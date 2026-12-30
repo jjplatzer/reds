@@ -5,7 +5,7 @@ add_library(stars_scope STATIC
     atpa.cpp atpa.h fusion.cpp fusion.h msaw.cpp msaw.h
     stars.cpp stars.h tracks.cpp datablock.cpp datablock.h
     nexrad.cpp nexrad.h itws.cpp itws.h colors.h
-    config.cpp config.h
+    config.cpp config.h coordination.cpp
     commands.cpp cmdops.cpp cmdslew.cpp cmdsupe.cpp cmdtools.cpp cmdsetup.cpp restrictions.cpp tfr.cpp tfr.h crda.cpp
     prefs.cpp prefs.h
     dcb.cpp dcb.h

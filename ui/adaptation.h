@@ -35,6 +35,13 @@ class Adaptation {
     caLookahead_ = seconds;
     saveCaLookahead_ = std::move(save);
   }
+  void configureCoordinationSettings(
+      QJsonObject defaults, QJsonObject settings,
+      std::function<void(const QJsonObject&)> save) {
+    coordinationDefaults_ = std::move(defaults);
+    coordinationSettings_ = std::move(settings);
+    saveCoordinationSettings_ = std::move(save);
+  }
   void configureVfrList(QJsonObject settings,
                         std::function<void(const QJsonObject&)> save) {
     vfrList_ = std::move(settings);
@@ -70,8 +77,10 @@ class Adaptation {
   QStringList volumes_;
   QJsonObject directions_;
   std::function<void(const QJsonObject&)> saveDirections_;
+  QJsonObject coordinationDefaults_, coordinationSettings_;
   QJsonObject vfrList_;
   QJsonObject beaconSymbols_;
+  std::function<void(const QJsonObject&)> saveCoordinationSettings_;
   std::function<void(const QJsonObject&)> saveVfrList_;
   std::function<void(const QJsonObject&)> saveBeaconSymbols_;
   bool vfrSymbol_ = true;

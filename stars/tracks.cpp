@@ -195,6 +195,7 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
     vfrRows_.clear();
     vfrListInitialized_ = false;
     tabNumbers_.clear();
+    for (auto& channel : coordination_) channel.entries.clear();
     suspendedLabels_->clear();
     minPair_ = {};
     minFirst_.clear();
@@ -232,7 +233,9 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
       traffic_.fusionCandidates(), ms, prefs_.historyCount, changed);
   const auto revision =
       planTraces_.isEmpty() ? 0 : net::adsb::Service::shared().revision();
-  if (changed || ms / 1000 != listSecond_ || revision != planTraceRevision_) {
+  const bool coordinationChanged = updateCoordination(cache);
+  if (coordinationChanged || changed || ms / 1000 != listSecond_ ||
+      revision != planTraceRevision_) {
     planTraceRevision_ = revision;
     listSecond_ = ms / 1000;
     updateListRows();

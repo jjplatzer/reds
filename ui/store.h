@@ -32,6 +32,7 @@ struct Profile {
   QJsonObject menuSettings;
   QStringList subsetSymbols;
   std::optional<bool> vfrSymbol;
+  QJsonObject coordinationSettings;
   QJsonObject vfrList;
   QJsonObject beaconSymbols;
   QString mciDefaultCode = "0477";
@@ -53,6 +54,8 @@ class ProfileStore {
   void setAtpaDirections(const QString& id, const QJsonObject& rules) const;
   void setAlertRules(const QString& id, int seconds, const QString& code) const;
   void setCaLookahead(const QString& id, int seconds) const;
+  void setCoordinationSettings(const QString& id,
+                               const QJsonObject& settings) const;
   void setVfrList(const QString& id, const QJsonObject& settings) const;
   void setBeaconSymbols(const QString& id, const QJsonObject& symbols) const;
   void setVfrSymbol(const QString& id, std::optional<bool> value) const;

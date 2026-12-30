@@ -128,6 +128,8 @@ QJsonObject STARSPane::preferenceSnapshot() const {
 }
 void STARSPane::applyPreferenceSnapshot(const QJsonObject& s) {
   Preferences next;
+  for (auto it = coordination_.cbegin(); it != coordination_.cend(); ++it)
+    next.lists[it.key()] = it->defaults;
   next.lists["TV"].position = vfrListPosition();
   if (auto anchor = point(s.value("previewAreaPosition"));
       anchor && QRectF(0, 0, 1, 1).contains(*anchor))

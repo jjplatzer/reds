@@ -119,6 +119,7 @@ QList<Profile> ProfileStore::load() const {
         object.value("ca_lookahead_seconds").toInt(defaultCaLookaheadSeconds);
     if (profile.caLookahead < 0)
       profile.caLookahead = defaultCaLookaheadSeconds;
+    profile.coordinationSettings = object.value("coordination_list").toObject();
     profile.vfrList = object.value("vfr_list").toObject();
     profile.beaconSymbols = object.value("beacon_symbols").toObject();
     if (object.value("vfr_symbol").isBool())
@@ -222,6 +223,18 @@ void ProfileStore::setCaLookahead(const QString& id, int seconds) const {
     for (auto& profile : profiles)
       if (profile.id == id) {
         profile.caLookahead = seconds;
+        return;
+      }
+    throw std::runtime_error("Profile no longer exists");
+  });
+}
+
+void ProfileStore::setCoordinationSettings(const QString& id,
+                                           const QJsonObject& settings) const {
+  update([&](QList<Profile>& profiles) {
+    for (auto& profile : profiles)
+      if (profile.id == id) {
+        profile.coordinationSettings = settings;
         return;
       }
     throw std::runtime_error("Profile no longer exists");
@@ -367,6 +380,7 @@ QList<Profile> ProfileStore::update(
         {"mci_default_code", entry.mciDefaultCode},
         {"alert_duration_seconds", entry.alertDuration},
         {"ca_lookahead_seconds", entry.caLookahead},
+        {"coordination_list", entry.coordinationSettings},
         {"vfr_list", entry.vfrList},
         {"beacon_symbols", entry.beaconSymbols},
         {"vfr_symbol", entry.vfrSymbol ? QJsonValue(*entry.vfrSymbol)
