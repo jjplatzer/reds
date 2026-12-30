@@ -88,6 +88,8 @@ type spool struct {
 	start     time.Time
 	nextCheck time.Time
 	budget    int64
+	partLimit int64
+	minFree   int64
 	wake      chan<- struct{}
 }
 
@@ -106,7 +108,7 @@ func openSpool(dir string, wake chan<- struct{}) (*spool, error) {
 		f.Close()
 		return nil, fmt.Errorf("lock %s: %w", dir, err)
 	}
-	s := &spool{free: available, dir: dir, lock: f, active: make(map[string]*segment), wake: wake}
+	s := &spool{partLimit: maxPart, minFree: reserve, free: available, dir: dir, lock: f, active: make(map[string]*segment), wake: wake}
 	err = scan(dir, func(name string) error {
 		path := filepath.Join(dir, name)
 		switch {
@@ -246,7 +248,7 @@ func (s *spool) append(at time.Time, site string, line []byte) error {
 			return err
 		}
 		// Reserve space for this encoded line before each site copy.
-		s.budget = min(4<<20, free-reserve-int64(len(line)))
+		s.budget = min(4<<20, free-s.minFree-int64(len(line)))
 		if s.budget <= 0 {
 			return errors.New("low spool space; delivery unacknowledged")
 		}
@@ -281,7 +283,7 @@ func (s *spool) append(at time.Time, site string, line []byte) error {
 		return err
 	}
 	s.budget -= a.size - before
-	if a.size >= maxPart {
+	if a.size >= s.partLimit {
 		if err := s.seal(a); err != nil {
 			return err
 		}

@@ -39,6 +39,9 @@ func (feed Feed) archiveKey(name string) (string, error) {
 		return "", fmt.Errorf("invalid spool name %s", name)
 	}
 	site, id := rest[:i], rest[i+1:]
+	if (feed == SMES && site != "AT" && site != "SE") || (feed == TDES && site != "DE") {
+		return "", fmt.Errorf("invalid %s stream %s", feed.prefix(), site)
+	}
 	if site != "unknown" && ((feed == TAIS && !validSite(site)) || (feed == ITWS && !weatherCode.MatchString(site))) {
 		return "", fmt.Errorf("invalid site %s", site)
 	}
@@ -58,23 +61,39 @@ func (n *lines) Write(p []byte) (int, error) {
 }
 
 func compress(path string, level int, count *lines) (string, error) {
+	return compressPart(path, level, count, false)
+}
+
+func compressPart(path string, level int, count *lines, indexed bool) (string, error) {
 	src, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
 	defer src.Close()
 	tmp := path + ".zst.tmp"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_RDWR, 0600)
 	if err != nil {
 		return "", err
 	}
 	defer os.Remove(tmp)
 	defer f.Close()
 	h := sha256.New()
-	zw := zstd.NewWriterLevel(io.MultiWriter(f, h), level)
-	_, copyErr := io.Copy(zw, io.TeeReader(src, count))
-	if err = errors.Join(copyErr, zw.Close()); err != nil {
-		return "", err
+	if indexed {
+		if err = writeIndexed(f, src, level, count); err != nil {
+			return "", err
+		}
+		if _, err = f.Seek(0, io.SeekStart); err != nil {
+			return "", err
+		}
+		if _, err = io.Copy(h, f); err != nil {
+			return "", err
+		}
+	} else {
+		zw := zstd.NewWriterLevel(io.MultiWriter(f, h), level)
+		_, copyErr := io.Copy(zw, io.TeeReader(src, count))
+		if err = errors.Join(copyErr, zw.Close()); err != nil {
+			return "", err
+		}
 	}
 	if err = f.Sync(); err != nil {
 		return "", err
@@ -98,7 +117,7 @@ func (u *uploader) send(ctx context.Context, path, digest string, q *queue) erro
 	var count lines
 	retry := digest != ""
 	if !retry {
-		digest, err = compress(path, u.level, &count)
+		digest, err = compressPart(path, u.level, &count, q.stream != "")
 		if err != nil {
 			return err
 		}
@@ -189,7 +208,7 @@ func (u *uploader) drain(ctx context.Context, queues []*queue) error {
 			})
 		}
 		if err != nil {
-			failure = errors.Join(failure, fmt.Errorf("%s: %w", q.Queue, err))
+			failure = errors.Join(failure, fmt.Errorf("%s: %w", q.label(), err))
 		}
 	}
 	return failure

@@ -29,6 +29,14 @@ Resources:
             Prefix: itws/
             Status: Enabled
             ExpirationInDays: !Ref RetentionDays
+          - Id: ExpireSmes
+            Prefix: smes/v1/
+            Status: Enabled
+            ExpirationInDays: !Ref RetentionDays
+          - Id: ExpireTdes
+            Prefix: tdes/v1/
+            Status: Enabled
+            ExpirationInDays: !Ref RetentionDays
 Outputs:
   ArchiveBucket:
     Value: !Ref Archive

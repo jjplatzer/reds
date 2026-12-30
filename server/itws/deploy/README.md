@@ -9,9 +9,9 @@ single streaming level-1 zstd uploader.
 ## Ubuntu 24.04 amd64 release
 
 Open **Actions → Go recorders → Run workflow**, select **main**, choose
-`itws` for this recorder and click **Run workflow**. The choices are
-`tais`, `itws`, `both` and the default `none` (tests only). Both services
-are tested before publication. Ordinary pushes and pull requests skip
+`itws` for this recorder and click **Run workflow**. Choose `both` for TAIS and ITWS,
+`coordination` for SMES and TDES, or `all` for all four. The default `none`
+runs tests only. All services are tested before publication. Ordinary pushes and pull requests skip
 packaging and uploads to save storage. Artifacts expire after **seven days**.
 A manual run from another branch only tests.
 

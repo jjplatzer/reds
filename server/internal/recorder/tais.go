@@ -10,9 +10,17 @@ import (
 
 // GetProperties returns a freshly decoded map. Keep only JMSDD Rev E
 // scalar properties so unrelated broker metadata never enters the archive.
-func taisHeaders(props sdt.Map) sdt.Map {
+func taisHeaders(props sdt.Map) sdt.Map { return recordHeaders(props, false) }
+
+func recordHeaders(props sdt.Map, national bool) sdt.Map {
 	for key, value := range props {
 		switch key {
+		case "airport", "clientID":
+			if !national {
+				delete(props, key)
+				continue
+			}
+			fallthrough
 		case "msgType", "version", "timestamp", "tracon", "srcTracon", "srcVersion",
 			"sendTo", "blockAtFAA", "msgSeqID", "globalID", "mex", "starsTime",
 			"starsSeqNum", "starsSourceID", "starsTimeSync", "safaRcvTimestamp",
