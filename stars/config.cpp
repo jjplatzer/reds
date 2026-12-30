@@ -23,7 +23,7 @@ bool valid(QPointF p) {
          std::abs(p.x()) <= 180 && std::abs(p.y()) <= 90 && !p.isNull();
 }
 struct Airports {
-  QMap<QString, QString> icao, display;
+  QMap<QString, QString> icao, display, names;
   QMap<QString, QPointF> locations;
   Airports() {
     const auto data = QJsonDocument::fromJson(
@@ -41,6 +41,7 @@ struct Airports {
         if (!international.isEmpty()) locations[international] = location;
       }
       if (international.isEmpty()) continue;
+      names[international] = a["name"].toString() + " " + a["city"].toString();
       icao[international] = international;
       display[international] = faa.isEmpty() ? international.mid(1) : faa;
       if (!faa.isEmpty()) icao[faa] = international;
@@ -61,6 +62,10 @@ const Airports& airportDatabase() {
   return airports;
 }
 }  // namespace
+QString airportNameAndCity(const QString& code) {
+  const auto& airports = airportDatabase();
+  return airports.names.value(airports.key(code));
+}
 QString STARSPane::airportKey(const QString& raw) const {
   return airportDatabase().key(raw);
 }

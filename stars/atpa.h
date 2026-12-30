@@ -33,6 +33,9 @@ class Atpa {
     return ids;
   }
   void setDirections(const QJsonObject& rules) { directions_ = rules; }
+  // Assigned leader selection, independent of geometry and display status.
+  QStringList selectedRunways(const QString& airport,
+                              const QString& direction) const;
   bool enabled() const;
   bool adapted() const { return !volumes_.isEmpty(); }
   void update(const QMap<QString, net::RadarTrack>& tracks, bool changed);
@@ -57,7 +60,7 @@ class Atpa {
     bool secondary, ineligible;
   };
   struct Volume {
-    QString id, key, airport, runway;
+    QString id, key, airport, runway, selectionRunway;
     QPointF threshold, axis;
     double scale{}, heading{}, deviation{}, length{}, left{}, right{},
         reduced{};

@@ -85,6 +85,25 @@ QPointF Atpa::Volume::coordinates(QPointF p) const {
   return {QPointF::dotProduct(nm, axis),
           -nm.x() * axis.y() + nm.y() * axis.x()};
 }
+QStringList Atpa::selectedRunways(const QString& airport,
+                                  const QString& direction) const {
+  const auto assigned = direction.trimmed().toUpper();
+  if (assigned.isEmpty() || airport.isEmpty()) return {};
+  QMap<QString, QSet<QString>> families;
+  for (const auto& v : volumes_) {
+    const auto& runway = v.selectionRunway;
+    if (v.airport != airport || runway.isEmpty() ||
+        !directions_.value(v.id).toString().split(',').contains(assigned))
+      continue;
+    const auto number = runway.back().isLetter() ? runway.chopped(1) : runway;
+    families[number].insert(runway);
+  }
+  QStringList result;
+  for (const auto& family : families)
+    if (family.size() == 1) result.append(*family.begin());
+  return result;
+}
+
 void Atpa::configure(const QJsonObject& adaptation, const QString& siteKey,
                      const QString& tcp) {
   // Radar panes and operator commands run on the UI thread. Supervisor state
@@ -115,6 +134,15 @@ void Atpa::configure(const QJsonObject& adaptation, const QString& siteKey,
       continue;
     v.runway = normalizedRunway(
         v.id.startsWith(v.airport) ? v.id.mid(v.airport.size()) : v.id);
+    // Some profiles key their rules by a short volume ID (e.g. JK3).
+    // Only the airport-qualified name then identifies the actual runway.
+    v.selectionRunway = v.runway;
+    if (v.selectionRunway.isEmpty() && !v.airport.isEmpty()) {
+      const auto name = code(obj["name"]).remove(' ').remove('_');
+      const auto pos = name.lastIndexOf(v.airport);
+      if (pos >= 0)
+        v.selectionRunway = normalizedRunway(name.mid(pos + v.airport.size()));
+    }
     v.heading = obj["magneticHeading"].toDouble();
     const auto radians = math::toRadians(
         v.heading + 180 - radar::magneticVariationAt(v.threshold));

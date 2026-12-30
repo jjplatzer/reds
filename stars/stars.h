@@ -90,6 +90,10 @@ class STARSPane {
   bool msawAudioWanted() const;
   bool alertEnabled(const QString& function) const;
   Datablock trackDatablock(const net::RadarTrack& track) const;
+  QStringList selectedRunways(const QString& airport,
+                              const QString& direction) const {
+    return atpa_.selectedRunways(airport, direction);
+  }
   bool atpaEnabled() const { return atpa_.enabled(); }
   QStringList atpaVolumes() const { return atpa_.volumeIds(); }
   void setAtpaDirections(const QJsonObject& rules) {
@@ -99,6 +103,10 @@ class STARSPane {
   }
   void setAtpaDisplay(QChar control, bool on) {
     atpa_.setDisplay(control, on, prefs_);
+  }
+  const auto& radarTracks() const { return traffic_.tracks(); }
+  QString broadcastIdentity(const net::RadarTrack& track) const {
+    return fusion_.readoutIdentity(track, trafficMs_);
   }
   bool trafficCurrent() const { return traffic_.processedThrough(trafficMs_); }
   bool trafficInitialized() const { return traffic_.initialized(); }
@@ -142,6 +150,7 @@ class STARSPane {
   QList<SsaRow> ssaRows() const;
   void setWeather(WeatherPictures pictures) { weather_ = std::move(pictures); }
   void resetWeather();
+  QString positionTcp() const { return tcp_; }
   QString positionFacility() const { return positionFacility_; }
   QStringList positionCodes() const {
     auto codes = localTCPs_.values();
