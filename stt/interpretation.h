@@ -61,6 +61,13 @@ QString caption(const QString& raw, const Interpretation& parsed,
                 const QList<Token>& tokens,
                 float threshold = kCaptionThreshold);
 
+struct ApproachCaption {
+  QString text;
+  QString finalFix;
+};
+// Use only cues that survived confidence masking. Keep chart data separate.
+ApproachCaption approachCaption(const QString& text, const Context& context);
+
 // Return a single climb or descent value for an acoustic cross-check.
 QString altitudeReading(const Interpretation& parsed, bool flagged);
 // For a disputed three-digit reading immediately before a maintained altitude.

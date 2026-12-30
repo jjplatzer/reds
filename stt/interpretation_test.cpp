@@ -10,6 +10,60 @@ using namespace stars::stt;
 void require(bool ok, const char* message) {
   if (!ok) throw std::runtime_error(message);
 }
+void testApproachCaption() {
+  Context context;
+  context.airport = "KJFK";
+  loadLocalData(context, {});
+  const QString prefix =
+      "Right turn [unintelligible] 230, Delta 183 heavy. "
+      "Delta 245 heavy, [unintelligible] inbound, left heading "
+      "250, 2000 until established, cleared ";
+  const auto corrected = approachCaption(prefix + "Dallas 22L.", context);
+  require(
+      corrected.text == prefix + "ILS 22L." && corrected.finalFix == "ZALPO",
+      "Use the published JFK ILS final fix without expanding masks");
+  require(approachCaption(prefix + "ILS runway 22 left", context).finalFix ==
+              "ZALPO",
+          "Spoken runway side");
+  const auto desktop = approachCaption(
+      "[unintelligible] outbound, left heading 250, 2000s until established, "
+      "cleared Dallas, 22 left.",
+      context);
+  require(desktop.text.endsWith("cleared ILS, 22 left.") &&
+              desktop.finalFix == "ZALPO",
+          "Punctuated clearance");
+  for (const QString text :
+       {"Dallas approach", "Contact Dallas 22L", "Not cleared Dallas 22L",
+        "Cleared Dallas 22", "Cleared Dallas 22L, cleared ILS 22R",
+        "Cleared Dallas [unintelligible]", "Cleared Dallas 22.5",
+        "Cleared Dallas 25R"}) {
+    const auto unchanged = approachCaption(text, context);
+    require(unchanged.text == text && unchanged.finalFix.isEmpty(),
+            "No correction outside a single matching clearance");
+  }
+  require(approachCaption("Cleared Dallas 22L", context).finalFix.isEmpty(),
+          "No inferred fix without vector cues");
+  stars::aviation::ProcedureBranch branch;
+  branch.kind = stars::aviation::ProcedureBranch::Kind::Approach;
+  branch.airport = context.airport;
+  branch.procedure = "I22L";
+  stars::aviation::ProcedureLeg leg;
+  leg.description[3] = 'F';
+  leg.fix = "OTHER";
+  leg.missed = true;
+  branch.legs.append(leg);
+  context.routes.append(branch);
+  require(approachCaption(prefix + "ILS 22L", context).finalFix == "ZALPO",
+          "Ignore missed approach legs");
+  context.routes.last().legs.last().missed = false;
+  require(approachCaption(prefix + "ILS 22L", context).finalFix.isEmpty(),
+          "Conflicting final fixes");
+  context.airport = "KLAX";
+  require(approachCaption(prefix + "Dallas 22L", context).text ==
+              prefix + "Dallas 22L",
+          "Wrong airport");
+}
+
 void testCaptions() {
   const QString raw = " Contact tower one two four point five, good day.";
   QList<Token> tokens{{1, " Contact tower one two", 0.8f, 0, 0, 0},
@@ -419,6 +473,7 @@ void testContext() {
 int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
   try {
+    testApproachCaption();
     testCaptions();
     testInstructions();
     testPhraseology();

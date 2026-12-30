@@ -393,6 +393,50 @@ QString Interpretation::displayText(const QString& raw,
   return display;
 }
 
+ApproachCaption approachCaption(const QString& text, const Context& context) {
+  ApproachCaption result{text, {}};
+  if (!context.allowDisplayCorrections || context.airport.isEmpty() ||
+      context.routes.isEmpty())
+    return result;
+
+  // "Dallas" also occurs as a destination, facility and even a misheard
+  // fix. Limit the substitution to the approach type in a clearance.
+  static const QRegularExpression clearance(
+      R"(\bcleared (?:for )?(?:the )?(ILS|Dallas),? (?:approach )?(?:runway )?(0?[1-9]|[12]\d|3[0-6])(?: ?(left|right|center|[LRC]))?\b(?!\.\d))",
+      QRegularExpression::CaseInsensitiveOption);
+  auto matches = clearance.globalMatch(text);
+  if (!matches.hasNext()) return result;
+  const auto match = matches.next();
+  if (matches.hasNext()) return result;
+  const auto before = text.left(match.capturedStart()).toUpper();
+  if (before.endsWith("NOT ") || before.endsWith("NEVER ")) return result;
+  const auto procedure = "I" + match.captured(2).rightJustified(2, '0') +
+                         match.captured(3).left(1).toUpper();
+  bool published = false;
+  QStringList fixes;
+  for (const auto& route : context.routes) {
+    if (route.kind != aviation::ProcedureBranch::Kind::Approach ||
+        route.airport != context.airport || route.procedure != procedure)
+      continue;
+    published = true;
+    for (const auto& leg : route.legs)
+      if (!leg.missed && leg.role() == aviation::ProcedureLeg::Role::Final &&
+          !leg.fix.isEmpty() && !fixes.contains(leg.fix))
+        fixes.append(leg.fix);
+  }
+  if (!published) return result;
+  if (match.captured(1).toUpper() == "DALLAS")
+    result.text.replace(match.capturedStart(1), match.capturedLength(1), "ILS");
+
+  // A vector to final often includes distance from the FAF. A chart
+  // identifies the fix, but cannot establish what the controller said.
+  static const QRegularExpression vector(
+      R"((?:\b\d{1,2}|\[UNINTELLIGIBLE\]) (?:MILES? )?(?:INBOUND|OUTBOUND|FROM (?:\[UNINTELLIGIBLE\]|DALLAS))[, ]+[^.!?]{0,40}\bHEADING \d{1,3}\b[^.!?]{0,50}\bESTABLISHED[, ]+$)");
+  if (fixes.size() == 1 && vector.match(before).hasMatch())
+    result.finalFix = fixes.front();
+  return result;
+}
+
 QString headingCheck(const QString& caption, bool explicitHeading) {
   // A decimal-shaped misrecognition is never a heading by itself. Require
   // a separate pass with an explicit heading and the same altitude.

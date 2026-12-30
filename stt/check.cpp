@@ -102,7 +102,14 @@ int replay(const QString& path) {
           entry["allowCallsignCorrection"].toBool(true);
       const auto parsed = interpret(raw, context, tokens, silence);
       entry["interpretation"] = describe(parsed);
-      entry["display"] = parsed.displayText(raw, raw);
+      const auto approach =
+          approachCaption(parsed.displayText(raw, raw), context);
+      entry["display"] = approach.text;
+      const auto gated = tokens.isEmpty() ? raw : caption(raw, parsed, tokens);
+      const auto shown =
+          approachCaption(parsed.displayText(raw, gated), context);
+      entry["captionDisplay"] = shown.text;
+      entry["finalFix"] = shown.finalFix;
       if (context.usAirspace()) {
         entry["headingCheck"] = headingCheck(raw, false);
         entry["explicitHeading"] = headingCheck(raw, true);
@@ -124,7 +131,7 @@ int replay(const QString& path) {
   return 0;
 }
 
-QJsonArray diagnostics(const Result& result) {
+QJsonArray diagnostics(const Result& result, const Context& context) {
   QJsonArray rows;
   for (const auto& segment : result.segments) {
     QJsonArray tokens;
@@ -136,14 +143,21 @@ QJsonArray diagnostics(const Result& result) {
                                 {"beginMs", t.begin},
                                 {"endMs", t.end}});
     }
-    rows.append(QJsonObject{
-        {"raw", segment.raw},
-        {"display",
-         segment.interpretation.displayText(segment.raw, segment.raw)},
-        {"noSpeech", segment.no_speech},
-        {"tokens", tokens},
-        {"hint", segment.interpretation.summary()},
-        {"interpretation", describe(segment.interpretation)}});
+    const auto approach = approachCaption(
+        segment.interpretation.displayText(segment.raw, segment.raw), context);
+    const auto gated =
+        caption(segment.raw, segment.interpretation, segment.tokens);
+    const auto shown = approachCaption(
+        segment.interpretation.displayText(segment.raw, gated), context);
+    rows.append(
+        QJsonObject{{"raw", segment.raw},
+                    {"display", approach.text},
+                    {"captionDisplay", shown.text},
+                    {"finalFix", shown.finalFix},
+                    {"noSpeech", segment.no_speech},
+                    {"tokens", tokens},
+                    {"hint", segment.interpretation.summary()},
+                    {"interpretation", describe(segment.interpretation)}});
   }
   return rows;
 }
@@ -185,7 +199,7 @@ int main(int argc, char** argv) {
         QJsonDocument(QJsonObject{{"path", f.fileName()},
                                   {"elapsedMs", elapsed},
                                   {"segments", rows},
-                                  {"diagnostics", diagnostics(result)},
+                                  {"diagnostics", diagnostics(result, context)},
                                   {"startMs", context.start_ms},
                                   {"candidates", candidates}})
             .toJson(QJsonDocument::Compact);

@@ -284,8 +284,12 @@ void Transcript::update() {
           const auto gated =
               stt::caption(segment.raw, segment.interpretation, segment.tokens);
           segment.text = segment.interpretation.displayText(segment.raw, gated);
+          const auto approach = stt::approachCaption(segment.text, context);
+          segment.text = approach.text;
           if (segment.text != gated && gated.contains("[unintelligible]"))
             segment.text += tr(" · context correction");
+          if (!approach.finalFix.isEmpty())
+            segment.text += tr(" · chart FAF %1").arg(approach.finalFix);
           const auto disputed = stt::headingCheck(gated, false);
           if (context.usAirspace() && !disputed.isEmpty() && !*stop) {
             const auto wider = window(750);
