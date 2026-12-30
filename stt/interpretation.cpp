@@ -273,7 +273,7 @@ QList<Word> normalize(const QString& raw) {
 }
 
 QString caption(const QString& raw, const Interpretation& parsed,
-                const QList<Token>& tokens, float threshold) {
+                const QList<Token>& tokens, std::optional<float> threshold) {
   const QString marker = "[unintelligible]";
   if (parsed.words.isEmpty() || parsed.flags.contains("possible_silence"))
     return marker;
@@ -311,7 +311,20 @@ QString caption(const QString& raw, const Interpretation& parsed,
         });
     const auto first = raw.left(word.begin).toUtf8().size();
     const auto end = raw.left(word.end).toUtf8().size();
-    const float minimum = value ? std::min(1.0f, threshold * 2) : threshold;
+    // The ranker was fitted with separate confidence gates by field.
+    // Explicit thresholds retain the uniform diagnostic sweep.
+    float minimum = value ? .5f : .15f;
+    if (threshold) {
+      minimum = value ? std::min(1.0f, *threshold * 2) : *threshold;
+    } else if (value) {
+      for (const auto& f : parsed.fields) {
+        if (f.begin > word.begin || f.end < word.end) continue;
+        if (f.kind == Kind::Callsign || f.kind == Kind::Fix ||
+            f.kind == Kind::Runway)
+          minimum = .4f;
+        if (f.kind == Kind::Frequency || f.kind == Kind::Squawk) minimum = .6f;
+      }
+    }
     qsizetype offset = 0;
     bool weak = false;
     for (const auto& token : tokens) {

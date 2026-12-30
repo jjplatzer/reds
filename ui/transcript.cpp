@@ -16,6 +16,7 @@
 #include "atcaudio.h"
 #include "stars/stars.h"
 #include "stt/context.h"
+#include "stt/reranker.h"
 
 namespace stars::ui {
 namespace {
@@ -171,6 +172,22 @@ stt::Context Transcript::capture(qint64 start, qint64 end) const {
       if (r.plan && !r.plan->deleted && !r.plan->suspended &&
           !r.plan->indicators.testFlag(net::Indicator::Ambiguous))
         plane.plan = r.plan->acid;
+      if (!plane.plan.isEmpty()) {
+        const auto& plan = *r.plan;
+        auto airport = context.airport;
+        if (airport.size() == 4 && airport.startsWith('K'))
+          airport.remove(0, 1);
+        if (!airport.isEmpty() &&
+            (plan.airport == airport || plan.airport == context.airport) &&
+            !plan.vfr &&
+            (plan.type == "A" || plan.type == "ARR" ||
+             plan.type == "ARRIVAL")) {
+          plane.assignedRunway = normalizedRunway(plan.runway);
+          if (plane.assignedRunway.isEmpty())
+            plane.leaderRunways =
+                scope_->selectedRunways(airport, plan.direction);
+        }
+      }
       plane.broadcast = scope_->broadcastIdentity(track);
       if (plane.plan.isEmpty() && plane.broadcast.isEmpty()) continue;
       plane.position = *r.location;
@@ -242,7 +259,8 @@ void Transcript::update() {
     }
     show(text, details.join('\n').replace('_', ' '));
   }
-  if (it != windows_.cend()) ++range;
+  // Spend spare playback time on consecutive upcoming transmissions.
+  while (range != ranges_.cend() && windows_.contains(range->begin)) ++range;
   if (range == ranges_.cend() || range->begin > time + 20000) {
     if (cancel_) *cancel_ = true;
     return;
@@ -251,7 +269,7 @@ void Transcript::update() {
     if (pending_ != range->begin) *cancel_ = true;
     return;
   }
-  if (windows_.contains(range->begin)) return;
+
   pending_ = range->begin;
   const auto begin = range->inputBegin;
   const auto end = range->inputEnd;
@@ -270,14 +288,28 @@ void Transcript::update() {
   cancel_ = std::make_shared<std::atomic_bool>(false);
   const auto origin = clip.startMs + clip.correction - audio_.offset();
   auto context = capture(origin + begin, origin + end);
+  // Only the immediately preceding completed transmission on this recording
+  // can supply readback evidence. Cache resets clear it on clip/offset changes.
+  std::optional<stt::Segment> previous;
+  qint64 gapMs = 0;
+  if (range != ranges_.cbegin()) {
+    const auto& prior = *(range - 1);
+    const auto cached = windows_.constFind(prior.begin);
+    if (cached != windows_.cend() && cached.value().size() == 1) {
+      previous = cached.value().front();
+      gapMs = range->begin - prior.end;
+    }
+  }
   const auto catalogue =
       QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
       "/feeds.jsonl";
   job_.setFuture(QtConcurrent::run(
-      pool(), [window, begin, path = model_, stop = cancel_,
-               context = std::move(context), catalogue]() mutable {
+      pool(),
+      [window, begin, previous = std::move(previous), gapMs, path = model_,
+       stop = cancel_, context = std::move(context), catalogue]() mutable {
         thread_local stt::Engine engine;
         stt::loadLocalData(context, catalogue);
+        if (previous) stt::remember(context, *previous, gapMs);
         const auto data = window(250);
         auto r = engine.decode(path, data, AtcClip::rate, *stop, context);
         for (auto& segment : r.segments) {

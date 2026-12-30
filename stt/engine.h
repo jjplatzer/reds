@@ -15,6 +15,7 @@ struct Segment {
   QList<Token> tokens;
   Interpretation interpretation;
   QString approachAlternative;
+  int pathCount{}, selectedRank{};
 };
 struct Result {
   QList<Segment> segments;

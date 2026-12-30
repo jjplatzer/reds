@@ -4,16 +4,82 @@
 #include <QDebug>
 #include <stdexcept>
 
+#include "reranker.h"
+
 namespace {
 using namespace stars::stt;
 
 void require(bool ok, const char* message) {
   if (!ok) throw std::runtime_error(message);
 }
+void testBeamRanking() {
+  const auto path = [](QByteArray text, double score) {
+    return Hypothesis{text, {{1, text, .9f, -.1f, -1, -1}}, score};
+  };
+  Context ctx;
+  const auto left = path("Delta 245, cleared ILS 22L", -.2);
+  const auto right = path("Delta 245, cleared ILS 22R", -.1);
+  Aircraft aircraft{"DAL245", "DAL245", {}};
+  aircraft.leaderRunways = {"22L", "4R"};
+  ctx.aircraft = {aircraft};
+  const auto selected = rerank({right, left}, ctx, 500);
+  require(selected.selectedRank == 2 && selected.pathCount == 2 &&
+              selected.raw.endsWith("22L") && selected.end == 500,
+          "Assigned direction can favor a supported runway");
+  ctx.aircraft[0].assignedRunway = "22R";
+  require(rerank({right, left}, ctx, 500).raw.endsWith("22R"),
+          "TAIS wins over leader");
+  ctx.aircraft[0].assignedRunway = "22L";
+  auto distant = left;
+  distant.score = -3;
+  require(rerank({right, distant}, ctx, 500).selectedRank == 1,
+          "Acoustic guard");
+  require(rerank({right}, ctx, 500).raw.endsWith("22R"),
+          "No runway fabrication");
+  auto weak = left;
+  weak.tokens[0].probability = .01f;
+  require(rerank({right, weak}, ctx, 500).selectedRank == 1,
+          "No masked runway bonus");
+  ctx.aircraft.append(aircraft);
+  require(rerank({right, left}, ctx, 500).selectedRank == 1, "Ambiguous track");
+  ctx = {};
+  auto a = path("Heading 250", -.2);
+  auto b = path("Heading 260", -.1);
+  auto previous = rerank({a}, ctx, 600);
+  require(rerank({b, a}, ctx, 500).selectedRank == 1, "Unbiased first caption");
+  remember(ctx, previous, 500);
+  require(rerank({b, a}, ctx, 500).selectedRank == 2, "Recent readback");
+  remember(ctx, previous, 20000);
+  require(ctx.previousFields.isEmpty() &&
+              rerank({b, a}, ctx, 500).selectedRank == 1,
+          "Expired memory");
+  remember(ctx, previous, -1);
+  require(ctx.previousFields.isEmpty(), "No overlapping or future memory");
+  previous.tokens[0].probability = .01f;
+  remember(ctx, previous, 10);
+  require(ctx.previousFields.isEmpty(),
+          "Withheld instructions cannot seed memory");
+  require(rerank({}, ctx, 500).raw == "[unintelligible]", "No completed paths");
+}
+
 void testApproachCaption() {
   Context context;
   context.airport = "KJFK";
   loadLocalData(context, {});
+  const QByteArray first = "Until established cleared Alice 22L.";
+  const QByteArray second = "Until established, cleared ILS";
+  const Hypothesis seed{first, {{0, first, .9f, 0, -1, -1}}, -.1};
+  Hypothesis alternate{
+      second + " 22L.",
+      {{0, second, .95f, 0, -1, -1}, {1, " 22L.", .1f, 0, -1, -1}},
+      -2};
+  require(rerank({seed, alternate}, context, 1000).approachAlternative == "ILS",
+          "A supported approach can use the selected path's runway");
+  alternate.text = second + " 22R.";
+  alternate.tokens.last().bytes = " 22R.";
+  require(
+      rerank({seed, alternate}, context, 1000).approachAlternative.isEmpty(),
+      "Cannot borrow a clearance for the other runway");
   const QString prefix =
       "Right turn [unintelligible] 230, Delta 183 heavy. "
       "Delta 245 heavy, [unintelligible] inbound, left heading "
@@ -509,6 +575,7 @@ void testContext() {
 int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
   try {
+    testBeamRanking();
     testApproachCaption();
     testCaptions();
     testInstructions();

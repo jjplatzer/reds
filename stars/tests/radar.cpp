@@ -913,6 +913,23 @@ class RadarTest : public QObject {
     QVERIFY(!msawInitialClimb(target));
   }
 
+  void leaderRunwaySelection() {
+    Atpa atpa;
+    atpa.configure(document(R"({"atpaVolumes":[
+      {"volumeId":"JK3","name":"ATPA JFK22L","airportId":"JFK","runwayThreshold":{"lat":40,"lon":-73}},
+      {"volumeId":"JK4","name":"ATPA JFK22R","airportId":"JFK","runwayThreshold":{"lat":40,"lon":-73}},
+      {"volumeId":"JFK04R","airportId":"JFK","runwayThreshold":{"lat":40,"lon":-73}}]})"),
+                   "LL/TEST", "ZZ");
+    QVERIFY(atpa.selectedRunways("JFK", "SE").isEmpty());
+    atpa.setDirections({{"JK3", "E,SE"}, {"JK4", "NW"}, {"JFK04R", "SE"}});
+    QCOMPARE(atpa.selectedRunways("JFK", "SE").size(), 2);
+    QVERIFY(atpa.selectedRunways("JFK", "SE").contains("22L"));
+    QCOMPARE(atpa.selectedRunways("JFK", "NW"), QStringList{"22R"});
+    QVERIFY(atpa.selectedRunways("LGA", "SE").isEmpty());
+    atpa.setDirections({{"JK3", "SE"}, {"JK4", "SE"}});
+    QVERIFY(atpa.selectedRunways("JFK", "SE").isEmpty());
+  }
+
   void atpaPairs() {
     const auto adaptation = document(R"({
             "tcps":[{"id":"a","subset":2,"sectorId":"A"},{"id":"x","subset":1,"sectorId":"X"}],

@@ -21,7 +21,7 @@ set(LLAMA_SUBPROCESS OFF)
 add_subdirectory(llama.cpp EXCLUDE_FROM_ALL)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core)
-add_library(stars_stt STATIC interpretation.cpp interpretation.h engine.cpp engine.h context.cpp context.h)
+add_library(stars_stt STATIC reranker.cpp reranker.h interpretation.cpp interpretation.h engine.cpp engine.h context.cpp context.h)
 target_compile_features(stars_stt PUBLIC cxx_std_20)
 target_include_directories(stars_stt PUBLIC "${PROJECT_SOURCE_DIR}")
 target_link_libraries(stars_stt PUBLIC Qt6::Core PRIVATE mtmd llama stars_scope)

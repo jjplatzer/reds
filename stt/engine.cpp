@@ -9,6 +9,10 @@
 #include <algorithm>
 #include <cmath>
 #include <mutex>
+#include <numeric>
+#include <vector>
+
+#include "reranker.h"
 
 namespace stars::stt {
 struct Engine::Decoder {
@@ -55,7 +59,10 @@ Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
         QFile::encodeName(model).constData(), llama_model_default_params()));
     if (!next->model) return {{}, "Unable to load Qwen3-ASR model."};
     auto params = llama_context_default_params();
-    params.n_ctx = 2048;
+    // Alternate banks of sequence IDs so siblings can share their prefix.
+    params.n_ctx = 4096;
+    params.n_seq_max = 32;
+    params.kv_unified = true;
     params.n_batch = 1024;
     next->language.reset(llama_init_from_model(next->model.get(), params));
     if (!next->language) return {{}, "Unable to initialize llama.cpp."};
@@ -93,112 +100,96 @@ Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
 
   const auto* vocab = llama_model_get_vocab(decoder_->model.get());
   const int size = llama_vocab_n_tokens(vocab);
-  Segment segment{0, pcm.size() / (rate / 500), {}, {}, 0, {}, {}, {}};
-  QByteArray text;
+  constexpr int kWidth = 10;
+  struct Beam : Hypothesis {
+    int sequence = 0, row = -1;
+    llama_token id = -1;
+    bool speaking = false, finished = false;
+  };
+  auto memory = llama_get_memory(language);
   std::unique_ptr<llama_batch_ext, decltype(&llama_batch_ext_free)> batch(
       llama_batch_ext_init(language), llama_batch_ext_free);
   if (!batch) return {{}, "Unable to initialize the decoder batch."};
-  auto push = [&](llama_token id) {
-    llama_batch_ext_clear(batch.get());
-    const int index = llama_batch_ext_add_token(batch.get(), 0, id);
-    return index >= 0 && llama_batch_ext_set_pos(batch.get(), index, &past) &&
-           llama_batch_ext_set_output_logits(batch.get(), index, true) &&
-           llama_process(language, LLAMA_PROCESS_TYPE_DECODE, batch.get()) == 0;
-  };
-  // At an uncertain clearance cue, retain the first token of a plausible
-  // approach type. Finish it against the original audio after greedy decode.
-  // The next window clears the KV cache, so no second context is needed.
-  llama_pos forkPosition = -1;
-  llama_token candidate = -1;
-  auto alternative = [&]() -> QString {
-    if (forkPosition < 0 || text.toLower().count("cleared") != 1 ||
-        !llama_memory_seq_rm(llama_get_memory(language), 0, forkPosition, -1))
-      return {};
-    past = forkPosition;
-    QByteArray word;
-    auto id = candidate;
-    for (int step = 0; step < 5 && !stop; ++step) {
-      char bytes[64];
-      const int n =
-          llama_token_to_piece(vocab, id, bytes, sizeof(bytes), 0, false);
-      if (n <= 0) return {};
-      for (int j = 0; j < n; ++j) {
-        const auto c = bytes[j];
-        if (c == ' ' && word.isEmpty()) continue;
-        if (c == ' ' || c == ',') return QString::fromLatin1(word).toUpper();
-        if (!QChar::fromLatin1(c).isLetter()) return {};
-        word += c;
+  QList<Beam> beams{Beam{}};
+  std::vector<int> ids(size);
+  const int width = std::min(kWidth, size);
+  for (int step = 0; step < 128; ++step) {
+    QList<Beam> next;
+    for (const auto& beam : beams) {
+      if (stop) return {};
+      if (beam.finished) {
+        next.append(beam);
+        continue;
       }
-      if (!push(id)) return {};
-      ++past;
-      const auto* logits = llama_get_logits_ith(language, -1);
-      if (!logits) return {};
-      id = static_cast<llama_token>(std::max_element(logits, logits + size) -
-                                    logits);
-    }
-    return {};
-  };
-  bool transcript = false;
-  for (int i = 0; i < 128; ++i) {
-    if (stop) return {};
-    const auto* logits = llama_get_logits_ith(language, -1);
-    if (!logits) return {{}, "Missing Qwen3-ASR predictions."};
-    const auto* best = std::max_element(logits, logits + size);
-    auto id = static_cast<llama_token>(best - logits);
-    if (llama_vocab_is_eog(vocab, id)) {
-      if (transcript && !text.trimmed().isEmpty()) {
-        segment.raw = QString::fromUtf8(text);
-        segment.text = segment.raw.simplified();
-        segment.interpretation =
-            interpret(segment.raw, context, segment.tokens);
-        segment.approachAlternative = alternative();
-        return {{std::move(segment)}, {}};
-      }
-      break;
-    }
-    QByteArray piece(256, Qt::Uninitialized);
-    int n = llama_token_to_piece(vocab, id, piece.data(), int(piece.size()), 0,
-                                 true);
-    if (n < 0) {
-      piece.resize(-n);
-      n = llama_token_to_piece(vocab, id, piece.data(), int(piece.size()), 0,
-                               true);
-      if (n < 0) break;
-    }
-    piece.resize(n);
-    if (piece == "<asr_text>") {
-      transcript = true;
-    } else if (transcript) {
+      const auto* logits = llama_get_logits_ith(language, beam.row);
+      if (!logits) return {{}, "Missing Qwen3-ASR predictions."};
+      const int count = beam.speaking ? width : 1;
+      std::iota(ids.begin(), ids.end(), 0);
+      std::partial_sort(ids.begin(), ids.begin() + count, ids.end(),
+                        [&](int a, int b) { return logits[a] > logits[b]; });
+      const float peak = logits[ids.front()];
       double sum = 0;
-      for (int j = 0; j < size; ++j) sum += std::exp(logits[j] - *best);
-      if (!std::isfinite(sum)) break;
-      if (!context.routes.isEmpty() && sum >= 1.5 &&
-          text.toLower().endsWith("cleared")) {
-        // Require an acoustic gap of at most 2.5 natural log units.
-        for (const QByteArray& type :
-             {QByteArray(" ILS"), QByteArray(" RNAV"), QByteArray(" LOC"),
-              QByteArray(" VOR"), QByteArray(" GPS")}) {
-          llama_token ids[8];
-          if (llama_tokenize(vocab, type.constData(), int(type.size()), ids, 8,
-                             false, false) <= 0 ||
-              ids[0] == id || *best - logits[ids[0]] > 2.5f)
-            continue;
-          if (candidate < 0 || logits[ids[0]] > logits[candidate]) {
-            candidate = ids[0];
-            forkPosition = past;
+      for (int j = 0; j < size; ++j) sum += std::exp(logits[j] - peak);
+      if (!std::isfinite(sum)) continue;
+      for (int i = 0; i < count; ++i) {
+        const auto id = ids[i];
+        const double lp = logits[id] - peak - std::log(sum);
+        Beam child = beam;
+        child.id = id;
+        child.score += lp;
+        child.finished = llama_vocab_is_eog(vocab, id);
+        if (!child.finished) {
+          QByteArray piece(256, Qt::Uninitialized);
+          int n = llama_token_to_piece(vocab, id, piece.data(),
+                                       int(piece.size()), 0, true);
+          if (n < 0) {
+            piece.resize(-n);
+            n = llama_token_to_piece(vocab, id, piece.data(), int(piece.size()),
+                                     0, true);
+          }
+          if (n < 0) continue;
+          piece.resize(n);
+          if (!beam.speaking)
+            child.speaking = piece == "<asr_text>";
+          else {
+            child.text += piece;
+            child.tokens.append(
+                {id, piece, float(std::exp(lp)), float(lp), -1, -1});
           }
         }
+        next.append(std::move(child));
       }
-      text += piece;
-      segment.tokens.append(
-          {id, piece, float(1 / sum), float(-std::log(sum)), -1, -1});
     }
-    if (!push(id)) return {{}, "Qwen3-ASR decoding failed."};
+    std::stable_sort(
+        next.begin(), next.end(),
+        [](const Beam& a, const Beam& b) { return a.rank() > b.rank(); });
+    if (next.size() > width) next.resize(width);
+    beams = std::move(next);
+    llama_batch_ext_clear(batch.get());
+    const int bank = step % 2 ? 0 : kWidth;
+    int pending = 0;
+    for (auto& beam : beams) {
+      if (beam.finished) continue;
+      const int seq = bank + pending++;
+      if (!llama_memory_seq_rm(memory, seq, -1, -1))
+        return {{}, "Unable to recycle Qwen3-ASR sequence."};
+      llama_memory_seq_cp(memory, beam.sequence, seq, -1, -1);
+      beam.sequence = seq;
+      beam.row = llama_batch_ext_add_token(batch.get(), seq, beam.id);
+      if (beam.row < 0 ||
+          !llama_batch_ext_set_pos(batch.get(), beam.row, &past) ||
+          !llama_batch_ext_set_output_logits(batch.get(), beam.row, true))
+        return {{}, "Unable to prepare Qwen3-ASR beam."};
+    }
+    if (!pending) break;
+    if (llama_process(language, LLAMA_PROCESS_TYPE_DECODE, batch.get()))
+      return {{}, "Qwen3-ASR decoding failed."};
     ++past;
   }
-  // Withhold empty or truncated generations.
-  segment.tokens.clear();
-  segment.text = segment.raw = "[unintelligible]";
-  return {{std::move(segment)}, {}};
+  QList<Hypothesis> paths;
+  for (const auto& beam : beams)
+    if (beam.finished && !beam.text.trimmed().isEmpty()) paths.append(beam);
+  if (stop) return {};
+  return {{rerank(std::move(paths), context, pcm.size() / (rate / 500))}, {}};
 }
 }  // namespace stars::stt

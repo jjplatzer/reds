@@ -90,6 +90,10 @@ class STARSPane {
   bool msawAudioWanted() const;
   bool alertEnabled(const QString& function) const;
   Datablock trackDatablock(const net::RadarTrack& track) const;
+  QStringList selectedRunways(const QString& airport,
+                              const QString& direction) const {
+    return atpa_.selectedRunways(airport, direction);
+  }
   bool atpaEnabled() const { return atpa_.enabled(); }
   QStringList atpaVolumes() const { return atpa_.volumeIds(); }
   void setAtpaDirections(const QJsonObject& rules) {

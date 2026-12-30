@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QStringList>
+#include <optional>
 
 #include "context.h"
 
@@ -59,7 +60,7 @@ struct Interpretation {
 inline constexpr float kCaptionThreshold = 0.2f;
 QString caption(const QString& raw, const Interpretation& parsed,
                 const QList<Token>& tokens,
-                float threshold = kCaptionThreshold);
+                std::optional<float> threshold = std::nullopt);
 
 struct ApproachCaption {
   QString text;

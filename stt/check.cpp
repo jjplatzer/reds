@@ -156,6 +156,8 @@ QJsonArray diagnostics(const Result& result, const Context& context) {
         QJsonObject{{"raw", segment.raw},
                     {"display", approach.text},
                     {"approachAlternative", segment.approachAlternative},
+                    {"pathCount", segment.pathCount},
+                    {"selectedRank", segment.selectedRank},
                     {"captionDisplay", shown.text},
                     {"finalFix", shown.finalFix},
                     {"noSpeech", segment.no_speech},

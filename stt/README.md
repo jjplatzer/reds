@@ -24,8 +24,27 @@ to its absolute path. The projector must be in the same directory with
 ## Reading captions
 
 Captions follow detected speech intervals. The initial pass uses up to 250 ms
-of extra audio on each side, bounded by neighboring intervals. A confidence
-threshold of 0.2 (0.4 for interpreted values) masks uncertain spans with `[unintelligible]`.
+of extra audio on each side, bounded by neighboring intervals.
+The decoder keeps up to ten complete paths and ranks them using acoustic
+scores, agreement on numbers and instructions, phrase patterns and local
+evidence. The ranker only considers paths within 2.5 length-adjusted log
+score units of the acoustic winner. Beam search can lag playback on busy
+channels. REDS prefetches up to 20 seconds ahead when possible.
+
+The immediately preceding transmission can favor matching headings,
+altitudes, speeds, runways, radar callsigns and verified frequencies.
+Only unflagged fields from the confidence-masked transcript contribute.
+Their influence decays with a ten-second time constant and expires after
+20 seconds. Missing or overlapping transmissions break the chain.
+
+For a matching arrival, an explicit TAIS runway takes priority. Otherwise
+the assigned leader direction and the profile's ATPA rules can support a
+unique runway within each runway number, even outside the ATPA volume.
+The runway must survive the confidence gate in the candidate itself.
+
+The caption masks uncertain spans with `[unintelligible]`. Minimum token
+probabilities are 0.15 for ordinary words, 0.4 for callsigns, runways and
+fixes, 0.6 for frequencies and squawks, and 0.5 for other numeric values.
 
 For a flagged climb or descent, the decoder can retry with 500 and 750 ms
 of padding, stopping at neighboring transmissions. If two distinct retries

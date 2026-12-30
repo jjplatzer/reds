@@ -10,6 +10,8 @@ struct Aircraft {
   QString plan, broadcast;
   QPointF position;
   double track = -1;
+  QString assignedRunway;
+  QStringList leaderRunways;
 };
 
 // One audio window. Times are UTC milliseconds, independent of decode latency.
@@ -21,6 +23,8 @@ struct Context {
   QStringList frequencies;
   QStringList coordinationFixes;
   QStringList radioNames;
+  QStringList previousFields;
+  double memoryWeight{};
   bool allowDisplayCorrections = true;
   bool usAirspace() const {
     // REDS facility identifiers refer to domestic STARS adaptations.
