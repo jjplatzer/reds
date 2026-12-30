@@ -14,6 +14,7 @@ struct Segment {
   float no_speech{};
   QList<Token> tokens;
   Interpretation interpretation;
+  QString approachAlternative;
 };
 struct Result {
   QList<Segment> segments;

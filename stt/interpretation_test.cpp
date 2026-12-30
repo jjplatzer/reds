@@ -18,7 +18,8 @@ void testApproachCaption() {
       "Right turn [unintelligible] 230, Delta 183 heavy. "
       "Delta 245 heavy, [unintelligible] inbound, left heading "
       "250, 2000 until established, cleared ";
-  const auto corrected = approachCaption(prefix + "Dallas 22L.", context);
+  const auto corrected =
+      approachCaption(prefix + "Dallas 22L.", context, "ILS");
   require(
       corrected.text == prefix + "ILS 22L." && corrected.finalFix == "ZALPO",
       "Use the published JFK ILS final fix without expanding masks");
@@ -28,7 +29,7 @@ void testApproachCaption() {
   const auto desktop = approachCaption(
       "[unintelligible] outbound, left heading 250, 2000s until established, "
       "cleared Dallas, 22 left.",
-      context);
+      context, "ILS");
   require(desktop.text.endsWith("cleared ILS, 22 left.") &&
               desktop.finalFix == "ZALPO",
           "Punctuated clearance");
@@ -37,12 +38,47 @@ void testApproachCaption() {
         "Cleared Dallas 22", "Cleared Dallas 22L, cleared ILS 22R",
         "Cleared Dallas [unintelligible]", "Cleared Dallas 22.5",
         "Cleared Dallas 25R"}) {
-    const auto unchanged = approachCaption(text, context);
+    const auto unchanged = approachCaption(text, context, "ILS");
     require(unchanged.text == text && unchanged.finalFix.isEmpty(),
             "No correction outside a single matching clearance");
   }
   require(approachCaption("Cleared Dallas 22L", context).finalFix.isEmpty(),
           "No inferred fix without vector cues");
+  require(approachCaption(prefix + "Dallas 22L", context).text ==
+              prefix + "Dallas 22L",
+          "No acoustic alternative");
+  require(approachCaption(prefix + "Alice 22L", context, "ILS").text ==
+              prefix + "ILS 22L",
+          "Unknown word with acoustic support");
+  require(approachCaption(prefix + "Alice 22L", context, "LOC").text ==
+              prefix + "LOC 22L",
+          "Alternative determines approach type");
+  require(approachCaption(prefix + "Alice 22L", context, "VOR").text ==
+              prefix + "Alice 22L",
+          "Unpublished approach");
+  require(approachCaption(prefix + "visual 22L", context, "ILS").text ==
+              prefix + "visual 22L",
+          "Preserve explicit approach type");
+  require(
+      approachCaption(prefix + "[unintelligible] 22L", context, "ILS").text ==
+          prefix + "[unintelligible] 22L",
+      "Respect confidence masking");
+  require(approachCaption(prefix + "Alice 22", context, "ILS").text ==
+              prefix + "Alice 22",
+          "Do not infer a missing runway side");
+  require(approachCaption("Cleared Alice 22L", context, "ILS").text ==
+              "Cleared Alice 22L",
+          "Require final approach phraseology");
+  Context dfw;
+  dfw.airport = "KDFW";
+  dfw.facility = "D10";
+  loadLocalData(dfw, {});
+  require(approachCaption(prefix + "Dallas 17C", dfw, "ILS").text ==
+              prefix + "Dallas 17C",
+          "Protect local airport and city names");
+  require(approachCaption(prefix + "Alice 17C", dfw, "ILS").text ==
+              prefix + "ILS 17C",
+          "DFW still accepts supported ILS alternatives");
   stars::aviation::ProcedureBranch branch;
   branch.kind = stars::aviation::ProcedureBranch::Kind::Approach;
   branch.airport = context.airport;

@@ -102,12 +102,13 @@ int replay(const QString& path) {
           entry["allowCallsignCorrection"].toBool(true);
       const auto parsed = interpret(raw, context, tokens, silence);
       entry["interpretation"] = describe(parsed);
+      const auto alternative = entry.value("approachAlternative").toString();
       const auto approach =
-          approachCaption(parsed.displayText(raw, raw), context);
+          approachCaption(parsed.displayText(raw, raw), context, alternative);
       entry["display"] = approach.text;
       const auto gated = tokens.isEmpty() ? raw : caption(raw, parsed, tokens);
       const auto shown =
-          approachCaption(parsed.displayText(raw, gated), context);
+          approachCaption(parsed.displayText(raw, gated), context, alternative);
       entry["captionDisplay"] = shown.text;
       entry["finalFix"] = shown.finalFix;
       if (context.usAirspace()) {
@@ -144,14 +145,17 @@ QJsonArray diagnostics(const Result& result, const Context& context) {
                                 {"endMs", t.end}});
     }
     const auto approach = approachCaption(
-        segment.interpretation.displayText(segment.raw, segment.raw), context);
+        segment.interpretation.displayText(segment.raw, segment.raw), context,
+        segment.approachAlternative);
     const auto gated =
         caption(segment.raw, segment.interpretation, segment.tokens);
-    const auto shown = approachCaption(
-        segment.interpretation.displayText(segment.raw, gated), context);
+    const auto shown =
+        approachCaption(segment.interpretation.displayText(segment.raw, gated),
+                        context, segment.approachAlternative);
     rows.append(
         QJsonObject{{"raw", segment.raw},
                     {"display", approach.text},
+                    {"approachAlternative", segment.approachAlternative},
                     {"captionDisplay", shown.text},
                     {"finalFix", shown.finalFix},
                     {"noSpeech", segment.no_speech},

@@ -1,8 +1,11 @@
 #include "interpretation.h"
 
+#include <QMap>
 #include <QRegularExpression>
 #include <algorithm>
 #include <cmath>
+
+#include "stars/config.h"
 
 namespace stars::stt {
 namespace {
@@ -393,16 +396,15 @@ QString Interpretation::displayText(const QString& raw,
   return display;
 }
 
-ApproachCaption approachCaption(const QString& text, const Context& context) {
+ApproachCaption approachCaption(const QString& text, const Context& context,
+                                const QString& alternative) {
   ApproachCaption result{text, {}};
   if (!context.allowDisplayCorrections || context.airport.isEmpty() ||
       context.routes.isEmpty())
     return result;
 
-  // "Dallas" also occurs as a destination, facility and even a misheard
-  // fix. Limit the substitution to the approach type in a clearance.
   static const QRegularExpression clearance(
-      R"(\bcleared (?:for )?(?:the )?(ILS|Dallas),? (?:approach )?(?:runway )?(0?[1-9]|[12]\d|3[0-6])(?: ?(left|right|center|[LRC]))?\b(?!\.\d))",
+      R"(\bcleared (?:for )?(?:the )?([A-Za-z]+),? (?:approach )?(?:runway )?(0?[1-9]|[12]\d|3[0-6])(?: ?(left|right|center|[LRC]))?\b(?!\.\d))",
       QRegularExpression::CaseInsensitiveOption);
   auto matches = clearance.globalMatch(text);
   if (!matches.hasNext()) return result;
@@ -410,7 +412,31 @@ ApproachCaption approachCaption(const QString& text, const Context& context) {
   if (matches.hasNext()) return result;
   const auto before = text.left(match.capturedStart()).toUpper();
   if (before.endsWith("NOT ") || before.endsWith("NEVER ")) return result;
-  const auto procedure = "I" + match.captured(2).rightJustified(2, '0') +
+  const auto heard = match.captured(1).toUpper();
+  static const QMap<QString, QString> codes{
+      {"ILS", "I"}, {"RNAV", "R"}, {"LOC", "L"}, {"LOCALIZER", "L"},
+      {"VOR", "V"}, {"GPS", "G"},  {"LDA", "X"}, {"VISUAL", ""}};
+  const bool disputed = !codes.contains(heard);
+  const auto code = codes.value(disputed ? alternative : heard);
+  if (code.isEmpty()) return result;
+  if (disputed) {
+    // Only reconsider the same bare clearance cue the decoder branched at.
+    static const QRegularExpression established(R"(\bESTABLISHED[, ]+$)");
+    if (match.capturedStart(1) - match.capturedStart() !=
+            QStringLiteral("cleared ").size() ||
+        !established.match(before).hasMatch() ||
+        text.count("cleared", Qt::CaseInsensitive) != 1)
+      return result;
+    static const QRegularExpression separator("[^A-Z]+");
+    if (airportNameAndCity(context.airport)
+            .toUpper()
+            .split(separator)
+            .contains(heard))
+      return result;
+    for (const auto& name : context.radioNames)
+      if (name.toUpper().split(separator).contains(heard)) return result;
+  }
+  const auto procedure = code + match.captured(2).rightJustified(2, '0') +
                          match.captured(3).left(1).toUpper();
   bool published = false;
   QStringList fixes;
@@ -425,13 +451,14 @@ ApproachCaption approachCaption(const QString& text, const Context& context) {
         fixes.append(leg.fix);
   }
   if (!published) return result;
-  if (match.captured(1).toUpper() == "DALLAS")
-    result.text.replace(match.capturedStart(1), match.capturedLength(1), "ILS");
+  if (disputed)
+    result.text.replace(match.capturedStart(1), match.capturedLength(1),
+                        alternative);
 
   // A vector to final often includes distance from the FAF. A chart
   // identifies the fix, but cannot establish what the controller said.
   static const QRegularExpression vector(
-      R"((?:\b\d{1,2}|\[UNINTELLIGIBLE\]) (?:MILES? )?(?:INBOUND|OUTBOUND|FROM (?:\[UNINTELLIGIBLE\]|DALLAS))[, ]+[^.!?]{0,40}\bHEADING \d{1,3}\b[^.!?]{0,50}\bESTABLISHED[, ]+$)");
+      R"((?:\b\d{1,2}|\[UNINTELLIGIBLE\]) (?:MILES? )?(?:INBOUND|OUTBOUND|FROM (?:\[UNINTELLIGIBLE\]|[A-Z]+))[, ]+[^.!?]{0,40}\bHEADING \d{1,3}\b[^.!?]{0,50}\bESTABLISHED[, ]+$)");
   if (fixes.size() == 1 && vector.match(before).hasMatch())
     result.finalFix = fixes.front();
   return result;

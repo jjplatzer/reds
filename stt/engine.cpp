@@ -93,11 +93,51 @@ Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
 
   const auto* vocab = llama_model_get_vocab(decoder_->model.get());
   const int size = llama_vocab_n_tokens(vocab);
-  Segment segment{0, pcm.size() / (rate / 500), {}, {}, 0, {}, {}};
+  Segment segment{0, pcm.size() / (rate / 500), {}, {}, 0, {}, {}, {}};
   QByteArray text;
   std::unique_ptr<llama_batch_ext, decltype(&llama_batch_ext_free)> batch(
       llama_batch_ext_init(language), llama_batch_ext_free);
   if (!batch) return {{}, "Unable to initialize the decoder batch."};
+  auto push = [&](llama_token id) {
+    llama_batch_ext_clear(batch.get());
+    const int index = llama_batch_ext_add_token(batch.get(), 0, id);
+    return index >= 0 && llama_batch_ext_set_pos(batch.get(), index, &past) &&
+           llama_batch_ext_set_output_logits(batch.get(), index, true) &&
+           llama_process(language, LLAMA_PROCESS_TYPE_DECODE, batch.get()) == 0;
+  };
+  // At an uncertain clearance cue, retain the first token of a plausible
+  // approach type. Finish it against the original audio after greedy decode.
+  // The next window clears the KV cache, so no second context is needed.
+  llama_pos forkPosition = -1;
+  llama_token candidate = -1;
+  auto alternative = [&]() -> QString {
+    if (forkPosition < 0 || text.toLower().count("cleared") != 1 ||
+        !llama_memory_seq_rm(llama_get_memory(language), 0, forkPosition, -1))
+      return {};
+    past = forkPosition;
+    QByteArray word;
+    auto id = candidate;
+    for (int step = 0; step < 5 && !stop; ++step) {
+      char bytes[64];
+      const int n =
+          llama_token_to_piece(vocab, id, bytes, sizeof(bytes), 0, false);
+      if (n <= 0) return {};
+      for (int j = 0; j < n; ++j) {
+        const auto c = bytes[j];
+        if (c == ' ' && word.isEmpty()) continue;
+        if (c == ' ' || c == ',') return QString::fromLatin1(word).toUpper();
+        if (!QChar::fromLatin1(c).isLetter()) return {};
+        word += c;
+      }
+      if (!push(id)) return {};
+      ++past;
+      const auto* logits = llama_get_logits_ith(language, -1);
+      if (!logits) return {};
+      id = static_cast<llama_token>(std::max_element(logits, logits + size) -
+                                    logits);
+    }
+    return {};
+  };
   bool transcript = false;
   for (int i = 0; i < 128; ++i) {
     if (stop) return {};
@@ -111,6 +151,7 @@ Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
         segment.text = segment.raw.simplified();
         segment.interpretation =
             interpret(segment.raw, context, segment.tokens);
+        segment.approachAlternative = alternative();
         return {{std::move(segment)}, {}};
       }
       break;
@@ -131,16 +172,28 @@ Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
       double sum = 0;
       for (int j = 0; j < size; ++j) sum += std::exp(logits[j] - *best);
       if (!std::isfinite(sum)) break;
+      if (!context.routes.isEmpty() && sum >= 1.5 &&
+          text.toLower().endsWith("cleared")) {
+        // Require an acoustic gap of at most 2.5 natural log units.
+        for (const QByteArray& type :
+             {QByteArray(" ILS"), QByteArray(" RNAV"), QByteArray(" LOC"),
+              QByteArray(" VOR"), QByteArray(" GPS")}) {
+          llama_token ids[8];
+          if (llama_tokenize(vocab, type.constData(), int(type.size()), ids, 8,
+                             false, false) <= 0 ||
+              ids[0] == id || *best - logits[ids[0]] > 2.5f)
+            continue;
+          if (candidate < 0 || logits[ids[0]] > logits[candidate]) {
+            candidate = ids[0];
+            forkPosition = past;
+          }
+        }
+      }
       text += piece;
       segment.tokens.append(
           {id, piece, float(1 / sum), float(-std::log(sum)), -1, -1});
     }
-    llama_batch_ext_clear(batch.get());
-    const int index = llama_batch_ext_add_token(batch.get(), 0, id);
-    if (index < 0 || !llama_batch_ext_set_pos(batch.get(), index, &past) ||
-        !llama_batch_ext_set_output_logits(batch.get(), index, true) ||
-        llama_process(language, LLAMA_PROCESS_TYPE_DECODE, batch.get()))
-      return {{}, "Qwen3-ASR decoding failed."};
+    if (!push(id)) return {{}, "Qwen3-ASR decoding failed."};
     ++past;
   }
   // Withhold empty or truncated generations.

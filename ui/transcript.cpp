@@ -284,7 +284,8 @@ void Transcript::update() {
           const auto gated =
               stt::caption(segment.raw, segment.interpretation, segment.tokens);
           segment.text = segment.interpretation.displayText(segment.raw, gated);
-          const auto approach = stt::approachCaption(segment.text, context);
+          const auto approach = stt::approachCaption(
+              segment.text, context, segment.approachAlternative);
           segment.text = approach.text;
           if (segment.text != gated && gated.contains("[unintelligible]"))
             segment.text += tr(" · context correction");

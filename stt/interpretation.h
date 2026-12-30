@@ -66,7 +66,8 @@ struct ApproachCaption {
   QString finalFix;
 };
 // Use only cues that survived confidence masking. Keep chart data separate.
-ApproachCaption approachCaption(const QString& text, const Context& context);
+ApproachCaption approachCaption(const QString& text, const Context& context,
+                                const QString& alternative = {});
 
 // Return a single climb or descent value for an acoustic cross-check.
 QString altitudeReading(const Interpretation& parsed, bool flagged);
