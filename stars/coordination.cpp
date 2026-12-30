@@ -1,4 +1,5 @@
 #include <QRegularExpression>
+#include <QtConcurrentRun>
 #include <algorithm>
 #include <cmath>
 
@@ -6,8 +7,94 @@
 #include "stars.h"
 
 namespace stars {
-// Replay uses receipt order. In particular, an eventual OFF report or a
-// future radar association must never select which runway entry to display.
+namespace {
+// Playback estimate only. TAIS ptdTime on a departure is its planned
+// departure time, not the time the tower sent a coordination message.
+constexpr int kCoordinationLeadSeconds = 60;
+static_assert(kCoordinationLeadSeconds < net::TaisCache::lookaheadSeconds);
+constexpr qint64 kLeadNs = kCoordinationLeadSeconds * 1000000000LL;
+}  // namespace
+
+// Keep the lookahead private to this list. Index each immutable TAIS part
+// off the UI thread, without advancing Traffic or creating future tracks.
+struct STARSPane::DepartureTimeline {
+  struct Association {
+    QString airport;
+    CoordinationEntry entry;
+  };
+  struct Window {
+    std::shared_ptr<const net::TaisWindow> source;
+    QFuture<QList<Association>> work;
+  };
+  QMap<qint64, Window> windows;
+  QList<Association> upcoming;
+
+  static QList<Association> index(
+      const std::shared_ptr<const net::TaisWindow>& source) {
+    QList<Association> result;
+    QSet<QString> seen;
+    for (const auto& d : source->events) {
+      if (!d.root.isEmpty() && d.root != "TATrackAndFlightPlan") continue;
+      for (const auto& r : net::parseTrackReports(d.body, d.facility)) {
+        if (!r.plan || r.number.isEmpty() || !r.location || r.pseudo ||
+            r.frozen || r.status != "active")
+          continue;
+        const auto& f = *r.plan;
+        if (f.deleted || f.suspended || f.gufi.isEmpty() ||
+            seen.contains(f.gufi) ||
+            (f.type != "P" && f.type != "D" && !f.type.startsWith("DEP")))
+          continue;
+        seen.insert(f.gufi);
+        const auto origin = f.origin.isEmpty() ? f.airport.toUpper() : f.origin;
+        if (origin.isEmpty()) continue;
+        const auto beacon =
+            f.assignedBeacon.isEmpty() || f.assignedBeacon == "0000"
+                ? r.beacon
+                : f.assignedBeacon;
+        result.append({origin,
+                       {f.gufi,
+                        f.acid,
+                        beacon,
+                        f.exitFix,
+                        {},
+                        "COORD/" + f.gufi,
+                        d.receivedNs - kLeadNs}});
+      }
+    }
+    return result;
+  }
+
+  void sample(const net::TaisCache& cache, qint64 now) {
+    const auto snapshots = cache.snapshots();
+    windows.removeIf(
+        [&](auto it) { return snapshots.value(it.key()) != it->source; });
+    for (auto it = snapshots.cbegin(); it != snapshots.cend(); ++it) {
+      if (!it.value() || windows.contains(it.key())) continue;
+      windows.insert(
+          it.key(), {it.value(),
+                     QtConcurrent::run(&DepartureTimeline::index, it.value())});
+    }
+    upcoming.clear();
+    // An update across a bucket boundary must not reintroduce a flight.
+    // Wait for earlier windows before accepting a later first sighting.
+    QSet<QString> seen;
+    for (auto it = snapshots.cbegin(); it != snapshots.cend(); ++it) {
+      if (it.key() * 1000000000LL > now + kLeadNs) break;
+      const auto window = windows.constFind(it.key());
+      if (window == windows.cend() || !window->work.isFinished()) break;
+      const auto entries = window->work.result();
+      for (const auto& a : entries) {
+        if (a.entry.triggerNs > now) break;
+        if (seen.contains(a.entry.gufi)) continue;
+        seen.insert(a.entry.gufi);
+        if (now < a.entry.triggerNs + kLeadNs) upcoming.append(a);
+      }
+    }
+  }
+};
+
+// Surface motion supplies optional supporting fields. A crossing or an
+// unassociated surface target cannot create a coordination message.
 struct STARSPane::AirportSurface {
   net::TaisCache positions, movements;
   net::TaisCache::Snapshots at, se;
@@ -93,6 +180,7 @@ void STARSPane::setCoordinationSettings(const QJsonObject& settings) {
   inferDepartures_ = settings["inferDepartures"].toBool(true);
   if (!inferDepartures_) {
     surfaces_.clear();
+    departureTimeline_.reset();
     for (auto& c : coordination_) c.entries.clear();
     updateListRows();
   }
@@ -101,6 +189,9 @@ void STARSPane::setCoordinationSettings(const QJsonObject& settings) {
 bool STARSPane::updateCoordination(const net::TaisCache& cache) {
   if (!inferDepartures_ || coordination_.isEmpty() || !cache.configured())
     return false;
+  if (!departureTimeline_)
+    departureTimeline_ = std::make_shared<DepartureTimeline>();
+  departureTimeline_->sample(cache, trafficMs_ * 1000000LL);
   bool changed = false;
   QSet<QString> sampled;
   for (auto& c : coordination_) {
@@ -113,10 +204,23 @@ bool STARSPane::updateCoordination(const net::TaisCache& cache) {
     }
     QList<CoordinationEntry> next;
     if (archiveAvailable_)
-      for (auto e : std::as_const(surface->departures)) {
-        if (e.triggerNs > trafficMs_ * 1000000LL) break;
-        // Bound the lifetime even if a radar association never arrives.
-        if (trafficMs_ - e.triggerNs / 1000000 >= 90000) continue;
+      for (const auto& association :
+           std::as_const(departureTimeline_->upcoming)) {
+        if (association.airport != c.airport &&
+            !(c.airport.startsWith('K') &&
+              c.airport.mid(1) == association.airport))
+          continue;
+        auto e = association.entry;
+        for (const auto& roll : std::as_const(surface->departures)) {
+          if (roll.gufi != e.gufi || roll.triggerNs > e.triggerNs + kLeadNs)
+            continue;
+          if (e.acid.isEmpty()) e.acid = roll.acid;
+          if (e.beacon.isEmpty()) e.beacon = roll.beacon;
+          if (e.fix.isEmpty()) e.fix = roll.fix;
+          e.wake = roll.wake;
+          break;
+        }
+        if (e.acid.isEmpty()) continue;
         bool acquired = false;
         const auto& plans = traffic_.flightPlans();
         for (auto it = plans.cbegin(); it != plans.cend(); ++it) {
@@ -131,7 +235,11 @@ bool STARSPane::updateCoordination(const net::TaisCache& cache) {
           if (previous.gufi == e.gufi) e.acknowledged = previous.acknowledged;
         next.append(e);
       }
-    changed |= next.size() != c.entries.size();
+    changed |= next.size() != c.entries.size() ||
+               !std::equal(next.cbegin(), next.cend(), c.entries.cbegin(),
+                           [](const auto& a, const auto& b) {
+                             return a.identity == b.identity;
+                           });
     c.entries = std::move(next);
   }
   return changed;

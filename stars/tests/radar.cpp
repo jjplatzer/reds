@@ -1248,7 +1248,7 @@ class RadarTest : public QObject {
             "N90", 0,
             "<TATrackAndFlightPlan><src>N90</src></TATrackAndFlightPlan>") +
             delivery(
-                "N90", 10,
+                "N90", 70,
                 QString(
                     "<TATrackAndFlightPlan><src>N90</src><record>"
                     "<track><trackNum>123</trackNum><mrtTime>%1</"
@@ -1257,9 +1257,10 @@ class RadarTest : public QObject {
                     "reportedBeaconCode></track>"
                     "<flightPlan><sfpn>21</sfpn><acid>TEST1</acid><type>P</"
                     "type><status>active</status></flightPlan>"
-                    "<enhancedData><sfdpsGufi>flight</sfdpsGufi></"
+                    "<enhancedData><departureAirport>KDTW</"
+                    "departureAirport><sfdpsGufi>flight</sfdpsGufi></"
                     "enhancedData></record></TATrackAndFlightPlan>")
-                    .arg(QDateTime::fromSecsSinceEpoch(start + 10,
+                    .arg(QDateTime::fromSecsSinceEpoch(start + 70,
                                                        QTimeZone::utc())
                              .toString("yyyy-MM-ddTHH:mm:ss'Z'"))));
     net::TaisCache cache("N90", {dir.path(), {}});
@@ -1269,23 +1270,70 @@ class RadarTest : public QObject {
       pane.updateTraffic(cache, (start + second) * 1000);
       return pane.systemListText("P1D").join(' ');
     };
-    QTRY_VERIFY(rows(6).contains("TEST1"));
-    QVERIFY(rows(6).contains("4321 H ABC"));
-    QVERIFY(!rows(6).contains('+'));
+    QTRY_VERIFY(rows(10).contains("TEST1"));
+    QTRY_VERIFY(rows(10).contains("4321 H ABC"));
+    QVERIFY(rows(9).isEmpty());
+    QTRY_VERIFY(rows(10).contains("TEST1"));
+    QVERIFY(!rows(10).contains('+'));
     pane.setCoordinationSettings({});
-    QVERIFY(!rows(6).contains('+'));
+    QVERIFY(!rows(10).contains('+'));
     QVERIFY(command("F13", "P1D A*").isEmpty());
-    QVERIFY(!rows(6).contains('+'));
+    QVERIFY(!rows(10).contains('+'));
     QVERIFY(command("F13", "4321").isEmpty());
-    QVERIFY(rows(6).contains('+'));
+    QVERIFY(rows(10).contains('+'));
     QVERIFY(command("F13", "TEST1").startsWith("DUP CMD"));
-    QTRY_VERIFY((rows(11), pane.trafficCurrent()));
-    QVERIFY(rows(11).isEmpty());
-    QVERIFY(rows(4).isEmpty());
-    QTRY_VERIFY(rows(6).contains('+'));
+    QTRY_VERIFY(rows(69).contains("TEST1"));
+    QTRY_VERIFY((rows(70), pane.trafficCurrent()));
+    QVERIFY(rows(70).isEmpty());
+    QVERIFY(rows(9).isEmpty());
+    QTRY_VERIFY(rows(10).contains('+'));
     pane.setCoordinationSettings({{"inferDepartures", false}});
     pane.applyPreferenceSnapshot(pref);
-    QVERIFY(rows(6).isEmpty());
+    QVERIFY(rows(10).isEmpty());
+
+    // TAIS-only lookahead across a five-minute boundary. A repeated report
+    // of an already acquired flight must not create another list entry.
+    QTemporaryDir radarOnly;
+    const auto association = [&](int seconds, QString acid, QString type) {
+      const auto stamp =
+          QDateTime::fromSecsSinceEpoch(start + seconds, QTimeZone::utc())
+              .toString("yyyy-MM-ddTHH:mm:ss'Z'");
+      return delivery(
+          "N90", seconds,
+          QString(
+              "<TATrackAndFlightPlan><src>N90</src><record>"
+              "<track><trackNum>%1</trackNum><mrtTime>%2</"
+              "mrtTime><status>active</status>"
+              "<lat>42.2</lat><lon>-83.3</lon><reportedBeaconCode>4212</"
+              "reportedBeaconCode></track>"
+              "<flightPlan><sfpn>%1</sfpn><acid>TEST%1</acid><type>%3</"
+              "type><status>active</status>"
+              "<exitFix>HHO</exitFix><ptdTime>0010</ptdTime></flightPlan>"
+              "<enhancedData><departureAirport>KDTW</"
+              "departureAirport><sfdpsGufi>flight%1</sfdpsGufi></enhancedData>"
+              "</record></TATrackAndFlightPlan>")
+              .arg(acid, stamp, type));
+    };
+    net::test::part(radarOnly, start, 1, association(245, "2", "P"));
+    net::test::part(radarOnly, start + 300, 1,
+                    association(302, "2", "P") + association(305, "3", "A") +
+                        association(310, "4", "P"));
+    net::TaisCache radarCache("N90", {radarOnly.path(), {}});
+    radarCache.prepare(start + 250, 300);
+    QTRY_VERIFY(radarCache.ready());
+    STARSPane radarPane(config, "position", "1E");
+    const auto upcoming = [&](int seconds) {
+      radarPane.updateTraffic(radarCache, (start + seconds) * 1000);
+      return radarPane.systemListText("P1D").join(' ');
+    };
+    QTRY_VERIFY(upcoming(250).contains("TEST4"));
+    QVERIFY(upcoming(250).contains("HHO"));
+    QVERIFY(!upcoming(250).contains("TEST2"));
+    QVERIFY(!upcoming(250).contains("TEST3"));
+    QVERIFY(!radarPane.radarTracks().contains("4"));
+    QVERIFY(upcoming(249).isEmpty());
+    QTRY_VERIFY(upcoming(309).contains("TEST4"));
+    QVERIFY(upcoming(310).isEmpty());
   }
   void setupAndTools() {
     auto config = configuration();

@@ -319,11 +319,11 @@ void Adaptation::open() {
   auto* coordination = new QWidget;
   auto* options = new QGridLayout(coordination);
   options->setContentsMargins(0, 0, 0, 0);
-  auto* infer = new QCheckBox(
-      "Coordination List — infer departures from surface movement");
+  auto* infer = new QCheckBox("Coordination List — infer pending departures");
   infer->setObjectName("inferDepartures");
   infer->setToolTip(
-      "Coordination messages are reconstructed. Acknowledgements are local to "
+      "Entry timing is estimated from recorded radar acquisition. "
+      "Acknowledgements are local to "
       "playback.");
   infer->setChecked(
       coordinationSettings_.value("inferDepartures").toBool(true));
@@ -341,7 +341,8 @@ void Adaptation::open() {
   const auto overrides =
       coordinationSettings_.value("autoAcknowledge").toObject();
   QString coordinationSearch =
-      "Flight Data Lists Coordination List Infer departures surface movement "
+      "Flight Data Lists Coordination List Infer pending departures radar "
+      "acquisition "
       "Empty list title duration Auto-acknowledge";
   for (auto it = coordinationDefaults_.constBegin();
        it != coordinationDefaults_.constEnd(); ++it) {

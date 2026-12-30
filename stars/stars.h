@@ -416,6 +416,8 @@ class STARSPane {
     ListPreferences defaults;
     QList<CoordinationEntry> entries;
   };
+  struct DepartureTimeline;
+  std::shared_ptr<DepartureTimeline> departureTimeline_;
   struct AirportSurface;
   QMap<QString, std::shared_ptr<AirportSurface>> surfaces_;
   QMap<QString, CoordinationChannel> coordination_;
