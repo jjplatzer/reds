@@ -316,6 +316,50 @@ void Adaptation::open() {
   }
   symbols->parentWidget()->setVisible(!positions.isEmpty());
   auto* flightLists = section(sections, "Flight Data Lists");
+  auto* coordination = new QWidget;
+  auto* options = new QGridLayout(coordination);
+  options->setContentsMargins(0, 0, 0, 0);
+  auto* infer = new QCheckBox("Coordination List — infer pending departures");
+  infer->setObjectName("inferDepartures");
+  infer->setToolTip(
+      "Entry timing is estimated from recorded radar acquisition. "
+      "Acknowledgements are local to "
+      "playback.");
+  infer->setChecked(
+      coordinationSettings_.value("inferDepartures").toBool(true));
+  options->addWidget(infer, 0, 0, 1, 2);
+  auto* titleTime = new QSpinBox;
+  titleTime->setObjectName("coordinationTitleSeconds");
+  titleTime->setRange(1, 600);
+  titleTime->setValue(coordinationSettings_.value("titleSeconds").toInt(30));
+  titleTime->setSuffix(" s");
+  auto* titleLabel = new QLabel("Empty list title duration");
+  titleLabel->setBuddy(titleTime);
+  options->addWidget(titleLabel, 1, 0);
+  options->addWidget(titleTime, 1, 1);
+  QMap<QString, QCheckBox*> autoBoxes;
+  const auto overrides =
+      coordinationSettings_.value("autoAcknowledge").toObject();
+  QString coordinationSearch =
+      "Flight Data Lists Coordination List Infer pending departures radar "
+      "acquisition "
+      "Empty list title duration Auto-acknowledge";
+  for (auto it = coordinationDefaults_.constBegin();
+       it != coordinationDefaults_.constEnd(); ++it) {
+    const auto channel = it.value().toObject();
+    const auto automatic = channel["autoAcknowledge"].toBool();
+    auto label = channel["title"].toString();
+    if (!label.startsWith(it.key())) label = it.key() + " " + label;
+    auto* box = new QCheckBox("Auto-acknowledge " + label);
+    box->setObjectName("coordinationAuto_" + it.key());
+    box->setChecked(overrides[it.key()].toBool(automatic));
+    box->setToolTip(QString("CRC default: %1. Applies to new messages only.")
+                        .arg(automatic ? "on" : "off"));
+    options->addWidget(box, options->rowCount(), 0, 1, 2);
+    autoBoxes.insert(it.key(), box);
+    coordinationSearch += " " + label;
+  }
+  flightLists->addWidget(coordination);
   auto* vfrHeading = new QLabel("VFR List");
   auto headingFont = vfrHeading->font();
   headingFont.setBold(true);
@@ -489,6 +533,11 @@ void Adaptation::open() {
           f.editor->setVisible(match);
           showLists |= match;
         }
+        vfrHeading->setVisible(showLists);
+        const bool showCoordination =
+            coordinationSearch.contains(query, Qt::CaseInsensitive);
+        coordination->setVisible(showCoordination);
+        showLists |= showCoordination;
         flightLists->parentWidget()->setVisible(showLists);
         hasMatch |= showLists;
         empty->setVisible(!hasMatch && visiblePositions == 0);
@@ -515,7 +564,8 @@ void Adaptation::open() {
   QObject::connect(
       buttons, &QDialogButtonBox::accepted, dialog,
       [this, search, scroll, custom, fields, positions, directionFields, dialog,
-       vfr, mappings, listFields, seconds, duration, defaultCode] {
+       vfr, mappings, listFields, infer, titleTime, autoBoxes, seconds,
+       duration, defaultCode] {
         if (stipple_ == WxStipple::Custom && !custom->valid()) return;
         auto warn = [&](ColorRow* row) {
           if (!row->isVisible()) search->clear();
@@ -582,6 +632,34 @@ void Adaptation::open() {
               saveAlertDuration_(duration->value(), defaultCode->text());
             mciDefaultCode_ = defaultCode->text();
             alertDuration_ = duration->value();
+          }
+          auto settings = coordinationSettings_;
+          auto automatic = settings.value("autoAcknowledge").toObject();
+          for (auto it = autoBoxes.cbegin(); it != autoBoxes.cend(); ++it) {
+            const auto checked = it.value()->isChecked();
+            if (checked == coordinationDefaults_.value(it.key())
+                               .toObject()
+                               .value("autoAcknowledge")
+                               .toBool())
+              automatic.remove(it.key());
+            else
+              automatic[it.key()] = checked;
+          }
+          if (automatic.isEmpty())
+            settings.remove("autoAcknowledge");
+          else
+            settings["autoAcknowledge"] = automatic;
+          if (infer->isChecked())
+            settings.remove("inferDepartures");
+          else
+            settings["inferDepartures"] = false;
+          if (titleTime->value() == 30)
+            settings.remove("titleSeconds");
+          else
+            settings["titleSeconds"] = titleTime->value();
+          if (settings != coordinationSettings_) {
+            if (saveCoordinationSettings_) saveCoordinationSettings_(settings);
+            coordinationSettings_ = settings;
           }
           QJsonObject list = vfrList_;
           for (const auto& f : listFields) {

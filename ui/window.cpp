@@ -248,6 +248,12 @@ ProfileWindow::ProfileWindow(QWidget* parent, const QString& profilesPath)
                   [store = store_, id = profile.id](int seconds) {
                     store.setCaLookahead(id, seconds);
                   });
+              pane->configureCoordinationSettings(
+                  profile.coordinationSettings,
+                  [store = store_,
+                   id = profile.id](const QJsonObject& settings) {
+                    store.setCoordinationSettings(id, settings);
+                  });
               pane->configureVfrList(profile.vfrList,
                                      [store = store_, id = profile.id](
                                          const QJsonObject& settings) {

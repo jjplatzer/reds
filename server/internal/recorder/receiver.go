@@ -43,7 +43,7 @@ func (q *queue) record(in incoming) (int, error) {
 	m := in.msg
 	q.sequence++
 	q.stats.received.Add(1)
-	d := delivery{metadata: metadata{Version: 1, Received: in.received.UTC(), Queue: q.Queue, Writer: q.writer, Sequence: q.sequence, Redelivered: m.IsRedelivered()}}
+	d := delivery{metadata: metadata{Version: 1, Received: in.received.UTC(), Queue: q.label(), Writer: q.writer, Sequence: q.sequence, Redelivered: m.IsRedelivered()}}
 	if d.Redelivered {
 		q.stats.redelivered.Add(1)
 	}
@@ -90,6 +90,9 @@ func (q *queue) record(in incoming) (int, error) {
 	if q.feed == ITWS {
 		return size, q.disk.weather(&d, m.GetProperties())
 	}
+	if q.stream != "" {
+		return size, q.recordNational(&d, m.GetProperties())
+	}
 	d.Headers = taisHeaders(m.GetProperties())
 	return size, q.disk.write(d.Received, []string{d.Facility}, &d)
 }
@@ -132,7 +135,7 @@ func (q *queue) consume(ctx context.Context, r solace.PersistentMessageReceiver)
 	defer func() {
 		cancel()
 		if err := r.Terminate(0); err != nil {
-			log.Printf("%s terminate: %v", q.Queue, err)
+			log.Printf("%s terminate: %v", q.label(), err)
 		}
 	}()
 	if err := r.ReceiveAsync(func(m message.InboundMessage) {
@@ -153,7 +156,7 @@ func (q *queue) consume(ctx context.Context, r solace.PersistentMessageReceiver)
 		q.stats.reconnects.Add(1)
 	}
 	q.started = true
-	log.Printf("receiving %s", q.Queue)
+	log.Printf("receiving %s", q.label())
 	ack := func(m message.InboundMessage) error {
 		if err := r.Ack(m); err != nil {
 			return err
@@ -249,10 +252,10 @@ func (b broker) serve(parent context.Context, trust string, queues []*queue, fai
 				err = q.consume(ctx, r)
 				// A failed append can leave a torn tail. Recover it before any further writes.
 				if recovery := q.disk.restart(); recovery != nil {
-					fail(fmt.Errorf("%s recovery: %w", q.Queue, recovery))
+					fail(fmt.Errorf("%s recovery: %w", q.label(), recovery))
 				}
 				return err
-			}, q.Queue)
+			}, q.label())
 		}()
 	}
 	wg.Wait()

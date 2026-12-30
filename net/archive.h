@@ -5,7 +5,14 @@
 
 namespace stars::net {
 inline constexpr qint64 windowSeconds = 300;
+struct SurfaceEvent {
+  qint64 ns{};
+  QString stid, gufi, acid, beacon, fix, wake, runway, event;
+  double heading = -1;
+};
+void parseSurface(const Delivery& delivery, QList<SurfaceEvent>& events);
 struct TaisWindow {
+  QList<SurfaceEvent> surface;
   QList<Delivery> events;
   QSet<QString> parts;
 };

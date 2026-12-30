@@ -114,6 +114,7 @@ QString STARSPane::preview() const {
   if (!readoutPlans_.isEmpty()) return flightPlanReadout();
   if (mode_ == Mode::Restriction) return response_ + "\nRESTR AREA\n" + input_;
   if (mode_ == Mode::Min) return response_ + "\nMIN\n" + input_;
+  if (mode_ == Mode::Coordination) return response_ + "\nRD\n" + input_;
   if (mode_ == Mode::Suspend) return response_ + "\nTRK SUSP\n" + input_;
   if (mode_ == Mode::CA) return response_ + "\nCA\n" + input_;
   if (mode_ == Mode::Range) return response_ + "\nRANGE\n" + input_;
@@ -352,15 +353,16 @@ bool STARSPane::key(const QString& key) {
     if (showDcb_) dcb_.openPref();
     return true;
   }
-  if (key == "F3" || key == "End" || key == "F7" || key == "Ctrl+F8" ||
-      key == "F11") {
+  if (key == "F13" || key == "F3" || key == "End" || key == "F7" ||
+      key == "Ctrl+F8" || key == "F11") {
     repeatTerrain_ = key == "F7" && mode_ == Mode::None && input_ == "M";
     dcb_.cancelCommand();
     input_.clear();
     response_.clear();
     start_.reset();
     minFirst_.clear();
-    mode_ = key == "F3"    ? Mode::Suspend
+    mode_ = key == "F13"   ? Mode::Coordination
+            : key == "F3"  ? Mode::Suspend
             : key == "End" ? Mode::Min
             : key == "F7"  ? Mode::Multi
                            : Mode::CA;
@@ -401,6 +403,10 @@ bool STARSPane::key(const QString& key) {
     if (input_.isEmpty() || (mode_ == Mode::Multi && input_ == "L"))
       abcDirection_ = false;
     input_ += delta ? QString(QChar(0x80)) : key.toUpper();
+    return true;
+  }
+  if (mode_ == Mode::Coordination) {
+    coordinationCommand();
     return true;
   }
   if (mode_ == Mode::Suspend) {

@@ -11,6 +11,7 @@
 #include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTimeZone>
+#include <QtEndian>
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -108,6 +109,46 @@ Delivery parse(const QByteArray& line, const QString& facility, qint64 start,
   return d;
 }
 
+// The first skippable zstd frame contains absolute airport frame ranges.
+// Never download or decompress the nationwide surface feed for one scope.
+bool airportFrame(const ArchiveSource& source, const QString& key,
+                  const QString& site, const QString& path,
+                  const std::atomic_bool& cancelled) {
+  auto read = [&](qint64 offset, qint64 length) {
+    const bool local = !source.directory.isEmpty();
+    if (!local)
+      aws({"get-object", "--bucket", source.bucket, "--key", key, "--range",
+           QString("bytes=%1-%2").arg(offset).arg(offset + length - 1), path},
+          cancelled);
+    QFile file(local ? QDir(source.directory).filePath(key) : path);
+    check(file.open(QIODevice::ReadOnly) && file.seek(local ? offset : 0),
+          "Cannot read SMES frame");
+    auto data = file.read(length);
+    check(data.size() == length, "Short SMES range");
+    return data;
+  };
+  auto header = read(0, 4096);
+  const auto size = qFromLittleEndian<quint32>(header.constData() + 4);
+  check(qFromLittleEndian<quint32>(header.constData()) == 0x184D2A50 &&
+            size >= 4088 && size <= 1048576,
+        "Invalid SMES index");
+  if (size > 4088) header += read(4096, size - 4088);
+  const auto index = QJsonDocument::fromJson(header.mid(8));
+  check(index.isObject(), "Invalid SMES index JSON");
+  if (!index.object().contains(site)) return false;
+  const auto range = index.object()[site].toArray();
+  const auto offset = range.at(0).toInteger(), length = range.at(1).toInteger();
+  check(range.size() == 2 && offset >= size + 8 && offset < (1LL << 30) &&
+            length > 0 && length <= (128LL << 20),
+        "Invalid SMES airport range");
+  const auto data = read(offset, length);
+  QFile frame(path);
+  check(frame.open(QIODevice::WriteOnly) && frame.write(data) == length &&
+            frame.flush(),
+        "Cannot cache SMES frame");
+  return true;
+}
+
 void decode(const QString& path, const QString& facility, qint64 start,
             const std::atomic_bool& cancelled, QList<Delivery>& events,
             bool itws) {
@@ -166,8 +207,13 @@ std::shared_ptr<const TaisWindow> loadWindow(
   static const QRegularExpression facilityId("^[A-Z0-9]{1,12}$");
   check(facilityId.match(facility).hasMatch(), "Invalid TAIS facility");
   const auto utc = QDateTime::fromSecsSinceEpoch(start, QTimeZone::utc());
-  const auto prefix = (source.itws ? "itws/v1/" : "tais/v1/") + facility + "/" +
-                      utc.toString("yyyy/MM/dd/HH/HHmm-");
+  const auto stream = source.surfaceStream;
+  check(stream.isEmpty() || stream == "AT" || stream == "SE",
+        "Invalid SMES stream");
+  const auto prefix =
+      (stream.isEmpty() ? (source.itws ? "itws/v1/" : "tais/v1/") + facility
+                        : "smes/v1/" + stream) +
+      "/" + utc.toString("yyyy/MM/dd/HH/HHmm-");
   QStringList keys;
   const bool local = !source.directory.isEmpty();
   const QDir root(source.directory);
@@ -210,15 +256,34 @@ std::shared_ptr<const TaisWindow> loadWindow(
   for (const auto& key : keys) {
     checkCancelled(cancelled);
     QString path = root.filePath(key);
-    if (!local) {
+    if (!stream.isEmpty()) {
+      check(tmp.isValid(), "Cannot create temporary archive directory");
+      path = tmp.filePath("frame.zst");
+      if (!airportFrame(source, key, facility, path, cancelled)) {
+        window->parts.insert(key);
+        continue;
+      }
+    } else if (!local) {
       check(tmp.isValid(), "Cannot create temporary archive directory");
       path = tmp.filePath("part.zst");
       aws({"get-object", "--bucket", source.bucket, "--key", key, path},
           cancelled);
     }
-    decode(path, facility, start, cancelled, window->events, source.itws);
+    if (stream.isEmpty()) {
+      decode(path, facility, start, cancelled, window->events, source.itws);
+    } else {
+      QList<Delivery> deliveries;
+      decode(path, facility, start, cancelled, deliveries, false);
+      for (const auto& d : deliveries) {
+        checkCancelled(cancelled);
+        check(d.queue == stream, "Wrong SMES stream");
+        parseSurface(d, window->surface);
+      }
+    }
     window->parts.insert(key);
   }
+  std::stable_sort(window->surface.begin(), window->surface.end(),
+                   [](const auto& a, const auto& b) { return a.ns < b.ns; });
   std::stable_sort(window->events.begin(), window->events.end(),
                    [](const Delivery& a, const Delivery& b) {
                      return std::tie(a.receivedNs, a.writer, a.sequence) <

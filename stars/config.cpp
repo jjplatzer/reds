@@ -25,6 +25,7 @@ bool valid(QPointF p) {
 struct Airports {
   QMap<QString, QString> icao, display, names;
   QMap<QString, QPointF> locations;
+  QMap<QString, QList<double>> headings;
   Airports() {
     const auto data = QJsonDocument::fromJson(
                           readCompressedResource(":/resources/geo/apt.json.zst",
@@ -41,6 +42,15 @@ struct Airports {
         if (!international.isEmpty()) locations[international] = location;
       }
       if (international.isEmpty()) continue;
+      for (const auto& runway : a["runways"].toArray()) {
+        const auto r = runway.toObject();
+        for (const auto& end : r["ends"].toArray()) {
+          const auto heading = end.toObject().value("true_heading_deg");
+          if (heading.isDouble())
+            headings[international + "/" + r["id"].toString()].append(
+                heading.toDouble());
+        }
+      }
       names[international] = a["name"].toString() + " " + a["city"].toString();
       icao[international] = international;
       display[international] = faa.isEmpty() ? international.mid(1) : faa;
@@ -175,6 +185,38 @@ void STARSPane::configure(const QJsonObject& config, const QString& position,
   atpa_.configure(stars, artcc_ + '/' + facility_, tcp_);
   vfrSymbol_ = area["useVfrPositionSymbol"].toBool(true);
   const auto& airports = airportDatabase();
+  for (const auto& item : stars["lists"].toArray()) {
+    const auto list = item.toObject(),
+               channel = list["coordinationChannel"].toObject();
+    const auto id = list["id"].toString();
+    if (channel.isEmpty() || !id.startsWith('P') || tcp_.isEmpty()) continue;
+    CoordinationChannel c;
+    c.airport = airports.key(channel["airportId"].toString());
+    if (c.airport.isEmpty()) continue;
+    for (const auto& sender : channel["sendingTcpIds"].toArray())
+      if (tcpCodes.value(sender.toString()) == tcp_) c.sender = true;
+    bool receiver = false;
+    for (const auto& value : channel["receivers"].toArray()) {
+      const auto r = value.toObject();
+      if (tcpCodes.value(r["receivingTcpId"].toString()) == tcp_) {
+        receiver = true;
+        c.defaultAuto = c.automatic = r["autoAcknowledge"].toBool();
+      }
+    }
+    if (!receiver && !c.sender) continue;
+    c.sender = !receiver;
+    c.title = list["title"].toString(id);
+    c.alwaysTitle = list["showTitle"] == "AlwaysDisplay";
+    c.numbers = list["showLineNumbers"].toBool(true);
+    c.more = list["showMore"].toBool(true);
+    const int slot = coordination_.size();
+    c.defaults = {{.54 - .25 * ((slot / 5) % 3), .12 + .16 * (slot % 5)},
+                  std::clamp(list["numberOfEntries"].toInt(5), 1, 100),
+                  true};
+    prefs_.lists[id] = c.defaults;
+    coordination_.insert(id, c);
+  }
+  if (!coordination_.isEmpty()) runwayHeadings_ = airports.headings;
   for (const auto& v : area["underlyingAirports"].toArray())
     areaAirports_.insert(airports.key(v.toString()));
   for (const auto& v : area["towerListConfigurations"].toArray()) {

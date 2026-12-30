@@ -32,7 +32,7 @@ func report(queues []*queue) {
 	for _, q := range queues {
 		c := &q.stats
 		log.Printf("queue=%s received=%d acknowledged=%d redelivered=%d archived=%d payload_bytes=%d compressed_bytes=%d reconnects=%d",
-			q.Queue, c.received.Load(), c.acknowledged.Load(), c.redelivered.Load(), c.archived.Load(), c.payloadBytes.Load(), c.compressedBytes.Load(), c.reconnects.Load())
+			q.label(), c.received.Load(), c.acknowledged.Load(), c.redelivered.Load(), c.archived.Load(), c.payloadBytes.Load(), c.compressedBytes.Load(), c.reconnects.Load())
 	}
 }
 
@@ -41,17 +41,17 @@ type Feed int
 const (
 	TAIS Feed = iota
 	ITWS
+	SMES
+	TDES
 )
 
 func (f Feed) prefix() string {
-	if f == ITWS {
-		return "ITWS"
-	}
-	return "TAIS"
+	return [...]string{"TAIS", "ITWS", "SMES", "TDES"}[f]
 }
 
 type queue struct {
 	feed        Feed
+	stream      string
 	stats       counters
 	started     bool
 	Queue       string `json:"queue"`
@@ -169,9 +169,12 @@ func (feed Feed) run(parent context.Context, args []string) error {
 	var queues []*queue
 	var drain bool
 	var err error
-	if feed == ITWS {
+	switch feed {
+	case SMES, TDES:
+		queues, drain, err = feed.nationalQueues(args)
+	case ITWS:
 		queues, drain, err = itwsQueue(args)
-	} else {
+	default:
 		queues, drain, err = readQueues(args)
 	}
 	if err != nil {
@@ -190,7 +193,7 @@ func (feed Feed) run(parent context.Context, args []string) error {
 		for _, q := range queues {
 			b, err := q.resolve()
 			if err != nil {
-				return fmt.Errorf("%s: %w", q.Queue, err)
+				return fmt.Errorf("%s: %w", q.label(), err)
 			}
 			groups[b] = append(groups[b], q)
 		}
@@ -209,6 +212,12 @@ func (feed Feed) run(parent context.Context, args []string) error {
 			return err
 		}
 		defer q.disk.close()
+		if q.stream != "" {
+			// AT alone exceeded 200 MiB of raw JSONL in five minutes.
+			q.disk.partLimit = 512 << 20
+			// Leave room for other services and pending compression on this host.
+			q.disk.minFree = 8 << 30
+		}
 	}
 	defer report(queues)
 	if drain {
