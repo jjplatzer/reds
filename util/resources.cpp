@@ -3,6 +3,8 @@
 #include <zstd.h>
 
 #include <QFile>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <stdexcept>
 
 // Keep the resource object linked when this utility is used from a static
@@ -10,6 +12,15 @@
 static void initializeResources() { Q_INIT_RESOURCE(common_resources); }
 
 namespace stars::util {
+
+QString feedCataloguePath(QString directory) {
+  if (directory.isEmpty())
+    directory =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+  const auto local = directory + "/feeds.jsonl";
+  if (QFileInfo(local).isFile()) return local;
+  return QStringLiteral(":/resources/meta/feeds.jsonl");
+}
 
 QByteArray readCompressedResource(const QString& path, qsizetype maximumSize) {
   static const bool initialized = [] {

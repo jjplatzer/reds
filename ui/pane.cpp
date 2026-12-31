@@ -16,7 +16,6 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QProcess>
-#include <QStandardPaths>
 #include <QTimeZone>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -42,6 +41,7 @@
 #include "net/tais.h"
 #include "playback.h"
 #include "theme.h"
+#include "util/resources.h"
 #include "weather.h"
 
 namespace {
@@ -233,9 +233,7 @@ struct Pane::Impl {
     communications->setWindowTitle(tr("ATC Communications"));
     communications->setObjectName("communications");
     auto* layout = new QVBoxLayout(communications.get());
-    addCommunicationsSearch(layout, QStandardPaths::writableLocation(
-                                        QStandardPaths::AppDataLocation) +
-                                        "/feeds.jsonl");
+    addCommunicationsSearch(layout, stars::util::feedCataloguePath());
     addRecordingPanel(layout, atc, playback, scope.get());
     QObject::connect(&atc, &AtcAudio::archiveRequested, communications.get(),
                      [this] { QDesktopServices::openUrl(atc.archiveUrl()); });

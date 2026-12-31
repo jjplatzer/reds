@@ -8,9 +8,14 @@ and track-quality experiments.
 
 ## Communications search
 
-The ATC Communications window reads an optional local `feeds.jsonl` next to
-`profiles.json` each time the window opens. On macOS this is
-`~/Library/Application Support/STARS/feeds.jsonl`. No catalogue is bundled.
+REDS bundles [LiveATC.net](https://www.liveatc.net/) feed metadata from
+[`resources/meta/feeds.jsonl`](../resources/meta/feeds.jsonl). The desktop app and
+transcription checker use this offline snapshot by default. Audio recordings
+are separate.
+
+To replace the catalogue, put a local `feeds.jsonl` next to `profiles.json`.
+On macOS this is `~/Library/Application Support/STARS/feeds.jsonl`. Reopen
+ATC Communications to reload it. Remove the local file to restore the default.
 Search by airport, feed name, mount, channel description or MHz. For example,
 `KSFO 135.65` and `KSFO 135650` match a listed 135.650 MHz channel. Hover
 over a result for the full channel list. A listed feed does not establish

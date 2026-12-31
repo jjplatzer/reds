@@ -22,6 +22,7 @@
 #include "stars/stars.h"
 #include "stt/context.h"
 #include "stt/reranker.h"
+#include "util/resources.h"
 
 namespace stars::ui {
 struct CaptionCache {
@@ -533,9 +534,7 @@ void Transcript::prepare(qsizetype index) {
       gapMs = range->begin - prior.end;
     }
   }
-  const auto catalogue =
-      QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
-      "/feeds.jsonl";
+  const auto catalogue = stars::util::feedCataloguePath();
   const bool load = cache_->windows.isEmpty();
   job_.setFuture(QtConcurrent::run(
       pool(), [window, begin, load, previous = std::move(previous), gapMs,
