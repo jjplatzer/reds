@@ -241,13 +241,28 @@ class ProfileUiTest : public QObject {
     const auto ranges = transmissions(audio.clip());
     QVERIFY(!ranges.isEmpty());
     const auto ms = ranges.first().begin;
-    audio.sync(*start + ms, false);
+    // A feed opens paused, often just before the first transmission.
+    const auto lead = std::min<qint64>(ms, 1000);
+    audio.sync(*start + ms - lead, false);
     button->click();
-    QCOMPARE(label->text(), "Transcribing…");
-    QTRY_VERIFY_WITH_TIMEOUT(label->text() != "Transcribing…", 90000);
+    QCOMPARE(button->text(), "Stop captions");
+    QVERIFY(!label->isHidden());
+    if (lead) {
+      QVERIFY(label->text().contains("Next transmission"));
+      QVERIFY(label->text().contains("Shift"));
+      QTRY_VERIFY_WITH_TIMEOUT(
+          label->text().startsWith("Caption ready") || !button->isChecked(),
+          90000);
+      audio.sync(*start + ms, false);
+    } else {
+      QCOMPARE(label->text(), "Transcribing…");
+      QTRY_VERIFY_WITH_TIMEOUT(label->text() != "Transcribing…", 90000);
+    }
     QVERIFY2(button->isChecked(), qPrintable(label->text()));
     QVERIFY(!playback.playing());
     const auto original = label->text();
+    QVERIFY(!original.contains("Next transmission"));
+    QVERIFY(original != "Transcribing…");
     QVERIFY(!original.isEmpty());
     audio.setOffset(500);
     audio.sync(*start + ms - 500, false);

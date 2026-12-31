@@ -91,6 +91,7 @@ Transcript::Transcript(AtcAudio& audio, QVBoxLayout* box, QPushButton* button,
             [this] { button_->setChecked(false); });
   model_ = qEnvironmentVariable("REDS_QWEN_MODEL", defaultModel());
   connect(button_, &QPushButton::toggled, this, [this](bool on) {
+    button_->setText(on ? tr("Stop captions") : tr("Transcribe"));
     if (on)
       start();
     else {
@@ -224,26 +225,36 @@ void Transcript::update() {
   const auto time =
       audio_.position() + audio_.offset() - clip.startMs - clip.correction;
   if (!audio_.covered()) {
-    show({});
+    show(tr("Waiting for audio at this playback time…"));
     return;
   }
   auto range = std::upper_bound(
       ranges_.cbegin(), ranges_.cend(), time,
       [](qint64 t, const Transmission& r) { return t < r.end; });
-  if (range == ranges_.cend() || range->begin > time + 10000) {
+  if (range == ranges_.cend()) {
     if (cancel_) *cancel_ = true;
-    show({});
+    show(tr("No more transmissions detected in this recording."));
     return;
   }
   const auto current = range->begin;
   windows_.removeIf(
       [current](auto it) { return std::abs(it.key() - current) > 30000; });
   auto it = windows_.constFind(current);
-  if (time < current)
-    show({});
-  else if (it == windows_.cend())
+  if (time < current) {
+    const auto waitMs = current - time;
+    const bool prefetch = waitMs <= 10000;
+    auto status = prefetch ? tr("Transcribing…") : tr("Captions on");
+    if (it != windows_.cend()) status = tr("Caption ready");
+    show(tr("%1 · Next transmission in %2 s\nTap Shift to play or pause.")
+             .arg(status)
+             .arg((waitMs + 999) / 1000));
+    if (!prefetch) {
+      if (cancel_) *cancel_ = true;
+      return;
+    }
+  } else if (it == windows_.cend()) {
     show(tr("Transcribing…"));
-  else {
+  } else {
     QString text;
     QStringList details;
     for (const auto& segment : it.value()) {
@@ -267,7 +278,10 @@ void Transcript::update() {
         break;
       }
     }
-    show(text, details.join('\n').replace('_', ' '));
+    if (text.trimmed().isEmpty())
+      show(tr("[unintelligible]"));
+    else
+      show(text, details.join('\n').replace('_', ' '));
   }
   // Spend spare playback time on consecutive upcoming transmissions.
   while (range != ranges_.cend() && windows_.contains(range->begin)) ++range;
