@@ -27,6 +27,7 @@ struct Context {
   QStringList coordinationFixes;
   QStringList radioNames;
   QStringList previousFields;
+  QString checkIn;
   double memoryWeight{};
   QString mount, selectedTcp;
   QStringList feedTcps;

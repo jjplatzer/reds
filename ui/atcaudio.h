@@ -8,10 +8,12 @@
 #include <QObject>
 #include <QTimer>
 #include <QUrl>
+#include <memory>
 #include <optional>
 
 namespace stars::ui {
 class Playback;
+struct CaptionCache;
 
 struct WaveLevel {
   qint16 low{}, high{};
@@ -27,6 +29,8 @@ struct AtcClip {
   QString error;
   int correction{};
   bool aligned{};
+  // UI-thread cache follows this recording across dialog reopenings.
+  mutable std::shared_ptr<CaptionCache> captions{};
   bool covers(qint64 ms) const;
   static std::optional<qint64> start(const QString& path);
   static AtcClip decode(const QString& path);

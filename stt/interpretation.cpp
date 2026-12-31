@@ -269,6 +269,31 @@ QList<Word> normalize(const QString& raw) {
     }
     out.append(w);
   }
+  // Keep the original offsets for confidence masking and display. Only
+  // normalize a command followed by an altitude, never a noun like
+  // "rate of descent" or a standalone "descend to".
+  static const QRegularExpression boundary(R"([,.;])");
+  for (qsizetype i = 0; i + 3 < out.size(); ++i) {
+    auto& verb = out[i];
+    auto& link = out[i + 1];
+    if ((verb.text != "DESCENT" && verb.text != "DESCEND") ||
+        (link.text != "TO" && link.text != "AND") ||
+        out[i + 2].text != "MAINTAIN")
+      continue;
+    const auto& target = out[i + 3].text;
+    if (!target.front().isDigit() && target != "FL" && target != "FLIGHT")
+      continue;
+    if (i > 0) {
+      const auto& prior = out[i - 1];
+      if (!prior.text.back().isDigit() && prior.text != "HEAVY" &&
+          prior.text != "AND" && prior.text != "NOW" &&
+          !boundary.match(raw.mid(prior.end, verb.begin - prior.end))
+               .hasMatch())
+        continue;
+    }
+    verb.text = "DESCEND";
+    link.text = "AND";
+  }
   return out;
 }
 
@@ -392,6 +417,28 @@ QString Interpretation::displayText(const QString& raw,
   // span makes its position uncertain, so leave that part alone.
   for (auto it = fields.crbegin(); it != fields.crend(); ++it) {
     if (it->superseded || it->flags.contains("weak_audio")) continue;
+    if ((it->kind == Kind::Altitude || it->kind == Kind::Level) &&
+        it->action == "DESCEND AND MAINTAIN" &&
+        it->evidence.contains("normalized phrase")) {
+      const auto prefix = raw.left(it->end).simplified();
+      if (gated != raw && !gated.startsWith(prefix)) continue;
+      const auto start =
+          gated == raw
+              ? it->begin
+              : prefix.size() -
+                    raw.mid(it->begin, it->end - it->begin).simplified().size();
+      static const QRegularExpression cue(
+          R"(descen[dt]\s+(?:to|and)\s+maintain\b)",
+          QRegularExpression::CaseInsensitiveOption);
+      const auto match =
+          cue.match(display, start, QRegularExpression::NormalMatch,
+                    QRegularExpression::AnchorAtOffsetMatchOption);
+      if (match.hasMatch()) {
+        auto phrase = QStringLiteral("descend and maintain");
+        if (display[start].isUpper()) phrase[0] = 'D';
+        display.replace(start, match.capturedLength(), phrase);
+      }
+    }
     const bool call =
         it->kind == Kind::Callsign && !replacementCallsign.isEmpty();
     if (!call && it->fixBegin < 0) continue;
@@ -630,7 +677,7 @@ Interpretation interpret(const QString& raw, const Context& context,
       R"((?<turn>(?:TURN )?(?:LEFT|RIGHT)(?: TO)? )?(?:FLY )?HEADING (?:IS )?(?<heading>\d{1,3})(?!\.)|)"
       R"((?:RUNWAY|INTERCEPT(?= \d{1,2}(?: LEFT| RIGHT| CENTER| [LCR])? LOCALIZER\b)) (?<runway>\d{1,2})(?: ?(?<side>LEFT|RIGHT|CENTER|L|R|C))?|)"
       R"((?<clear>(?<!NOT )CLEARED (?:FOR )?(?:THE )?)?(?<approach>ILS|RNAV|VISUAL|VOR|LOC|GPS|LDA)(?: GPS| DME)?(?: [XYZ])?(?= (?:APPROACH|RUNWAY)\b)|)"
-      R"((?<fixcue>(?:AND|AT)(?= [A-Z]{3,12}(?: UH+| I M| AT)? MAINTAIN(?:ING)?(?: THE)? \d)|DIRECT|VIA|CROSS(?: AT)?|MILES FROM|AFTER PASSING|AFTER|KNOTS TO|DEPART(?= [A-Z]{3,12} HEADING)) (?!RUNWAY\b|SID\b|STAR\b)(?<fix>(?:(?:(?<=CROSS )|(?<=CROSS AT ))[A-Z]{3,12} (?!VOR\b|MAINTAIN\b|HEADING\b|SQUAWK\b|RUNWAY\b|SPEED\b|ALTIMETER\b)[A-Z]{3,12}(?= AT\b| \d{4,5}\b)|[A-Z]{3,12}))(?: VOR(?= AT))?|)"
+      R"((?<fixcue>(?:OVER|PASSING)(?! (?:HEADING|MAINTAIN|DESCEND|CLIMB|CONTACT|SQUAWK|SPEED|RUNWAY|ALTIMETER|FLIGHT|DIRECT)\b)|(?:AND|AT)(?= [A-Z]{3,12}(?: UH+| I M| AT)? MAINTAIN(?:ING)?(?: THE)? \d)|DIRECT|VIA|CROSS(?: AT)?|MILES FROM|AFTER PASSING|AFTER|KNOTS TO|DEPART(?= [A-Z]{3,12} HEADING)) (?!RUNWAY\b|SID\b|STAR\b)(?<fix>(?:(?:(?<=CROSS )|(?<=CROSS AT ))[A-Z]{3,12} (?!VOR\b|MAINTAIN\b|HEADING\b|SQUAWK\b|RUNWAY\b|SPEED\b|ALTIMETER\b)[A-Z]{3,12}(?= AT\b| \d{4,5}\b)|[A-Z]{3,12}))(?: VOR(?= AT))?|)"
       R"((?<radio>CHANGE TO MY FREQUENCY|DEPARTURE FREQUENCY|CONTACT|MONITOR) (?:(?!UNINTELLIGIBLE\b|HEADING\b|MAINTAIN\b|SQUAWK\b)[A-Z]+ ){0,4}(?<frequency>\d{3,4}\.\d{1,3})|)"
       R"(SQUAWK (?:CODE )?(?<squawk>\d{4})(?!\.)(?<ident> AND IDENT)?|ALTIMETER (?<altimeter>\d{4}|\d{2}\.\d{2})|)"
       R"((?<instruction>(?:DESCEND|CLIMB) (?:AND MAINTAIN|MAINTAINING|MAINTAIN|TO REACH|TO LEAVE|TO)|MAINTAIN|CRUISE|AT OR ABOVE|AT OR BELOW|(?<crossing>AT))(?= (?:\d|FL))|)"
@@ -723,7 +770,8 @@ Interpretation interpret(const QString& raw, const Context& context,
                  })) {
         evidence = "CIFP";
         spellFix = true;
-      } else if (action == "AND" || action == "AT") {
+      } else if (action == "AND" || action == "AT" || action == "OVER" ||
+                 action == "PASSING") {
         // These weak cues alone do not establish that a word is a fix.
         continue;
       }
@@ -816,6 +864,10 @@ Interpretation interpret(const QString& raw, const Context& context,
             instruction.isEmpty() ? start : instruction_start, m.capturedEnd());
     if (kind == Kind::Level && value.toInt() < 180 && context.usAirspace())
       field.flags.append("low_us_flight_level");
+    if (context.allowDisplayCorrections && action == "DESCEND AND MAINTAIN" &&
+        !raw.mid(field.begin, field.end - field.begin)
+             .startsWith("descend and maintain", Qt::CaseInsensitive))
+      field.evidence.append("normalized phrase");
     if (spellFix && context.allowDisplayCorrections) {
       const auto index = std::lower_bound(starts.begin(), starts.end(),
                                           m.capturedStart("fix")) -
@@ -832,7 +884,7 @@ Interpretation interpret(const QString& raw, const Context& context,
   if (correcting) result.flags.append("unfinished_correction");
   // Keep failed recognition visible for review without inventing a value.
   static const QRegularExpression cue(
-      R"(\b(?:HEADING|MAINTAIN|SQUAWK|CONTACT|RUNWAY|SPEED|ALTIMETER|DIRECT|MONITOR|FLIGHT LEVEL)\b)");
+      R"(\b(?:HEADING|MAINTAIN|SQUAWK|CONTACT|RUNWAY|SPEED(?! (?:(?:IS|AT) )?(?:OUR|YOUR) DISCRETION\b)|ALTIMETER|DIRECT|MONITOR|FLIGHT LEVEL)\b)");
   auto cues = cue.globalMatch(text);
   while (cues.hasNext()) {
     const auto offset = cues.next().capturedStart();

@@ -97,6 +97,9 @@ Result Engine::decode(const QString& model, const QByteArray& pcm, int rate,
       if (pass.segments.size() == 1) {
         const auto& s = pass.segments.front();
         other = caption(s.raw, s.interpretation, s.tokens);
+        for (const auto& alternative : s.radioAlternatives)
+          if (!segment.radioAlternatives.contains(alternative))
+            segment.radioAlternatives.append(alternative);
       }
     }
     slower.append(other);
