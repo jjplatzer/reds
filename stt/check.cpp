@@ -6,10 +6,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QStandardPaths>
 #include <cstdio>
 
 #include "reranker.h"
+#include "util/resources.h"
 
 namespace {
 using namespace stars::stt;
@@ -46,9 +46,7 @@ bool readContext(const QFileInfo& clip, Context& context) {
     plane.track = row["track"].toDouble(-1);
   }
   context.aircraft = tracks.values();
-  loadLocalData(context, QStandardPaths::writableLocation(
-                             QStandardPaths::AppDataLocation) +
-                             "/feeds.jsonl");
+  loadLocalData(context, stars::util::feedCataloguePath());
   return true;
 }
 

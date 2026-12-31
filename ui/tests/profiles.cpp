@@ -55,6 +55,7 @@
 #include "stt/engine.h"
 #include "theme.h"
 #include "transcript.h"
+#include "util/resources.h"
 #include "window.h"
 
 using namespace stars::ui;
@@ -366,6 +367,31 @@ class ProfileUiTest : public QObject {
     QVERIFY(!audio.preparing());
     QVERIFY(audio.title().isEmpty());
   }
+  void bundledCommunicationsCatalogue() {
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QWidget window;
+    addCommunicationsSearch(new QVBoxLayout(&window),
+                            stars::util::feedCataloguePath(directory.path()));
+    auto* search = window.findChild<QLineEdit*>("communicationsSearch");
+    auto* list = window.findChild<QListView*>("feedList");
+    QVERIFY(search && list);
+    search->setText("JFK Final 132.400");
+    auto* model = list->model();
+    QTRY_COMPARE(model->rowCount(), 2);
+    QSet<QString> mounts;
+    for (int i = 0; i < model->rowCount(); ++i)
+      mounts.insert(model->index(i, 0).data(Qt::UserRole).toString());
+    QCOMPARE(mounts,
+             (QSet<QString>{"kjfk_bw_app_final", "kjfk_118_app_final"}));
+
+    QFile local(directory.filePath("feeds.jsonl"));
+    QVERIFY(local.open(QIODevice::WriteOnly));
+    local.close();
+    QCOMPARE(stars::util::feedCataloguePath(directory.path()),
+             local.fileName());
+  }
+
   void communicationsSearch() {
     QTemporaryDir directory;
     QFile file(directory.filePath("feeds.jsonl"));

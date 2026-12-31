@@ -1,0 +1,914 @@
+{"icao":"PANC","mount_id":"panc3_del_gnd_app","title":"PANC Del/Gnd/App","frequencies":[{"title":"Anchorage Approach/Dep (046-205 deg)","frequency":"126.400"},{"title":"Anchorage Approach/Dep (206-249 deg)","frequency":"123.800"},{"title":"Anchorage Approach/Dep (250-330 deg <=1500')","frequency":"119.100"},{"title":"Anchorage Approach/Dep (250-330 deg >1500')","frequency":"118.600"},{"title":"Anchorage Approach/Dep (331-045 deg <=2500')","frequency":"119.100"},{"title":"Anchorage Clearance","frequency":"119.400"},{"title":"Anchorage Ground","frequency":"121.900"}]}
+{"icao":"PANC","mount_id":"panc3_twr","title":"PANC Tower","frequencies":[{"title":"Anchorage Tower","frequency":"118.300"}]}
+{"icao":"PANC","mount_id":"panc3_zan","title":"ZAN Anchorage Center (Misc)","frequencies":[{"title":"Anchorage Center (Anchorage High/Low)","frequency":"132.300"},{"title":"Anchorage Center (Big Lake RCAG High/Low)","frequency":"133.700"},{"title":"Anchorage Center (Johnstone Point RCAG High/Low)","frequency":"119.300"},{"title":"Anchorage Center (Kenai RCAG High/Low)","frequency":"119.700"},{"title":"Anchorage Center (Kenai RCAG High/Low)","frequency":"123.900"},{"title":"Anchorage Center (Kenai RCAG High/Low)","frequency":"125.700"},{"title":"Anchorage Center (Middleton Island RCAG Low)","frequency":"133.600"},{"title":"Anchorage Center (Sparrevohn RCAG High)","frequency":"134.300"},{"title":"Anchorage Center (Talkeetna RCAG High/Low)","frequency":"125.550"}]}
+{"icao":"PAMR","mount_id":"pamr2_area_ctaf","title":"Anchorage Area CTAF 122.9","frequencies":[{"title":"Anchorage Area CTAF","frequency":"122.900"}]}
+{"icao":"PAMR","mount_id":"pamr2_gnd","title":"PAMR Ground","frequencies":[{"title":"Merrill Ground","frequency":"121.700"}]}
+{"icao":"PAMR","mount_id":"pamr2_twr","title":"PAMR Tower","frequencies":[{"title":"Merrill Tower","frequency":"126.000"}]}
+{"icao":"PAMR","mount_id":"pamr2_twr2","title":"PAMR Tower (Backup)","frequencies":[{"title":"Merrill Tower (Backup)","frequency":"127.550"}]}
+{"icao":"PAED","mount_id":"pamr2_paed_twr","title":"PAED Tower","frequencies":[{"title":"Elmendorf Tower","frequency":"127.200"}]}
+{"icao":"PALH","mount_id":"panc3_palh","title":"PALH Tower","frequencies":[{"title":"Lake Hood Tower","frequency":"126.800"}]}
+{"icao":"KATL","mount_id":"kryy1_atlapp_121000","title":"Atlanta Approach (NW Satellite)","frequencies":[{"title":"Atlanta Approach (North Satellite)","frequency":"121.000"}]}
+{"icao":"KATL","mount_id":"kryy1_atlapp_128000","title":"Atlanta Approach (TAR NW) #1","frequencies":[{"title":"Atlanta Approach (TAR North)","frequency":"128.000"}]}
+{"icao":"KATL","mount_id":"katl_atis_arr","title":"KATL ATIS (Arrival)","frequencies":[{"title":"Atlanta Arrival ATIS","frequency":"119.650"}]}
+{"icao":"KATL","mount_id":"katl_atis_dep","title":"KATL ATIS (Departure)","frequencies":[{"title":"Atlanta Departure ATIS","frequency":"125.550"}]}
+{"icao":"KATL","mount_id":"katl_del","title":"KATL Clearance Delivery","frequencies":[{"title":"Atlanta Clearance Delivery","frequency":"118.100"}]}
+{"icao":"KATL","mount_id":"katl_dep_n","title":"KATL Departure (North)","frequencies":[{"title":"Atlanta Departure (North)","frequency":"133.475"}]}
+{"icao":"KATL","mount_id":"katl_dep_s","title":"KATL Departure (South)","frequencies":[{"title":"Atlanta Departure","frequency":"125.650"}]}
+{"icao":"KATL","mount_id":"katl_app_fin_v","title":"KATL Final Approach 26R/8L","frequencies":[{"title":"Atlanta Approach (Final Approach Rwy 26R/8L)","frequency":"127.250"}]}
+{"icao":"KATL","mount_id":"katl_app_fin_o","title":"KATL Final Approach 27L/9R","frequencies":[{"title":"Atlanta Approach (Final Approach 27L/9R)","frequency":"124.600"}]}
+{"icao":"KATL","mount_id":"katl_app_fin_a","title":"KATL Final Approach 28/10","frequencies":[{"title":"Atlanta Approach (Final Approach Rwy 28/10)","frequency":"135.375"}]}
+{"icao":"KATL","mount_id":"katl_gnd","title":"KATL Ground","frequencies":[{"title":"Atlanta Ground (Rwy 10/28)","frequency":"121.650"},{"title":"Atlanta Ground (Rwy 8/26)","frequency":"121.900"},{"title":"Atlanta Ground (Rwy 9/27)","frequency":"121.750"}]}
+{"icao":"KATL","mount_id":"katl_gnd_1028","title":"KATL Ground (Rwy 10/28)","frequencies":[{"title":"Atlanta Ground (Rwy 10/28)","frequency":"121.650"}]}
+{"icao":"KATL","mount_id":"katl_gnd_0826","title":"KATL Ground (Rwys 8/26)","frequencies":[{"title":"Atlanta Ground (Rwys 8/26)","frequency":"121.900"}]}
+{"icao":"KATL","mount_id":"katl_gnd_0927","title":"KATL Ground (Rwys 9/27)","frequencies":[{"title":"Atlanta Ground (Rwys 9/27)","frequency":"121.750"}]}
+{"icao":"KATL","mount_id":"katl_ramp","title":"KATL Ramp","frequencies":[{"title":"Ramp","frequency":"128.975"},{"title":"Ramp","frequency":"131.875"},{"title":"Ramp 1","frequency":"131.450"},{"title":"Ramp 2","frequency":"131.850"},{"title":"Ramp 3","frequency":"129.275"},{"title":"Ramp 4","frequency":"130.075"},{"title":"Ramp 5","frequency":"129.375"},{"title":"Ramp 6","frequency":"131.375"}]}
+{"icao":"KATL","mount_id":"katl_twr","title":"KATL Tower","frequencies":[{"title":"Atlanta Tower (Rwy 10/28)","frequency":"119.500"},{"title":"Atlanta Tower (Rwy 8L/26R)","frequency":"119.100"},{"title":"Atlanta Tower (Rwy 8R/26L)","frequency":"125.325"},{"title":"Atlanta Tower (Rwy 9L/27R)","frequency":"123.850"},{"title":"Atlanta Tower (Rwy 9R/27L)","frequency":"119.300"}]}
+{"icao":"KATL","mount_id":"katl_twr_1028","title":"KATL Tower (Rwy 10/28)","frequencies":[{"title":"Atlanta Tower (Runway 10/28)","frequency":"119.500"}]}
+{"icao":"KATL","mount_id":"katl_twr_08l26r","title":"KATL Tower (Rwy 8L/26R)","frequencies":[{"title":"Atlanta Tower (Runway 08L/26R)","frequency":"119.100"}]}
+{"icao":"KATL","mount_id":"katl_twr_08r26l","title":"KATL Tower (Rwy 8R/26L)","frequencies":[{"title":"Atlanta Tower (Runway 08R/26L)","frequency":"125.325"}]}
+{"icao":"KATL","mount_id":"katl_twr_08","title":"KATL Tower (Rwy 8R/8L/26L/26R)","frequencies":[{"title":"Atlanta Tower (Runway 08L/26R)","frequency":"119.100"},{"title":"Atlanta Tower (Rwy 8R/26L)","frequency":"125.325"}]}
+{"icao":"KATL","mount_id":"katl_twr_09l27r","title":"KATL Tower (Rwy 9L/27R)","frequencies":[{"title":"Atlanta Tower (Runway 09L/27R)","frequency":"123.850"}]}
+{"icao":"KATL","mount_id":"katl_twr_09r27l","title":"KATL Tower (Rwy 9R/27L)","frequencies":[{"title":"Atlanta Tower (Runway 09R/27L)","frequency":"119.300"}]}
+{"icao":"KATL","mount_id":"katl_twr_09","title":"KATL Tower (Rwy 9R/9L/27L/27R)","frequencies":[{"title":"Atlanta Tower (Runway 09L/27R)","frequency":"123.850"},{"title":"Atlanta Tower (Runway 09R/27L)","frequency":"119.300"}]}
+{"icao":"KATL","mount_id":"katl_tmu","title":"KATL Traffic Management","frequencies":[{"title":"Atlanta Traffic Management","frequency":"118.700"}]}
+{"icao":"KATL","mount_id":"katl_ztl22","title":"ZTL Atlanta Center (Macon High)","frequencies":[{"title":"Atlanta Center (Sector 22 Macon High)","frequency":"119.375"}]}
+{"icao":"KATL","mount_id":"ztl09","title":"ZTL Atlanta Center (Sector 09)","frequencies":[{"title":"Altanta Center (Sector 09 TIROE Low)","frequency":"120.450"}]}
+{"icao":"KATL","mount_id":"kgvl1_ztl18","title":"ZTL Atlanta Center (Sector 18)","frequencies":[{"title":"Atlanta Center (Sector 18 Commerce Ultra Low)","frequency":"134.800"}]}
+{"icao":"KCSG","mount_id":"kcsg1_app","title":"Atlanta Approach/Departure (CSG Area)","frequencies":[{"title":"Atlanta Approach/Departure","frequency":"125.500"},{"title":"Atlanta Approach/Departure","frequency":"126.550"}]}
+{"icao":"KCSG","mount_id":"kcsg1_ztl_120450","title":"Atlanta Center (Sector 09 Low)","frequencies":[{"title":"Atlanta Center (Sector 09 TIROE Low)","frequency":"120.450"}]}
+{"icao":"KCSG","mount_id":"kcsg1_ztl_125575","title":"Atlanta Center (Sector 10 High)","frequencies":[{"title":"Atlanta Center (Sector 10 LaGrange High)","frequency":"125.575"}]}
+{"icao":"KCSG","mount_id":"kcsg1_guard","title":"KCSG Area Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KCSG","mount_id":"kcsg1_gnd","title":"KCSG Ground","frequencies":[{"title":"Columbus Ground","frequency":"121.900"}]}
+{"icao":"KCSG","mount_id":"kcsg1_gnd_twr","title":"KCSG Ground/Tower","frequencies":[{"title":"Columbus Ground","frequency":"121.900"},{"title":"Columbus Tower","frequency":"120.100"}]}
+{"icao":"KCSG","mount_id":"kcsg1_twr","title":"KCSG Tower","frequencies":[{"title":"Columbus Tower","frequency":"120.100"}]}
+{"icao":"KLZU","mount_id":"klzu4_app","title":"Atlanta App/Dep (SAT-P)","frequencies":[{"title":"Atlanta Approach/Departure (SAT-P)","frequency":"126.975"}]}
+{"icao":"KLZU","mount_id":"klzu5_gnd","title":"KLZU Ground","frequencies":[{"title":"Gwinnett Ground","frequency":"121.800"}]}
+{"icao":"KLZU","mount_id":"klzu4_twr","title":"KLZU Tower #1","frequencies":[{"title":"Gwinnett Tower","frequency":"124.100"}]}
+{"icao":"KLZU","mount_id":"klzu5_twr","title":"KLZU Tower #2","frequencies":[{"title":"Gwinnett Tower","frequency":"124.100"}]}
+{"icao":"KPDK","mount_id":"klzu4_app","title":"Atlanta App/Dep (SAT-P)","frequencies":[{"title":"Atlanta Approach/Departure (SAT-P)","frequency":"126.975"}]}
+{"icao":"KPDK","mount_id":"kpdk2_guard","title":"KPDK Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KPDK","mount_id":"kpdk2_gnd","title":"KPDK Ground","frequencies":[{"title":"Peachtree Ground","frequency":"121.600"}]}
+{"icao":"KPDK","mount_id":"kpdk2_twr","title":"KPDK Tower #1","frequencies":[{"title":"Peachtree Tower","frequency":"120.900"}]}
+{"icao":"KMGE","mount_id":"kryy1_atlapp_121000","title":"Atlanta Approach (N. Sat)","frequencies":[{"title":"Atlanta Approach (North Satellite)","frequency":"121.000"}]}
+{"icao":"KAHN","mount_id":"kahn","title":"KAHN Tower","frequencies":[{"title":"Athens Tower","frequency":"126.300"}]}
+{"icao":"KFTY","mount_id":"kryy1_atlapp_121000","title":"Atlanta Approach (N. Sat)","frequencies":[{"title":"Atlanta Approach (North Satellite)","frequency":"121.000"}]}
+{"icao":"KFTY","mount_id":"kfty","title":"KFTY Ground/Tower","frequencies":[{"title":"County Ground","frequency":"121.700"},{"title":"County Tower","frequency":"118.450"}]}
+{"icao":"KRYY","mount_id":"kryy1_atlapp_121000","title":"Atlanta Approach (N. Sat)","frequencies":[{"title":"Atlanta Approach (North Satellite)","frequency":"121.000"}]}
+{"icao":"KRYY","mount_id":"kryy3_twr","title":"KRYY Tower","frequencies":[{"title":"Mc Collum Tower","frequency":"125.900"}]}
+{"icao":"KBOS","mount_id":"kbos1_app_north","title":"Boston App/Dep (North/High)","frequencies":[{"title":"Boston Approach (Rockport Sector, North)","frequency":"118.250"}]}
+{"icao":"KBOS","mount_id":"kbos1_app_south","title":"Boston App/Dep (South)","frequencies":[{"title":"Boston Approach (Plymouth Sector, South)","frequency":"120.600"}]}
+{"icao":"KBOS","mount_id":"kbos1_app_fin1","title":"Boston Approach (Final Vector)","frequencies":[{"title":"Boston Approach (Final One)","frequency":"126.500"}]}
+{"icao":"KBOS","mount_id":"kbos1_dep_133000","title":"Boston Departure (Initial)","frequencies":[{"title":"Boston Initial Departure (ID)","frequency":"133.000"}]}
+{"icao":"KBOS","mount_id":"kbos_murp_fs","title":"Boston Flight Watch (FSS)","frequencies":[{"title":"Flight Service/Flight Watch","frequency":"122.200"}]}
+{"icao":"KBOS","mount_id":"kbos1_atis","title":"KBOS ATIS","frequencies":[{"title":"Boston ATIS","frequency":"135.000"}]}
+{"icao":"KBOS","mount_id":"kbos1_del","title":"KBOS Clearance Delivery","frequencies":[{"title":"Boston Clearance Delivery","frequency":"121.650"}]}
+{"icao":"KBOS","mount_id":"kbos1_gate","title":"KBOS Gate","frequencies":[{"title":"Boston Gate Control","frequency":"134.050"}]}
+{"icao":"KBOS","mount_id":"kbos1_gnd_121900","title":"KBOS Ground","frequencies":[{"title":"Boston Ground","frequency":"121.900"}]}
+{"icao":"KBOS","mount_id":"kbos1_massportgate","title":"KBOS Massport Gate","frequencies":[{"title":"Massport Gate Control","frequency":"131.100"}]}
+{"icao":"KBOS","mount_id":"kbos1_twr","title":"KBOS Tower","frequencies":[{"title":"Boston Tower (East)","frequency":"132.225"},{"title":"Boston Tower (West)","frequency":"128.800"}]}
+{"icao":"KBOS","mount_id":"kbos1_twr_132225","title":"KBOS Tower (East)","frequencies":[{"title":"Boston Tower (East)","frequency":"132.225"}]}
+{"icao":"KBOS","mount_id":"kbos1_twr_heli","title":"KBOS Tower (Heli/Skyways)","frequencies":[{"title":"Boston Tower (Skyways)","frequency":"124.725"}]}
+{"icao":"KBOS","mount_id":"kbos1_twr_128800","title":"KBOS Tower (West)","frequencies":[{"title":"Boston Tower (West)","frequency":"128.800"}]}
+{"icao":"KBOS","mount_id":"kalb2_zbw_alb22","title":"ZBW Boston Center (ALB22)","frequencies":[{"title":"Boston Center (ALB 22 Sector)","frequency":"121.350"}]}
+{"icao":"KBOS","mount_id":"kgfl1_zbw_121350_128325","title":"ZBW Boston Center (ALB22/CAM39)","frequencies":[{"title":"AWACS/Backup","frequency":"133.625"},{"title":"Boston Center (ALB 22 sector)","frequency":"121.350"},{"title":"Boston Center (CAM 39 sector)","frequency":"128.325"}]}
+{"icao":"KBOS","mount_id":"kbdl2_zbw_ath_hi","title":"ZBW Boston Center (ATH38 High/CT Site)","frequencies":[{"title":"Boston Center (ATHENS38 High)","frequency":"135.325"}]}
+{"icao":"KBOS","mount_id":"kgfl1_zbw_135325","title":"ZBW Boston Center (ATH38/NY)","frequencies":[{"title":"Boston Center (ATHENS 38 Sector)","frequency":"135.325"},{"title":"Boston Center (CAM 39 Sector)","frequency":"128.325"}]}
+{"icao":"KBOS","mount_id":"zbw_bos46_nh","title":"ZBW Boston Center (BOS46 High) #1","frequencies":[{"title":"Boston Center (BOS46 High)","frequency":"126.225"}]}
+{"icao":"KBOS","mount_id":"zbw_bos46_nh_both","title":"ZBW Boston Center (BOS46 High) #2","frequencies":[{"title":"Boston Center (BOS46 High)","frequency":"118.425"},{"title":"Boston Center (BOS46 High)","frequency":"126.225"}]}
+{"icao":"KBOS","mount_id":"kbdl2_zbw_bos_hi","title":"ZBW Boston Center (BOS46 High) #2","frequencies":[{"title":"Boston Center (BOS46 High)","frequency":"118.425"},{"title":"Boston Center (BOS46 High)","frequency":"126.225"},{"title":"Boston Center (BOS46 High)","frequency":"127.975"}]}
+{"icao":"KBOS","mount_id":"kbdl2_zbw_bos_low","title":"ZBW Boston Center (BOS47 Low)","frequencies":[{"title":"Boston Center (Sector 47 BOSOX Low)","frequency":"133.425"}]}
+{"icao":"KBOS","mount_id":"zbw_can21_bos46","title":"ZBW Boston Center (CANAN21/BOS46)","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"},{"title":"ZBW Boston Center (CANAN21 Low)","frequency":"132.650"},{"title":"ZBW Boston Center (CANAN21 Low)","frequency":"371.900"}]}
+{"icao":"KBOS","mount_id":"zbw_con","title":"ZBW Boston Center (CON37)","frequencies":[{"title":"Boston Center (CON37 Sector UHF)","frequency":"269.475"},{"title":"Boston Center (CON37 sector)","frequency":"134.700"}]}
+{"icao":"KBOS","mount_id":"zbw_gdm","title":"ZBW Boston Center (GDM36)","frequencies":[{"title":"Boston Center (GDM36 Sector)","frequency":"123.750"}]}
+{"icao":"KBOS","mount_id":"zbw_gdm_nh","title":"ZBW Boston Center (GDM36) #2","frequencies":[{"title":"Boston Center (GDM36 Sector)","frequency":"123.750"}]}
+{"icao":"KBOS","mount_id":"zbw_gdm_con","title":"ZBW Boston Center (GDM36/CON37) #1","frequencies":[{"title":"Boston Center (CON37 Sector)","frequency":"134.700"},{"title":"Boston Center (GDM36 Sector)","frequency":"123.750"}]}
+{"icao":"KBOS","mount_id":"zbw20_hvn","title":"ZBW Boston Center (IGN20)","frequencies":[{"title":"Boston Center (Sector 20 Kingston High)","frequency":"125.575"}]}
+{"icao":"KBOS","mount_id":"zbw_mpv","title":"ZBW Boston Center (MPV52/PLB53) #1","frequencies":[{"title":"Boston Center (Sector 52 Montpelier Low/High)","frequency":"120.350"},{"title":"Boston Center (Sector 52 Montpelier Low/High)","frequency":"135.700"},{"title":"Boston Center (Sector 52 Montpelier Low/High)","frequency":"282.200"},{"title":"Boston Center (Sector 52 Montpelier Low/High)","frequency":"342.250"},{"title":"Boston Center (Sector 53 Plattsburgh  High)","frequency":"118.825"},{"title":"Boston Center (Sector 53 Plattsburgh  High)","frequency":"251.075"}]}
+{"icao":"KBOS","mount_id":"zbw_mpv2","title":"ZBW Boston Center (MPV52/PLB53) #2","frequencies":[{"title":"Boston Center (Sector 52 Montpelier Low/High)","frequency":"120.350"},{"title":"Boston Center (Sector 52 Montpelier Low/High)","frequency":"135.700"},{"title":"Boston Center (Sector 53 Plattsburgh  High)","frequency":"118.825"}]}
+{"icao":"KBOS","mount_id":"kbdl2_zbw_pvd_low","title":"ZBW Boston Center (PVD34 Low)","frequencies":[{"title":"Boston Center (PVD34 Low)","frequency":"124.850"}]}
+{"icao":"KBOS","mount_id":"zbw06_hvn","title":"ZBW Boston Center (PWL06)","frequencies":[{"title":"Boston Center (Sector 06 Pawling Low)","frequency":"128.100"}]}
+{"icao":"KBOS","mount_id":"zbw_remsen","title":"ZBW Boston Center (RKA10)","frequencies":[{"title":"Boston Center (Rockdale 10 Sector High FL280-600)","frequency":"124.125"}]}
+{"icao":"KBOS","mount_id":"zbw_turin","title":"ZBW Boston Center (UCA09/ART08)","frequencies":[{"title":"Boston Center (Utica 09 Sector)","frequency":"123.875"},{"title":"Boston Center (Watertown 08 Sector)","frequency":"135.250"}]}
+{"icao":"KBED","mount_id":"kbed1_app","title":"Boston App/Dep (North Sat) #1","frequencies":[{"title":"Boston Approach (North Satellites, SFC-3500')","frequency":"124.400"}]}
+{"icao":"KBED","mount_id":"kbed_murp_app","title":"Boston App/Dep (North Sat) #2","frequencies":[{"title":"Boston Approach (North Satellites, SFC-3500')","frequency":"124.400"}]}
+{"icao":"KBED","mount_id":"kbed1_atis","title":"KBED ATIS #1","frequencies":[{"title":"Hanscom ATIS","frequency":"124.600"}]}
+{"icao":"KBED","mount_id":"kbed_murp_atis2","title":"KBED ATIS #2","frequencies":[{"title":"Hanscom ATIS","frequency":"124.600"}]}
+{"icao":"KBED","mount_id":"kbed1_del","title":"KBED Clearance Delivery","frequencies":[{"title":"Hanscom Clearance Delivery","frequency":"121.850"}]}
+{"icao":"KBED","mount_id":"kbed1_del_gnd","title":"KBED Del/Gnd","frequencies":[{"title":"Hanscom Clearance Delivery","frequency":"121.850"},{"title":"Hanscom Ground","frequency":"121.700"}]}
+{"icao":"KBED","mount_id":"kbed1_gnd_twr","title":"KBED Gnd/Twr","frequencies":[{"title":"Hanscom Ground","frequency":"121.700"},{"title":"Hanscom Tower","frequency":"118.500"}]}
+{"icao":"KBED","mount_id":"kbed1_gnd","title":"KBED Ground","frequencies":[{"title":"Hanscom Ground","frequency":"121.700"}]}
+{"icao":"KBED","mount_id":"kbed1_twr","title":"KBED Tower","frequencies":[{"title":"Hanscom Tower","frequency":"118.500"}]}
+{"icao":"KMHT","mount_id":"kmht_murp_app_134750","title":"Boston App/Dep (MHT/High)","frequencies":[{"title":"Boston Approach (MHT/West Sector)","frequency":"134.750"}]}
+{"icao":"KMHT","mount_id":"kmht_murp_fitzy","title":"Boston App/Dep (MHT/Low) #2","frequencies":[{"title":"Boston Approach (Fitzy Sector)","frequency":"124.900"}]}
+{"icao":"KMHT","mount_id":"kmht_app","title":"Boston App/Dep (MHT/Low/High) #1","frequencies":[{"title":"Boston Approach (backup)","frequency":"125.825"},{"title":"Boston Approach (Fitzy Sector)","frequency":"124.900"},{"title":"Boston Approach (MHT/West Sector)","frequency":"134.750"},{"title":"Boston Approach (Tommy Sector)","frequency":"127.350"}]}
+{"icao":"KMHT","mount_id":"kmht_atis","title":"KMHT ATIS #1","frequencies":[{"title":"Manchester ATIS","frequency":"119.550"}]}
+{"icao":"KMHT","mount_id":"kmht_atis2","title":"KMHT ATIS #2","frequencies":[{"title":"Manchester ATIS","frequency":"119.550"}]}
+{"icao":"KMHT","mount_id":"kmht","title":"KMHT Del/Gnd/Twr","frequencies":[{"title":"Airport Response 01","frequency":"158.730"},{"title":"Airport Response 02","frequency":"158.340"},{"title":"Airport Response 03","frequency":"159.720"},{"title":"Manchester Clearance Delivery","frequency":"135.900"},{"title":"Manchester Ground","frequency":"121.900"},{"title":"Manchester Tower","frequency":"121.300"}]}
+{"icao":"KMHT","mount_id":"kmht2","title":"KMHT Del/Gnd/Twr/App","frequencies":[{"title":"Airport Response 01","frequency":"158.730"},{"title":"Airport Response 02","frequency":"158.340"},{"title":"Airport Response 03","frequency":"159.720"},{"title":"Boston Approach (backup)","frequency":"125.825"},{"title":"Boston Approach (Fitzy Sector)","frequency":"124.900"},{"title":"Boston Approach (MHT/West Sector)","frequency":"134.750"},{"title":"Emergency/Guard","frequency":"121.500"},{"title":"Manchester Clearance Delivery","frequency":"135.900"},{"title":"Manchester Ground","frequency":"121.900"},{"title":"Manchester Tower","frequency":"121.300"}]}
+{"icao":"KMHT","mount_id":"kmht_gnd","title":"KMHT Ground","frequencies":[{"title":"Manchester Ground","frequency":"121.900"}]}
+{"icao":"KMHT","mount_id":"kmht_murp_twr_both","title":"KMHT Tower #1","frequencies":[{"title":"Manchester Tower","frequency":"121.300"},{"title":"Manchester Tower","frequency":"135.900"}]}
+{"icao":"KASH","mount_id":"kmht_app","title":"Boston App/Dep (MHT) #1","frequencies":[{"title":"Boston Approach (backup)","frequency":"125.825"},{"title":"Boston Approach (Fitzy Sector)","frequency":"124.900"},{"title":"Boston Approach (MHT/West Sector)","frequency":"134.750"},{"title":"Boston Approach (Tommy Sector)","frequency":"127.350"}]}
+{"icao":"KASH","mount_id":"kash1_atis","title":"KASH ATIS #1","frequencies":[{"title":"Nashua ATIS","frequency":"125.100"}]}
+{"icao":"KASH","mount_id":"kash_murp_atis2","title":"KASH ATIS #2","frequencies":[{"title":"Nashua ATIS","frequency":"125.100"}]}
+{"icao":"KASH","mount_id":"kash1_gnd_twr","title":"KASH Gnd/Twr/FBO #1","frequencies":[{"title":"Infinity Aviation","frequency":"129.750"},{"title":"Nashua Ground","frequency":"121.800"},{"title":"Nashua Tower","frequency":"133.200"}]}
+{"icao":"KASH","mount_id":"kash1_gnd","title":"KASH Ground","frequencies":[{"title":"Nashua Ground","frequency":"121.800"}]}
+{"icao":"KASH","mount_id":"kash1_gnd_fbo","title":"KASH Ground/FBO #1","frequencies":[{"title":"Infinity Aviation","frequency":"129.750"},{"title":"Nashua Ground","frequency":"121.800"}]}
+{"icao":"KASH","mount_id":"kash1_guard","title":"KASH Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KASH","mount_id":"kash1_twr","title":"KASH Tower #1","frequencies":[{"title":"Nashua Tower","frequency":"133.200"}]}
+{"icao":"KASH","mount_id":"kmht_murp_kash_twr","title":"KASH Tower #3","frequencies":[{"title":"Nashua Tower","frequency":"133.200"}]}
+{"icao":"KFMH","mount_id":"kfmh1_app","title":"Boston Approach (Cape North) #1","frequencies":[{"title":"Boston Approach (Cape North Arrival)","frequency":"118.200"}]}
+{"icao":"KFMH","mount_id":"kfmh1_app2","title":"Boston Approach (OTIS Arrival)","frequencies":[{"title":"Boston Approach (OTIS Arrival)","frequency":"126.300"}]}
+{"icao":"KFMH","mount_id":"kfmh1_atis","title":"KFMH ATIS","frequencies":[{"title":"Coast Guard ATIS","frequency":"120.475"}]}
+{"icao":"KFMH","mount_id":"kfmh1_gnd","title":"KFMH Ground","frequencies":[{"title":"Coast Guard Ground","frequency":"124.150"}]}
+{"icao":"KFMH","mount_id":"kfmh1_twr","title":"KFMH Tower","frequencies":[{"title":"Coast Guard Tower","frequency":"128.425"}]}
+{"icao":"KFMH","mount_id":"kfmh1_zbw_cape","title":"ZBW Cape Sector #1","frequencies":[{"title":"Boston Center (CAPE18 Sector)","frequency":"128.750"}]}
+{"icao":"KFMH","mount_id":"kfmh1_zny_joboc","title":"ZNY JOBOC Sector","frequencies":[{"title":"New York Center (High Oceanic/JOBOC)","frequency":"125.925"}]}
+{"icao":"KHYA","mount_id":"kfmh1_app","title":"Boston Approach (Cape North) #1","frequencies":[{"title":"Boston Approach (Cape North Arrival)","frequency":"118.200"}]}
+{"icao":"KHYA","mount_id":"khya2_app","title":"Boston Approach (Cape North) #2","frequencies":[{"title":"Boston Approach/Departure (Cape North Arrival Sector)","frequency":"118.200"},{"title":"Boston Approach/Departure (Cape North Arrival Sector/Spare)","frequency":"120.125"}]}
+{"icao":"KHYA","mount_id":"khya2_atis","title":"KHYA ATIS","frequencies":[{"title":"Hyannis ATIS","frequency":"123.800"}]}
+{"icao":"KHYA","mount_id":"khya2_121500","title":"KHYA Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KHYA","mount_id":"khya2_twr","title":"KHYA Tower","frequencies":[{"title":"Hyannis Tower","frequency":"119.500"}]}
+{"icao":"KHYA","mount_id":"khya2_zbw","title":"ZBW Boston Center (ACK17)","frequencies":[{"title":"Boston Center (ACK17 Sector)","frequency":"133.450"}]}
+{"icao":"KACK","mount_id":"kack_app","title":"KACK App/Dep","frequencies":[{"title":"Boston Approach (Nantucket Sector)","frequency":"126.100"}]}
+{"icao":"KACK","mount_id":"kack_atis","title":"KACK ATIS","frequencies":[{"title":"Nantucket ATIS","frequency":"127.500"}]}
+{"icao":"KACK","mount_id":"kack_del_gnd","title":"KACK Del/Gnd/Twr","frequencies":[{"title":"Nantucket Clearance Delivery","frequency":"119.375"},{"title":"Nantucket Ground","frequency":"132.500"},{"title":"Nantucket Tower","frequency":"118.300"}]}
+{"icao":"KBVY","mount_id":"kbvy_atis","title":"KBVY ATIS","frequencies":[{"title":"Beverly ATIS","frequency":"119.200"}]}
+{"icao":"KBVY","mount_id":"kbvy_gnd","title":"KBVY Ground","frequencies":[{"title":"Beverly Ground","frequency":"121.600"}]}
+{"icao":"KBVY","mount_id":"kbvy","title":"KBVY Tower #1","frequencies":[{"title":"Beverly Tower","frequency":"125.200"}]}
+{"icao":"KBVY","mount_id":"kbvy_twr2","title":"KBVY Tower #2","frequencies":[{"title":"Beverly Tower","frequency":"125.200"}]}
+{"icao":"KLWM","mount_id":"klwm_atis","title":"KLWM ATIS","frequencies":[{"title":"Lawrence ATIS","frequency":"126.750"}]}
+{"icao":"KLWM","mount_id":"klwm_del","title":"KLWM Clearance Delivery (Night)","frequencies":[{"title":"Lawrence Clearance Delivery (after Tower closes)","frequency":"126.150"}]}
+{"icao":"KLWM","mount_id":"klwm_gnd","title":"KLWM Ground","frequencies":[{"title":"Lawrence Ground","frequency":"124.300"}]}
+{"icao":"KLWM","mount_id":"klwm","title":"KLWM Ground/Tower","frequencies":[{"title":"Eagle East Jet Service","frequency":"122.850"},{"title":"Emergency/Guard","frequency":"121.500"},{"title":"Lawrence Clearance (after hours, Boston Approach)","frequency":"126.150"},{"title":"Lawrence Ground","frequency":"124.300"},{"title":"Lawrence Tower","frequency":"119.250"},{"title":"Northeast Executive Jet","frequency":"130.600"}]}
+{"icao":"KLWM","mount_id":"klwm_twr","title":"KLWM Tower #1","frequencies":[{"title":"Lawrence Tower","frequency":"119.250"}]}
+{"icao":"KLWM","mount_id":"klwm2_murp_twr","title":"KLWM Tower #2","frequencies":[{"title":"Lawrence Tower","frequency":"119.250"}]}
+{"icao":"KPSM","mount_id":"kpsm_app","title":"Boston Approach/Departure (PSM/SFM/East)","frequencies":[{"title":"Boston Approach (PSM/East Sector backup)","frequency":"125.825"},{"title":"Boston Approach (PSM/East Sector)","frequency":"125.050"},{"title":"Portsmouth GCA","frequency":"127.050"},{"title":"Portsmouth GCA","frequency":"227.125"}]}
+{"icao":"KPSM","mount_id":"kpsm_gnd_twr","title":"KPSM Gnd/Twr","frequencies":[{"title":"Portsmouth Clearance Delivery (UHF)","frequency":"335.800"},{"title":"Portsmouth Ground","frequency":"120.950"},{"title":"Portsmouth Ground","frequency":"275.800"},{"title":"Portsmouth Tower","frequency":"128.400"},{"title":"Portsmouth Tower","frequency":"269.000"}]}
+{"icao":"KPSM","mount_id":"kpsm","title":"KPSM Gnd/Twr/App/GCA","frequencies":[{"title":"Boston Approach (PSM/East Sector backup)","frequency":"125.825"},{"title":"Boston Approach (PSM/East Sector)","frequency":"125.050"},{"title":"Portsmouth Clearance Delivery (UHF)","frequency":"335.800"},{"title":"Portsmouth GCA","frequency":"127.050"},{"title":"Portsmouth GCA","frequency":"227.125"},{"title":"Portsmouth Ground","frequency":"120.950"},{"title":"Portsmouth Ground","frequency":"275.800"},{"title":"Portsmouth Tower","frequency":"128.400"},{"title":"Portsmouth Tower","frequency":"269.000"}]}
+{"icao":"KMVY","mount_id":"kmvy_twrapp","title":"KMVY Twr/App","frequencies":[{"title":"Boston Approach (Cape/KMVY)","frequency":"133.750"},{"title":"Vineyard Tower","frequency":"121.400"}]}
+{"icao":"KOWD","mount_id":"kowd2","title":"KOWD Ground/Tower","frequencies":[{"title":"Norwood Ground","frequency":"121.800"},{"title":"Norwood Tower","frequency":"126.000"}]}
+{"icao":"KORD","mount_id":"kord1n2_app_133625","title":"Chicago Approach (10R/28C)","frequencies":[{"title":"Chicago Approach (W Arrival)","frequency":"133.625"}]}
+{"icao":"KORD","mount_id":"kord1n1_app_133625","title":"Chicago Approach (10R/28C) #2","frequencies":[{"title":"Chicago Approach (W Arrival)","frequency":"133.625"}]}
+{"icao":"KORD","mount_id":"kord1n2_app_119000","title":"Chicago Approach (27L/09R/10C Z)","frequencies":[{"title":"Chicago Approach (Z Arrival)","frequency":"119.000"}]}
+{"icao":"KORD","mount_id":"kord1n2_app_124350","title":"Chicago Approach (27R/9L) #1","frequencies":[{"title":"Chicago Approach (F Arrival)","frequency":"124.350"}]}
+{"icao":"KORD","mount_id":"kord1n1_app_124350","title":"Chicago Approach (27R/9L) #2","frequencies":[{"title":"Chicago Approach (F Arrival)","frequency":"124.350"}]}
+{"icao":"KORD","mount_id":"kord1n2_app_132175","title":"Chicago Approach (Arr/Dep Secondary) #1","frequencies":[{"title":"Chicago Approach/Departure (Secondary)","frequency":"132.175"}]}
+{"icao":"KORD","mount_id":"kord1n1_app_132175","title":"Chicago Approach (Arr/Dep Secondary) #2","frequencies":[{"title":"Chicago Approach/Departure (Secondary)","frequency":"132.175"}]}
+{"icao":"KORD","mount_id":"kord1n2_app_125700","title":"Chicago Approach (NE Feeder)","frequencies":[{"title":"Chicago Approach (NE Feeder)","frequency":"125.700"}]}
+{"icao":"KORD","mount_id":"kord1n2_app_135025","title":"Chicago Approach (NW Feeder)","frequencies":[{"title":"Chicago Approach (NW Feeder)","frequency":"135.025"}]}
+{"icao":"KORD","mount_id":"kord1s1_app_118925","title":"Chicago Approach (SE Feeder)","frequencies":[{"title":"Chicago Approach (SE Feeder)","frequency":"118.925"}]}
+{"icao":"KORD","mount_id":"kord1n2_app_135075","title":"Chicago Approach (SW Feeder)","frequencies":[{"title":"Chicago Approach (SW Feeder)","frequency":"135.075"}]}
+{"icao":"KORD","mount_id":"kord1n1_dep_125400","title":"Chicago Dep (125.4)","frequencies":[{"title":"Chicago Departure (West)","frequency":"125.400"}]}
+{"icao":"KORD","mount_id":"kord1s1_dep_128575","title":"Chicago Departure #1","frequencies":[{"title":"Chicago Departure","frequency":"128.575"}]}
+{"icao":"KORD","mount_id":"kord1n2_dep_118275","title":"Chicago Departure (NE Loop)","frequencies":[{"title":"Chicago Departure (NE Loop)","frequency":"118.275"}]}
+{"icao":"KORD","mount_id":"kord1s1_atis","title":"KORD ATIS","frequencies":[{"title":"O'Hare D-ATIS","frequency":"135.400"}]}
+{"icao":"KORD","mount_id":"kord1s1_del_ramp","title":"KORD Del/Ramp/Metering","frequencies":[{"title":"American Airlines Ramp","frequency":"131.875"},{"title":"O'Hare Clearance","frequency":"119.250"},{"title":"O'Hare Clearance Delivery","frequency":"121.600"},{"title":"O'Hare Concourse C","frequency":"128.900"},{"title":"O'Hare Concourse C","frequency":"129.075"},{"title":"O'Hare Concourse H & K","frequency":"129.675"},{"title":"O'Hare F Alley","frequency":"130.375"},{"title":"O'Hare H Alley","frequency":"128.975"},{"title":"O'Hare Ramp/Metering","frequency":"121.675"},{"title":"O'Hare Ramp/Metering (North/South)","frequency":"131.300"},{"title":"O'Hare Y Alley Concourse E & F","frequency":"130.375"}]}
+{"icao":"KORD","mount_id":"kord1s1_dep_126625","title":"KORD Dep (126.625)","frequencies":[{"title":"Chicago Departure (South)","frequency":"126.625"}]}
+{"icao":"KORD","mount_id":"kord1s1_gnd","title":"KORD Ground","frequencies":[{"title":"O'Hare Ground (between 10L/28R and 09R/27L)","frequency":"121.900"},{"title":"O'Hare Ground (North)","frequency":"124.125"},{"title":"O'Hare Ground (Outbound)","frequency":"121.750"},{"title":"O'Hare Ground (South)","frequency":"118.050"}]}
+{"icao":"KORD","mount_id":"kord1n2_gnd_in","title":"KORD Ground (Inbound) #1","frequencies":[{"title":"O'Hare Ground (Inbound)","frequency":"121.900"}]}
+{"icao":"KORD","mount_id":"kord2n_gnd_in","title":"KORD Ground (Inbound) #2","frequencies":[{"title":"O'Hare Ground (Inbound)","frequency":"121.900"}]}
+{"icao":"KORD","mount_id":"kord1n2_gnd_out","title":"KORD Ground (Outbound) #1","frequencies":[{"title":"O'Hare Ground (Outbound)","frequency":"121.750"}]}
+{"icao":"KORD","mount_id":"kord2n_gnd_out","title":"KORD Ground (Outbound) #2","frequencies":[{"title":"O'Hare Ground (Outbound)","frequency":"121.750"}]}
+{"icao":"KORD","mount_id":"kord1n2_gnd_118450","title":"KORD Ground (Spare/Active)","frequencies":[{"title":"Chicago O'Hare Ground","frequency":"118.450"}]}
+{"icao":"KORD","mount_id":"kord1n2_gnd_meter","title":"KORD Ground/Metering","frequencies":[{"title":"O'Hare Ground/Metering","frequency":"121.675"}]}
+{"icao":"KORD","mount_id":"kord1n2_twr_ctr2","title":"KORD Tower (Center 10C-28C/4R-22L)","frequencies":[{"title":"O'Hare Tower (Center 10C-28C/4R-22L)","frequency":"120.750"}]}
+{"icao":"KORD","mount_id":"kord1n1_twr_132700","title":"KORD Tower (Center 10L/28R)","frequencies":[{"title":"O'Hare Tower (Center)","frequency":"132.700"}]}
+{"icao":"KORD","mount_id":"kord1n2_twr_ctr1","title":"KORD Tower (Center 9C-27C)","frequencies":[{"title":"O'Hare Tower (Center 9C-27C)","frequency":"121.150"}]}
+{"icao":"KORD","mount_id":"kord1n2_twr_n","title":"KORD Tower (North) #1","frequencies":[{"title":"O'Hare Tower (North)","frequency":"126.900"}]}
+{"icao":"KORD","mount_id":"kord1n1_twr_126900","title":"KORD Tower (North) #2","frequencies":[{"title":"O'Hare Tower (North)","frequency":"126.900"}]}
+{"icao":"KORD","mount_id":"kord1n1_twr_120750","title":"KORD Tower (South) #2","frequencies":[{"title":"O'Hare Tower (South)","frequency":"120.750"}]}
+{"icao":"KORD","mount_id":"kord1s1_twr_n","title":"KORD Towers (North Side)","frequencies":[{"title":"O'Hare Tower (Runway 09C/27C)","frequency":"121.150"},{"title":"O'Hare Tower (Runway 09L/27R)","frequency":"128.150"},{"title":"O'Hare Tower (Runways 9R/27L 22R)","frequency":"126.900"}]}
+{"icao":"KORD","mount_id":"kord1s1_twr_s","title":"KORD Towers (South Side)","frequencies":[{"title":"O'Hare Tower (Runway 10L/28R)","frequency":"132.700"},{"title":"O'Hare Tower (Runway 10R/28L)","frequency":"133.000"},{"title":"O'Hare Tower (Runways 4R/22L 10C/28C)","frequency":"120.750"}]}
+{"icao":"KORD","mount_id":"kord1n1_zau_120125","title":"ZAU Chicago Center (44 Peotone Low)","frequencies":[{"title":"Chicago Center (44 Peotone Low)","frequency":"120.125"}]}
+{"icao":"KORD","mount_id":"kord1n1_zau_123825","title":"ZAU Chicago Center (Sector 62 Harley Low)","frequencies":[{"title":"Chicago Center (Sector 62 Harley Low)","frequency":"123.825"}]}
+{"icao":"KORD","mount_id":"zau_farmm","title":"ZAU Chicago Center (Sector 74 FARMM Low)","frequencies":[{"title":"Chicago Center (Sector 74 FARMM Low)","frequency":"133.350"}]}
+{"icao":"KORD","mount_id":"kord1s1_zau_134825","title":"ZAU Chicago Center (Sector 77 MALTA Low)","frequencies":[{"title":"Chicago Center (Sector 77 MALTA Low)","frequency":"134.825"}]}
+{"icao":"KORD","mount_id":"kord1n2_zau_cribb","title":"ZAU Chicago Center (Sector 81 CRIBB Low) #1","frequencies":[{"title":"Chicago Center (Sector 81 CRIBB Low)","frequency":"120.350"}]}
+{"icao":"KORD","mount_id":"kord1n1_zau_cribb","title":"ZAU Chicago Center (Sector 81 CRIBB Low) #2","frequencies":[{"title":"Chicago Center (Sector 81 CRIBB Low)","frequency":"120.350"}]}
+{"icao":"KORD","mount_id":"kord1n1_zau_124725","title":"ZAU Chicago Center (Sector 92 HAWKS Hi)","frequencies":[{"title":"Chicago Center (Sector 92 HAWKS Hi)","frequency":"124.725"}]}
+{"icao":"KMDW","mount_id":"kmdw1_zau44","title":"Chicago Center (Sector 44)","frequencies":[{"title":"Chicago Center (Sector 44 Peotone Low FL190-FL230)","frequency":"120.125"},{"title":"Chicago Center (Spare usually combined at ZAU44)","frequency":"132.950"}]}
+{"icao":"KMDW","mount_id":"kmdw1_atis","title":"KMDW ATIS","frequencies":[{"title":"Midway ATIS","frequency":"132.750"}]}
+{"icao":"KMDW","mount_id":"kmdw1_app_128200","title":"KMDW Chicago App/Dep (S. Sat Sector 1)","frequencies":[{"title":"Chicago Approach/Departure (South Satellite Sector 1)","frequency":"128.200"}]}
+{"icao":"KMDW","mount_id":"kmdw1_app_119350","title":"KMDW Chicago App/Dep (S. Sat Sector 2)","frequencies":[{"title":"Chicago Approach/Departure (South Satellite Sector 2)","frequency":"119.350"}]}
+{"icao":"KMDW","mount_id":"kmdw_2","title":"KMDW Chicago Approach (MDW/LOT)","frequencies":[{"title":"Chicago Approach/Departure (South Satellite Sector 1)","frequency":"128.200"},{"title":"Chicago Approach/Departure (South Satellite Sector 2)","frequency":"119.350"}]}
+{"icao":"KMDW","mount_id":"kmdw_4","title":"KMDW Clearance/Metering","frequencies":[{"title":"Midway Clearance Delivery/Metering","frequency":"124.625"}]}
+{"icao":"KMDW","mount_id":"kmdw_3","title":"KMDW Ground #1","frequencies":[{"title":"Midway Ground","frequency":"118.075"}]}
+{"icao":"KMDW","mount_id":"kmdw1_gnd","title":"KMDW Ground #2","frequencies":[{"title":"Midway Ground","frequency":"118.075"}]}
+{"icao":"KMDW","mount_id":"kmdw1_gnd_twr","title":"KMDW Ground/Tower","frequencies":[{"title":"Midway Ground","frequency":"118.075"},{"title":"Midway Tower","frequency":"135.200"}]}
+{"icao":"KMDW","mount_id":"kmdw_gnd_twr","title":"KMDW Ground/Tower","frequencies":[{"title":"Midway Ground","frequency":"118.075"},{"title":"Midway Tower","frequency":"135.200"}]}
+{"icao":"KMDW","mount_id":"kmdw_1","title":"KMDW Tower #1","frequencies":[{"title":"Midway Tower","frequency":"135.200"}]}
+{"icao":"KMDW","mount_id":"kmdw1_twr","title":"KMDW Tower #2","frequencies":[{"title":"Midway Tower","frequency":"135.200"}]}
+{"icao":"KUGN","mount_id":"kugn1_app_120550","title":"Chicago Approach (North)","frequencies":[{"title":"Chicago Approach (North)","frequency":"120.550"}]}
+{"icao":"KUGN","mount_id":"kugn1_guard","title":"KUGN Area Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KUGN","mount_id":"kugn1_atis","title":"KUGN ATIS","frequencies":[{"title":"Waukegan ATIS","frequency":"132.400"}]}
+{"icao":"KUGN","mount_id":"kugn1_fbo","title":"KUGN FBO","frequencies":[{"title":"Signature FBO","frequency":"131.850"}]}
+{"icao":"KUGN","mount_id":"kugn1_gnd","title":"KUGN Ground","frequencies":[{"title":"Waukegan Ground","frequency":"121.650"}]}
+{"icao":"KUGN","mount_id":"kugn1_gnd_twr","title":"KUGN Ground/Tower","frequencies":[{"title":"Waukegan Ground","frequency":"121.650"},{"title":"Waukegan Tower","frequency":"120.050"}]}
+{"icao":"KUGN","mount_id":"kugn1_twr","title":"KUGN Tower","frequencies":[{"title":"Waukegan Tower","frequency":"120.050"}]}
+{"icao":"KDPA","mount_id":"kdpa_atis","title":"KDPA ATIS","frequencies":[{"title":"DuPage ATIS","frequency":"132.075"}]}
+{"icao":"KDPA","mount_id":"kord_app_dpa2","title":"KDPA Chicago Approach","frequencies":[{"title":"Chicago Approach/Departure","frequency":"133.500"}]}
+{"icao":"KDPA","mount_id":"kdpa2","title":"KDPA Del/Gnd/Twr/Misc","frequencies":[{"title":"DuPage Clearance Delivery","frequency":"119.750"},{"title":"DuPage Flight Center (FBO)","frequency":"464.375"},{"title":"DuPage Ground","frequency":"121.800"},{"title":"DuPage Ground Operations","frequency":"453.225"},{"title":"DuPage Ground Operations","frequency":"469.5875"},{"title":"DuPage Ground Operations (Airport Authority)","frequency":"453.500"},{"title":"DuPage Tower","frequency":"120.900"},{"title":"DuPage UNICOM (\"Flight Center\")","frequency":"122.950"},{"title":"Flight Service Station (FSS) RCO","frequency":"122.550"}]}
+{"icao":"KARR","mount_id":"karr","title":"KARR Tower","frequencies":[{"title":"Aurora Tower","frequency":"120.600"}]}
+{"icao":"KGYY","mount_id":"kgyy_twr","title":"KGYY Tower","frequencies":[{"title":"Gary Tower","frequency":"125.600"}]}
+{"icao":"KPWK","mount_id":"kpwk2_twr","title":"KPWK Tower","frequencies":[{"title":"Executive Tower/CTAF","frequency":"119.900"}]}
+{"icao":"KCVG","mount_id":"kcvg1_atis_arr","title":"KCVG ATIS (Arrival)","frequencies":[{"title":"Cincinnati ATIS (Arrival)","frequency":"134.375"},{"title":"Cincinnati ATIS (Arrival)","frequency":"134.375"}]}
+{"icao":"KCVG","mount_id":"kcvg1_atis_dep","title":"KCVG ATIS (Departure)","frequencies":[{"title":"Cincinnati ATIS (Departure)","frequency":"135.300"},{"title":"Cincinnati ATIS (Departure)","frequency":"135.300"}]}
+{"icao":"KCVG","mount_id":"kcvg1_app_n","title":"KCVG Cincinnati Approach (North)","frequencies":[{"title":"Cincinnati Approach (North)","frequency":"123.875"}]}
+{"icao":"KCVG","mount_id":"kcvg1_app_s","title":"KCVG Cincinnati Approach (South)","frequencies":[{"title":"Cincinnati Approach (South)","frequency":"119.700"}]}
+{"icao":"KCVG","mount_id":"kcvg1_dep_e","title":"KCVG Cincinnati Departure (East)","frequencies":[{"title":"Cincinnati Departure (East)","frequency":"126.650"}]}
+{"icao":"KCVG","mount_id":"kcvg1_dep_w","title":"KCVG Cincinnati Departure (West)","frequencies":[{"title":"Cincinnati Departure (West)","frequency":"128.700"}]}
+{"icao":"KCVG","mount_id":"kcvg1_del","title":"KCVG Clearance Delivery","frequencies":[{"title":"Cincinnati Clearance Delivery","frequency":"127.175"}]}
+{"icao":"KCVG","mount_id":"kcvg1_gnd","title":"KCVG Ground","frequencies":[{"title":"Cincinnati Ground","frequency":"121.700"}]}
+{"icao":"KCVG","mount_id":"kcvg1_twr","title":"KCVG Tower","frequencies":[{"title":"Cincinnati Tower (Center)","frequency":"118.300"},{"title":"Cincinnati Tower (East)","frequency":"118.975"},{"title":"Cincinnati Tower (West)","frequency":"133.325"}]}
+{"icao":"KCVG","mount_id":"kcvg1_twr_c","title":"KCVG Tower (Center)","frequencies":[{"title":"Cincinnati Tower (Center)","frequency":"118.300"}]}
+{"icao":"KCVG","mount_id":"kcvg1_twr_e","title":"KCVG Tower (East)","frequencies":[{"title":"Cincinnati Tower (East)","frequency":"118.975"}]}
+{"icao":"KCVG","mount_id":"kcvg1_twr_w","title":"KCVG Tower (West)","frequencies":[{"title":"Cincinnati Tower (West)","frequency":"133.325"}]}
+{"icao":"KLUK","mount_id":"kluk2","title":"KLUK Twr/App/Dep","frequencies":[{"title":"Cincinnati Approach","frequency":"121.000"},{"title":"Cincinnati Departure","frequency":"128.700"},{"title":"Lunken Tower","frequency":"118.700"}]}
+{"icao":"KDEN","mount_id":"kden1_app_134850","title":"KDEN Approach (Class B North)","frequencies":[{"title":"Denver Approach (Class B North)","frequency":"134.850"}]}
+{"icao":"KDEN","mount_id":"kden1_app_fin1","title":"KDEN Approach (Final 1)","frequencies":[{"title":"Denver Approach (Final 1)","frequency":"123.850"}]}
+{"icao":"KDEN","mount_id":"kden1_app_fin2","title":"KDEN Approach (Final 2)","frequencies":[{"title":"Denver Approach (Final 2)","frequency":"120.800"}]}
+{"icao":"KDEN","mount_id":"kden1_app_fin3","title":"KDEN Approach (Final 3)","frequencies":[{"title":"Denver Approach (Final 3)","frequency":"125.750"}]}
+{"icao":"KDEN","mount_id":"kden1_app_n_arr","title":"KDEN Approach (North Arrival/Initial)","frequencies":[{"title":"Denver Approach (North Arrival)","frequency":"119.300"}]}
+{"icao":"KDEN","mount_id":"kden1_app_125125","title":"KDEN Approach (North Satellite)","frequencies":[{"title":"Denver Approach (North Satellite)","frequency":"125.125"}]}
+{"icao":"KDEN","mount_id":"kden1_app_n","title":"KDEN Approach (North)","frequencies":[{"title":"Denver Approach (North)","frequency":"124.950"}]}
+{"icao":"KDEN","mount_id":"kden1_app_s_arr","title":"KDEN Approach (South Arrival/Initial)","frequencies":[{"title":"Denver Approach (South Arrival)","frequency":"120.350"}]}
+{"icao":"KDEN","mount_id":"kden1_app_s","title":"KDEN Approach (South)","frequencies":[{"title":"Denver Approach (South)","frequency":"126.550"}]}
+{"icao":"KDEN","mount_id":"kden1_app_w","title":"KDEN Approach (West/Low)","frequencies":[{"title":"Denver Approach (West/Low)","frequency":"133.625"}]}
+{"icao":"KDEN","mount_id":"kden1_atis_arr","title":"KDEN ATIS (Arrival)","frequencies":[{"title":"Denver ATIS (Arrival)","frequency":"125.600"}]}
+{"icao":"KDEN","mount_id":"kden1_atis_dep","title":"KDEN ATIS (Departure)","frequencies":[{"title":"Denver ATIS (Departure)","frequency":"134.025"}]}
+{"icao":"KDEN","mount_id":"kden1_del","title":"KDEN Clearance Delivery","frequencies":[{"title":"Denver Clearance Delivery","frequency":"118.750"}]}
+{"icao":"KDEN","mount_id":"kden1_dep_e","title":"KDEN Departure (East)","frequencies":[{"title":"Denver Departure (East)","frequency":"128.250"}]}
+{"icao":"KDEN","mount_id":"kden1_dep_n","title":"KDEN Departure (North)","frequencies":[{"title":"Denver Departure (North)","frequency":"127.050"}]}
+{"icao":"KDEN","mount_id":"kden1_dep_s","title":"KDEN Departure (South)","frequencies":[{"title":"Denver Departure (South)","frequency":"128.450"}]}
+{"icao":"KDEN","mount_id":"kden1_dep_w","title":"KDEN Departure (West)","frequencies":[{"title":"Denver Departure (West)","frequency":"126.100"}]}
+{"icao":"KDEN","mount_id":"kden1_guard","title":"KDEN Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KDEN","mount_id":"kden1_gnd_east1","title":"KDEN Ground (East 1)","frequencies":[{"title":"Denver Ground (East)","frequency":"120.150"}]}
+{"icao":"KDEN","mount_id":"kden1_gnd_east2","title":"KDEN Ground (East 2)","frequencies":[{"title":"Denver Ground (East)","frequency":"121.850"}]}
+{"icao":"KDEN","mount_id":"kden1_gnd_west","title":"KDEN Ground (West 1)","frequencies":[{"title":"Denver Ground (West)","frequency":"121.350"}]}
+{"icao":"KDEN","mount_id":"kden1_gnd_west1","title":"KDEN Ground (West 2)","frequencies":[{"title":"Denver Ground (West 1)","frequency":"127.500"}]}
+{"icao":"KDEN","mount_id":"kden1_ramp_cargo","title":"KDEN Ramp","frequencies":[{"title":"Denver Ramp","frequency":"131.975"}]}
+{"icao":"KDEN","mount_id":"kden1_twr_west1","title":"KDEN Tower (Rwy 16/34)","frequencies":[{"title":"Denver Tower (Rwy 16/34)","frequency":"135.300"}]}
+{"icao":"KDEN","mount_id":"kden1_twr_east","title":"KDEN Tower East 17R/35L","frequencies":[{"title":"Denver Tower (East)","frequency":"124.300"}]}
+{"icao":"KDEN","mount_id":"kden1_twr_east2","title":"KDEN Tower East Rwy 16L/34R - Rwy 16R/34L","frequencies":[{"title":"KDEN Tower East Rwy 16L/34R - Rwy 16R/34L","frequency":"132.350"}]}
+{"icao":"KDEN","mount_id":"kden1_twr_west","title":"KDEN Tower West Rwy 07/25","frequencies":[{"title":"Denver Tower (West)","frequency":"128.750"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_128650","title":"ZDV Denver Center (DEN West Dep)","frequencies":[{"title":"Denver Center (Sector 06 Denver West Departure Low)","frequency":"128.650"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_132850","title":"ZDV Denver Center (Sector 05 High)","frequencies":[{"title":"Denver Center (Sector 05 Kremmling High)","frequency":"132.850"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_133950","title":"ZDV Denver Center (Sector 07 Thurman Low)","frequencies":[{"title":"Denver Center (Sector 07 Thurman Low)","frequency":"133.950"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_127025","title":"ZDV Denver Center (Sector 08 Hayes Center High)","frequencies":[{"title":"Denver Center (Sector 08 Hayes Center High)","frequency":"127.025"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_126500","title":"ZDV Denver Center (Sector 13 TOMSN Low)","frequencies":[{"title":"Denver Center (Sector 13 TOMSN Low)","frequency":"126.500"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_128325","title":"ZDV Denver Center (Sector 14 Haydon High)","frequencies":[{"title":"Denver Center (Sector 14 Haydon High)","frequency":"128.325"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_120575","title":"ZDV Denver Center (Sector 16 Denver High)","frequencies":[{"title":"Denver Center (Sector 16)","frequency":"120.575"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_127650","title":"ZDV Denver Center (Sector 17 Hill City High)","frequencies":[{"title":"Denver Center (Sector 17 Hill City High)","frequency":"127.650"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_132175","title":"ZDV Denver Center (Sector 18 Hill City UH)","frequencies":[{"title":"Denver Center (Sector 18 Hill City Ultra High)","frequency":"132.175"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_125900","title":"ZDV Denver Center (Sector 21 Cheyenne Low)","frequencies":[{"title":"Denver Center (Sector 21 Cheyenne Low)","frequency":"125.900"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_133525","title":"ZDV Denver Center (Sector 25 Blue Mesa High)","frequencies":[{"title":"Denver Center (Sector 25 Blue Mesa High)","frequency":"133.525"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_119850","title":"ZDV Denver Center (Sector 26 POWDR Low)","frequencies":[{"title":"Denver Center (Sector 26 POWDR Low)","frequency":"119.850"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_134125","title":"ZDV Denver Center (Sector 28 Lamar High)","frequencies":[{"title":"Denver Center (Sector 28 Lamar High)","frequency":"134.125"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_132225","title":"ZDV Denver Center (Sector 29 Pueblo High)","frequencies":[{"title":"Denver Center (Sector 29 Pueblo High)","frequency":"132.225"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_135400","title":"ZDV Denver Center (Sector 30 Pueblo UH)","frequencies":[{"title":"Denver Center (Sector 30 Pueblo Ultra High)","frequency":"135.400"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_128375","title":"ZDV Denver Center (Sector 41 Low)","frequencies":[{"title":"Denver Center (Sector 41)","frequency":"128.375"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_124775","title":"ZDV Denver Center (Sector 46 Ultra High)","frequencies":[{"title":"Denver Center (Sector 46)","frequency":"124.775"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_126875","title":"ZDV Denver Center (Sector 61 High)","frequencies":[{"title":"Denver Center (Sector 61 Falcon High)","frequency":"126.875"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_127075","title":"ZDV Denver Center (Sector 65 Blue Mesa UH)","frequencies":[{"title":"Denver Center (Sector 65 Blue Mesa Ultra High)","frequency":"127.075"}]}
+{"icao":"KDEN","mount_id":"kden1_zdv_124225","title":"ZDV Denver Center (Sector 67 North Platte Ultra High)","frequencies":[{"title":"Denver Center (Sector 67 North Platte Ultra High)","frequency":"124.225"}]}
+{"icao":"KAPA","mount_id":"kapa1_es_app_132750","title":"Denver App/Dep (South Satellite) #1","frequencies":[{"title":"Denver Approach/Departure (South Satellite)","frequency":"132.750"}]}
+{"icao":"KAPA","mount_id":"kapa2_app","title":"Denver App/Dep (South Satellite) #2","frequencies":[{"title":"Denver Approach/Departure","frequency":"132.750"}]}
+{"icao":"KAPA","mount_id":"kapa1_es_atis","title":"KAPA ATIS","frequencies":[{"title":"Centennial ATIS","frequency":"120.300"}]}
+{"icao":"KAPA","mount_id":"kapa1_es_del","title":"KAPA Clearance Delivery","frequencies":[{"title":"Centennial Clearance Delivery","frequency":"128.600"}]}
+{"icao":"KAPA","mount_id":"kapa2_gnd","title":"KAPA Del/Gnd","frequencies":[{"title":"Centennial Clearance Delivery","frequency":"128.600"},{"title":"Centennial Ground","frequency":"121.800"}]}
+{"icao":"KAPA","mount_id":"kapa1_es_gnd","title":"KAPA Ground","frequencies":[{"title":"Centennial Ground","frequency":"121.800"}]}
+{"icao":"KAPA","mount_id":"kapa1_es_twr1","title":"KAPA Tower (Primary) #1","frequencies":[{"title":"Centennial Tower (Primary)","frequency":"118.900"}]}
+{"icao":"KAPA","mount_id":"kapa2_twr1","title":"KAPA Tower (Primary) #2","frequencies":[{"title":"Centennial Tower","frequency":"118.900"}]}
+{"icao":"KAPA","mount_id":"kapa1_es_twr2","title":"KAPA Tower (Secondary #1) #1","frequencies":[{"title":"Centennial Tower (Rwy 17R/35L or Rwy 28)","frequency":"123.700"}]}
+{"icao":"KAPA","mount_id":"kapa2_twr2","title":"KAPA Tower (Secondary #1) #2","frequencies":[{"title":"Centennial Tower (Rwy 17R/35L or Rwy 28)","frequency":"123.700"}]}
+{"icao":"KAPA","mount_id":"kapa1_es_twr3","title":"KAPA Tower (Secondary #2) #1","frequencies":[{"title":"Centennial Tower (Rwy 17R/35L or Rwy 28)","frequency":"124.600"}]}
+{"icao":"KAPA","mount_id":"kapa2_twr3","title":"KAPA Tower (Secondary #2) #2","frequencies":[{"title":"Centennial Tower (Rwy 17R/35L or Rwy 28)","frequency":"124.600"}]}
+{"icao":"KAPA","mount_id":"kapa1_es_unicom","title":"KAPA UNICOM","frequencies":[{"title":"Centennial UNICOM","frequency":"122.950"}]}
+{"icao":"KFNL","mount_id":"kfnl3_unicom","title":"KFNL ASRI (FBO)","frequencies":[{"title":"Fort Collins ASRI (FBO)","frequency":"130.575"}]}
+{"icao":"KFNL","mount_id":"kfnl3_ground","title":"KFNL Ground","frequencies":[{"title":"Fort Collins Ground","frequency":"121.650"}]}
+{"icao":"KFNL","mount_id":"kfnl3_gnd_twr","title":"KFNL Ground/Tower","frequencies":[{"title":"Fort Collins Ground","frequency":"121.650"},{"title":"Fort Collins Tower/CTAF","frequency":"118.400"}]}
+{"icao":"KFNL","mount_id":"kfnl2","title":"KFNL Tower/CTAF","frequencies":[{"title":"Fort Collins Tower/CTAF","frequency":"118.400"}]}
+{"icao":"KPUB","mount_id":"kpub1_app","title":"KPUB App/Dep (Denver App)","frequencies":[{"title":"Denver Approach (Pueblo)","frequency":"120.100"}]}
+{"icao":"KPUB","mount_id":"kpub1_co","title":"KPUB Tiger Traffic","frequencies":[{"title":"Tiger Traffic","frequency":"123.300"}]}
+{"icao":"KPUB","mount_id":"kpub1_twr","title":"KPUB Tower","frequencies":[{"title":"Pueblo Tower","frequency":"119.100"}]}
+{"icao":"KPUB","mount_id":"kpub1_twr2","title":"KPUB Tower #2","frequencies":[{"title":"Pueblo Tower","frequency":"123.675"}]}
+{"icao":"KBJC","mount_id":"kbjc3","title":"KBJC Ground/Tower","frequencies":[{"title":"Metro Ground","frequency":"121.700"},{"title":"Metro Tower","frequency":"118.600"},{"title":"Metro Tower","frequency":"123.950"}]}
+{"icao":"KGJT","mount_id":"kgjt_app_zdv","title":"KGJT Denver App/Center","frequencies":[{"title":"Denver Approach","frequency":"119.700"},{"title":"Denver Center (Sector 11 Grand Junction Low)","frequency":"134.500"}]}
+{"icao":"KGJT","mount_id":"kgjt_gnd_twr","title":"KGJT Gnd/Twr","frequencies":[{"title":"Grand Junction Ground","frequency":"121.700"},{"title":"Grand Junction Tower","frequency":"118.100"}]}
+{"icao":"KGJT","mount_id":"kgjt","title":"KGJT Gnd/Twr/App/ZDV","frequencies":[{"title":"Denver Approach","frequency":"119.700"},{"title":"Denver Center (Sector 11 Grand Junction Low)","frequency":"134.500"},{"title":"Grand Junction Ground","frequency":"121.700"},{"title":"Grand Junction Tower","frequency":"118.100"}]}
+{"icao":"KCFO","mount_id":"kden1_kcfo_atis_119025","title":"KCFO ATIS","frequencies":[{"title":"Space Port ATIS","frequency":"119.025"}]}
+{"icao":"KCFO","mount_id":"kden1_kcfo_gnd_124700","title":"KCFO Ground","frequencies":[{"title":"Space Port Ground","frequency":"124.700"}]}
+{"icao":"KCFO","mount_id":"kden1_kcfo_twr_120200","title":"KCFO Tower","frequencies":[{"title":"Space Port Tower","frequency":"120.200"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_121300","title":"Houston Approach (Far East)","frequencies":[{"title":"Houston Approach (Far East)","frequency":"121.300"}]}
+{"icao":"KIAH","mount_id":"kiah3_app_134300","title":"Houston Approach (Far NW Satellite)","frequencies":[{"title":"Houston Approach (Far NW Satellite)","frequency":"134.300"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_124225","title":"Houston Approach (Far West)","frequencies":[{"title":"Houston Approach (Far West Satellite)","frequency":"124.225"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_119100","title":"Houston Approach (Final 8L/26R)","frequencies":[{"title":"Houston Approach (Final 8L/26R)","frequency":"119.100"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_120650","title":"Houston Approach (Final 8R/26L)","frequencies":[{"title":"Houston Approach (Final 8R/26L)","frequency":"120.650"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_134000","title":"Houston Approach (Final 9/27)","frequencies":[{"title":"Houston Approach (Final 9/27)","frequency":"134.000"}]}
+{"icao":"KIAH","mount_id":"kiah3_app_133050","title":"Houston Approach (Final KHOU/KEFD)","frequencies":[{"title":"Houston Approach (Final KHOU/KEFD)","frequency":"133.050"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_120050","title":"Houston Approach (NE)","frequencies":[{"title":"Houston Approach (NE)","frequency":"120.050"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_124350","title":"Houston Approach (NW)","frequencies":[{"title":"Houston Approach (NW)","frequency":"124.350"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_119625","title":"Houston Approach (SE)","frequencies":[{"title":"Houston Approach (SE)","frequency":"119.625"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_119175","title":"Houston Approach (SW)","frequencies":[{"title":"Houston Approach (SW)","frequency":"119.175"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_123800","title":"Houston Approach (West VHF)","frequencies":[{"title":"Houston Approach (West Satellite)","frequency":"123.800"}]}
+{"icao":"KIAH","mount_id":"kiah3_zhu_124700","title":"Houston Center (Sector 36)","frequencies":[{"title":"Houston Center (Sector 36 Beaumont Low)","frequency":"124.700"}]}
+{"icao":"KIAH","mount_id":"kiah3_zhu_132775","title":"Houston Center (Sector 46)","frequencies":[{"title":"Houston Center (Sector 46 Houston High)","frequency":"132.775"}]}
+{"icao":"KIAH","mount_id":"kiah2_dep_133600","title":"Houston Departure (East)","frequencies":[{"title":"Houston Departure (East)","frequency":"133.600"}]}
+{"icao":"KIAH","mount_id":"kiah2_dep_132250","title":"Houston Departure (NE High)","frequencies":[{"title":"Houston Departure (NE High)","frequency":"132.250"}]}
+{"icao":"KIAH","mount_id":"kiah2_dep_119700","title":"Houston Departure (North Satellite)","frequencies":[{"title":"Houston Departure (North Satellite)","frequency":"119.700"}]}
+{"icao":"KIAH","mount_id":"kiah2_dep_134450","title":"Houston Departure (South Satellite)","frequencies":[{"title":"Houston Departure (South Satellite)","frequency":"134.450"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_127125","title":"Houston Departure (South)","frequencies":[{"title":"Houston Departure (South)","frequency":"127.125"}]}
+{"icao":"KIAH","mount_id":"kiah2_app_126675","title":"Houston Departure (West VHF)","frequencies":[{"title":"Houston Departure (West)","frequency":"126.675"}]}
+{"icao":"KIAH","mount_id":"kiah2_atis_main","title":"KIAH ATIS (Main)","frequencies":[{"title":"Houston D-ATIS","frequency":"124.050"}]}
+{"icao":"KIAH","mount_id":"kiah3_del","title":"KIAH Clearance Delivery","frequencies":[{"title":"Houston Clearance Delivery","frequency":"128.100"}]}
+{"icao":"KIAH","mount_id":"kiah2_gnd_n","title":"KIAH Gnd (North/Rwys 8/26LR)","frequencies":[{"title":"Houston Ground (North/Runways 8/26RL)","frequency":"121.700"}]}
+{"icao":"KIAH","mount_id":"kiah2_gnd_s","title":"KIAH Gnd (South/Rwy 9/27)","frequencies":[{"title":"Houston Ground (South)","frequency":"119.825"}]}
+{"icao":"KIAH","mount_id":"kiah2_gnd_w","title":"KIAH Gnd (West/Rwys 15/33LR)","frequencies":[{"title":"Houston Ground (West)","frequency":"118.575"}]}
+{"icao":"KIAH","mount_id":"kiah2_meter","title":"KIAH Metering","frequencies":[{"title":"Houston Metering","frequency":"119.950"}]}
+{"icao":"KIAH","mount_id":"kiah3_ramp_intl","title":"KIAH Ramp (International)","frequencies":[{"title":"Houston Ramp (International)","frequency":"131.300"}]}
+{"icao":"KIAH","mount_id":"kiah3_ramp_n","title":"KIAH Ramp (North)","frequencies":[{"title":"Houston Ramp (North)","frequency":"130.825"}]}
+{"icao":"KIAH","mount_id":"kiah3_ramp_s","title":"KIAH Ramp (South)","frequencies":[{"title":"Houston Ramp (South)","frequency":"131.275"}]}
+{"icao":"KIAH","mount_id":"kiah2_ramp_w","title":"KIAH Ramp (West)","frequencies":[{"title":"Houston Ramp (West)","frequency":"121.625"}]}
+{"icao":"KIAH","mount_id":"kiah2_twr_8l26r","title":"KIAH Twr (Rwy 8L/26R)","frequencies":[{"title":"Houston Tower (Runway 8L/26R)","frequency":"120.725"}]}
+{"icao":"KIAH","mount_id":"kiah2_twr_8r26l","title":"KIAH Twr (Rwy 8R/26L)","frequencies":[{"title":"Houston Tower (Runway 8R/26L)","frequency":"125.350"}]}
+{"icao":"KIAH","mount_id":"kiah3_twr_9_27","title":"KIAH Twr (Rwy 9/27)","frequencies":[{"title":"Houston Tower (Rwy 09/27)","frequency":"135.150"}]}
+{"icao":"KIAH","mount_id":"kiah2_twr_15_33","title":"KIAH Twr (Rwys 15/33RL)","frequencies":[{"title":"Houston Tower (Runways 15/33LR)","frequency":"127.300"}]}
+{"icao":"KDWH","mount_id":"kdwh3_atis","title":"KDWH ATIS/ASOS","frequencies":[{"title":"Hooks ATIS","frequency":"128.375"}]}
+{"icao":"KDWH","mount_id":"kdwh2","title":"KDWH Del/ Gnd/Twr","frequencies":[{"title":"Hooks Clearance Delivery","frequency":"119.450"},{"title":"Hooks Ground","frequency":"121.800"},{"title":"Hooks Tower (E)","frequency":"127.400"},{"title":"Hooks Tower (W)","frequency":"118.400"},{"title":"Hooks UNICOM","frequency":"122.950"}]}
+{"icao":"KEFD","mount_id":"kefd3_twr","title":"KEFD Tower","frequencies":[{"title":"Ellington Tower","frequency":"126.050"}]}
+{"icao":"KSGR","mount_id":"ksgr2","title":"KSGR Ground/Tower","frequencies":[{"title":"Sugar Land Ground","frequency":"121.400"},{"title":"Sugar Land Tower/CTAF","frequency":"118.650"}]}
+{"icao":"KCLL","mount_id":"kcll2","title":"KCLL Gnd/Twr","frequencies":[{"title":"Easterwood Ground","frequency":"128.700"},{"title":"Easterwood Tower","frequency":"118.500"}]}
+{"icao":"KCXO","mount_id":"kcxo2_twr","title":"KCXO Tower","frequencies":[{"title":"Conroe Ground","frequency":"120.450"},{"title":"Conroe Tower","frequency":"124.125"}]}
+{"icao":"KMIA","mount_id":"kmia3_app_133775","title":"KMIA Approach (KFLL)","frequencies":[{"title":"Miami Approach (KFLL)","frequency":"133.775"}]}
+{"icao":"KMIA","mount_id":"kmia3_app_12575","title":"KMIA Approach (North Arr Backup)","frequencies":[{"title":"Miami Approach (North arrivals backup)","frequency":"125.750"}]}
+{"icao":"KMIA","mount_id":"kmia3_app_12485","title":"KMIA Approach (North Arr)","frequencies":[{"title":"Miami Approach (North Arrivals)","frequency":"124.850"}]}
+{"icao":"KMIA","mount_id":"kmia3_app_1205","title":"KMIA Approach (South Arr)","frequencies":[{"title":"Miami Approach (South Arrivals)","frequency":"120.500"}]}
+{"icao":"KMIA","mount_id":"kmia3_atis_arr","title":"KMIA ATIS (Arrival)","frequencies":[{"title":"Miami Arrival ATIS","frequency":"119.150"}]}
+{"icao":"KMIA","mount_id":"kmia3_atis_dep","title":"KMIA ATIS (Departure)","frequencies":[{"title":"Miami Departure ATIS","frequency":"133.675"}]}
+{"icao":"KMIA","mount_id":"kmia3_del","title":"KMIA Clearance Delivery","frequencies":[{"title":"Miami Clearance Delivery","frequency":"135.350"}]}
+{"icao":"KMIA","mount_id":"kmia3_app_11945","title":"KMIA Departure (North)","frequencies":[{"title":"Miami Departure North (primary night freq)","frequency":"119.450"}]}
+{"icao":"KMIA","mount_id":"kmia3_dep_1255","title":"KMIA Departure (South)","frequencies":[{"title":"Miami Departure South","frequency":"125.500"}]}
+{"icao":"KMIA","mount_id":"kmia3_guard","title":"KMIA Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KMIA","mount_id":"kmia3_gnd","title":"KMIA Ground (8L/8R/12/26L/26R)","frequencies":[{"title":"Miami Ground (Rwys 8L/8R/12/26L/26R)","frequency":"121.800"}]}
+{"icao":"KMIA","mount_id":"kmia3_gnd2","title":"KMIA Ground (Rwys 9/27 & 30)","frequencies":[{"title":"Miami Ground (Rwys 9/27 & Rwy 30)","frequency":"127.500"}]}
+{"icao":"KMIA","mount_id":"kmia3_sig","title":"KMIA Signature FBO","frequencies":[{"title":"Signature FBO Miami","frequency":"128.900"}]}
+{"icao":"KMIA","mount_id":"kmia3_twr","title":"KMIA Tower #2","frequencies":[{"title":"Miami Tower (North)","frequency":"118.300"},{"title":"Miami Tower (South)","frequency":"123.900"}]}
+{"icao":"KMIA","mount_id":"kmia3_twr_1183","title":"KMIA Tower (North)","frequencies":[{"title":"Miami Tower (North)","frequency":"118.300"}]}
+{"icao":"KMIA","mount_id":"kmia3_gate_hold","title":"KMIA Tower (Rwy 27/30)","frequencies":[{"title":"Miami Tower","frequency":"120.350"}]}
+{"icao":"KMIA","mount_id":"kmia3_twr_1239","title":"KMIA Tower (South)","frequencies":[{"title":"Miami Tower (South)","frequency":"123.900"}]}
+{"icao":"KMIA","mount_id":"zma26_kmia3","title":"ZMA26 Miami Center (Homestead)","frequencies":[{"title":"Miami Center (Sector 26 Homestead Low/High)","frequency":"124.750"}]}
+{"icao":"KMIA","mount_id":"zma40_kmia3","title":"ZMA40 Miami Center (Bimini)","frequencies":[{"title":"Miami Center (Sector 40 Bimini High)","frequency":"126.325"}]}
+{"icao":"KMIA","mount_id":"zma41_kmia3","title":"ZMA41 Miami Center (Junar)","frequencies":[{"title":"Miami Center (Sector 41 Junar Low)","frequency":"135.600"}]}
+{"icao":"KMIA","mount_id":"zma60_kmia3","title":"ZMA60 Miami Center (Georgetown)","frequencies":[{"title":"Miami Center (Sector 60 Georgetown High/Low)","frequency":"127.225"}]}
+{"icao":"KTMB","mount_id":"ktmb1_atis","title":"KTMB ATIS","frequencies":[{"title":"Tamiami ATIS","frequency":"124.000"}]}
+{"icao":"KTMB","mount_id":"ktmb1_del","title":"KTMB Clearance Delivery","frequencies":[{"title":"Tamiami Clearance Delivery","frequency":"133.000"}]}
+{"icao":"KTMB","mount_id":"ktmb1_gnd","title":"KTMB Ground","frequencies":[{"title":"Tamiami Ground","frequency":"121.700"}]}
+{"icao":"KTMB","mount_id":"ktmb1_gnd_twr","title":"KTMB Ground/Tower","frequencies":[{"title":"Tamiami Ground","frequency":"121.700"},{"title":"Tamiami Tower","frequency":"118.900"},{"title":"Tamiami Tower (North)","frequency":"124.900"}]}
+{"icao":"KTMB","mount_id":"ktmb1_twr","title":"KTMB Tower (Both)","frequencies":[{"title":"Tamiami Tower","frequency":"118.900"},{"title":"Tamiami Tower (North)","frequency":"124.900"}]}
+{"icao":"KTMB","mount_id":"ktmb1_twr1","title":"KTMB Tower (Main)","frequencies":[{"title":"Tamiami Tower","frequency":"118.900"}]}
+{"icao":"KTMB","mount_id":"ktmb1_twr2","title":"KTMB Tower (North)","frequencies":[{"title":"Tamiami Tower (North)","frequency":"124.900"}]}
+{"icao":"KOPF","mount_id":"kopf5_atis","title":"KOPF ATIS","frequencies":[{"title":"Opa-Locka ATIS","frequency":"125.900"}]}
+{"icao":"KOPF","mount_id":"kopf5_gnd","title":"KOPF Ground","frequencies":[{"title":"Opa-Locka Ground","frequency":"120.025"}]}
+{"icao":"KOPF","mount_id":"kopf5_gnd_twr","title":"KOPF Ground/Tower","frequencies":[{"title":"Opa-Locka Ground","frequency":"120.025"},{"title":"Opa-Locka Tower","frequency":"134.675"}]}
+{"icao":"KOPF","mount_id":"kopf5_twr","title":"KOPF Tower","frequencies":[{"title":"Opa-Locka Tower","frequency":"134.675"}]}
+{"icao":"KOPF","mount_id":"kopf5_app_128600","title":"Miami App/Dep (FLL South Dep)","frequencies":[{"title":"Miami Approach/Departure","frequency":"128.600"}]}
+{"icao":"KOPF","mount_id":"kopf5_dep_126050","title":"Miami Departure (FLL North Dep)","frequencies":[{"title":"Miami Departure (FLL North Dep)","frequency":"126.050"}]}
+{"icao":"KOPF","mount_id":"kopf5_dep_126850","title":"Miami Departure (West)","frequencies":[{"title":"Miami Departure (West)","frequency":"126.850"}]}
+{"icao":"KHWO","mount_id":"khwo2_atis","title":"KHWO ATIS","frequencies":[{"title":"North Perry ATIS","frequency":"135.475"}]}
+{"icao":"KHWO","mount_id":"khwo2_gnd","title":"KHWO Ground","frequencies":[{"title":"North Perry Ground","frequency":"120.450"}]}
+{"icao":"KHWO","mount_id":"khwo2_twr","title":"KHWO Tower (Both) #1","frequencies":[{"title":"North Perry Tower (Primary)","frequency":"132.100"},{"title":"North Perry Tower (Secondary)","frequency":"134.300"}]}
+{"icao":"KHWO","mount_id":"khwo2_twr1","title":"KHWO Tower (Primary) #1","frequencies":[{"title":"North Perry Tower (Primary)","frequency":"132.100"}]}
+{"icao":"KHWO","mount_id":"khwo2_twr2","title":"KHWO Tower (Secondary) #1","frequencies":[{"title":"North Perry Tower (Secondary)","frequency":"134.300"}]}
+{"icao":"KFXE","mount_id":"kfxe3_atis","title":"KFXE ATIS","frequencies":[{"title":"Executive ATIS","frequency":"119.850"}]}
+{"icao":"KFXE","mount_id":"kfxe3_gnd","title":"KFXE Ground","frequencies":[{"title":"Executive Ground","frequency":"121.750"}]}
+{"icao":"KFXE","mount_id":"kfxe3","title":"KFXE Tower #1","frequencies":[{"title":"Ft. Lauderdale Exec Tower","frequency":"120.900"}]}
+{"icao":"KFXE","mount_id":"kfxe3_twr2","title":"KFXE Tower #2","frequencies":[{"title":"Ft. Lauderdale Exec Tower","frequency":"120.900"}]}
+{"icao":"KPMP","mount_id":"kpmp_gnd","title":"KPMP Ground","frequencies":[{"title":"Pompano Ground","frequency":"121.900"}]}
+{"icao":"KPMP","mount_id":"kpmp","title":"KPMP Tower","frequencies":[{"title":"Pompano Tower","frequency":"125.400"}]}
+{"icao":"KFLL","mount_id":"kopf5_dep_126050","title":"Miami Departure (FLL North Dep)","frequencies":[{"title":"Miami Departure (FLL North Dep)","frequency":"126.050"}]}
+{"icao":"KEWR","mount_id":"kewr_atis","title":"KEWR ATIS","frequencies":[{"title":"Newark ATIS","frequency":"134.825"}]}
+{"icao":"KEWR","mount_id":"kewr_del","title":"KEWR Clearance Delivery","frequencies":[{"title":"Newark Clearance Delivery","frequency":"118.850"}]}
+{"icao":"KEWR","mount_id":"kewr_gnd_pri","title":"KEWR Ground","frequencies":[{"title":"Newark Ground (Primary)","frequency":"121.800"}]}
+{"icao":"KEWR","mount_id":"kewr_twr","title":"KEWR Tower #1","frequencies":[{"title":"Newark Tower","frequency":"118.300"}]}
+{"icao":"KEWR","mount_id":"kewr_twr_sf1","title":"KEWR Tower #2","frequencies":[{"title":"Newark Tower","frequency":"118.300"}]}
+{"icao":"KEWR","mount_id":"kewr_twr_tca","title":"KEWR Tower (TCA)","frequencies":[{"title":"Newark Tower (TCA/2000' and below)","frequency":"127.850"}]}
+{"icao":"KEWR","mount_id":"kewr_twr_bu_tca","title":"KEWR Tower/TCA/Backup","frequencies":[{"title":"Newark Tower","frequency":"118.300"},{"title":"Newark Tower (Backup/Secondary)","frequency":"134.050"},{"title":"Newark Tower (TCA/Helicopter)","frequency":"127.850"}]}
+{"icao":"KEWR","mount_id":"kewr_app_n","title":"Newark Apporach (N. Arrival)","frequencies":[{"title":"New York Approach (North Arrival)","frequency":"120.150"}]}
+{"icao":"KEWR","mount_id":"kewr_app_ard2","title":"Newark Approach  (ARD Sector) #2","frequencies":[{"title":"New York Approach (ARD Sector)","frequency":"128.550"}]}
+{"icao":"KEWR","mount_id":"kewr_app_final","title":"Newark Approach (EWR Final)","frequencies":[{"title":"New York Approach (EWR Final)","frequency":"125.500"}]}
+{"icao":"KEWR","mount_id":"kewr_app_mugzy","title":"Newark Approach (MUGZY Sector)","frequencies":[{"title":"New York Approach (MUGZY Sector)","frequency":"127.600"}]}
+{"icao":"KEWR","mount_id":"kewr_app_n_arr2","title":"Newark Approach (N. Arrival Backup)","frequencies":[{"title":"New York Approach (North Arrival/Backup)","frequency":"128.800"}]}
+{"icao":"KEWR","mount_id":"kewr_app_135575","title":"Newark Approach (North Arrival Alt)","frequencies":[{"title":"New York Approach (North Arrival)","frequency":"135.575"}]}
+{"icao":"KEWR","mount_id":"kewr_dep","title":"Newark Departure #1","frequencies":[{"title":"New York Departure","frequency":"119.200"}]}
+{"icao":"KEWR","mount_id":"kewr_dep2","title":"Newark Departure #2","frequencies":[{"title":"New York Departure","frequency":"126.700"}]}
+{"icao":"KEWR","mount_id":"kewr_dep_125850","title":"Newark Departure #3","frequencies":[{"title":"New York Departure (EWR)","frequency":"125.850"}]}
+{"icao":"KEWR","mount_id":"kewr_dep_lib_s","title":"Newark Departure (Liberty South)","frequencies":[{"title":"New York Departure (Liberty South)","frequency":"124.750"}]}
+{"icao":"KEWR","mount_id":"kewr_dep_lib_w","title":"Newark Departure (Liberty West)","frequencies":[{"title":"New York Departure (Liberty West)","frequency":"120.850"}]}
+{"icao":"KEWR","mount_id":"kewr_klga_app_empyr","title":"NY Approach (EMPYR)","frequencies":[{"title":"New York Approach (EMPYR Sector)","frequency":"127.300"}]}
+{"icao":"KLGA","mount_id":"klga_118_atis_dep","title":"KLGA ATIS (Departure) #1","frequencies":[{"title":"LaGuardia ATIS (Departure)","frequency":"127.050"}]}
+{"icao":"KLGA","mount_id":"klga1_atis_127050","title":"KLGA ATIS (Departure) #2","frequencies":[{"title":"LaGuardia ATIS (Departure)","frequency":"127.050"}]}
+{"icao":"KLGA","mount_id":"klga_118_del","title":"KLGA Clearance Delivery","frequencies":[{"title":"LaGuardia Clearance Delivery","frequency":"135.200"}]}
+{"icao":"KLGA","mount_id":"klga1_dep_120400","title":"KLGA Departure (Initial)","frequencies":[{"title":"New York Departure (Initial)","frequency":"120.400"}]}
+{"icao":"KLGA","mount_id":"klga_118_gnd","title":"KLGA Ground #2","frequencies":[{"title":"LaGuardia Ground","frequency":"121.700"}]}
+{"icao":"KLGA","mount_id":"klga1_gnd_121700","title":"KLGA Ground #3","frequencies":[{"title":"LaGuardia Ground","frequency":"121.700"}]}
+{"icao":"KLGA","mount_id":"klga1_gnd_121850","title":"KLGA Ground #3 (Secondary)","frequencies":[{"title":"LaGuardia Ground (Secondary)","frequency":"121.850"}]}
+{"icao":"KLGA","mount_id":"klga_final2","title":"KLGA NY App (Final) #2","frequencies":[{"title":"New York Approach (LGA Final)","frequency":"134.900"}]}
+{"icao":"KLGA","mount_id":"klga1_final_134900","title":"KLGA NY App (Final) #3","frequencies":[{"title":"New York Approach (LGA Final)","frequency":"134.900"}]}
+{"icao":"KLGA","mount_id":"klga1_app_120800","title":"KLGA NY App (HAARP) #1","frequencies":[{"title":"New York Approach (HAARP Sector)","frequency":"120.800"}]}
+{"icao":"KLGA","mount_id":"klga_118_app_haarp","title":"KLGA NY App (HAARP) #2","frequencies":[{"title":"New York Approach (HAARP Sector)","frequency":"120.800"}]}
+{"icao":"KLGA","mount_id":"kewr_klga_app_empyr","title":"KLGA NY Approach (EMPYR)","frequencies":[{"title":"New York Approach (EMPYR Sector)","frequency":"127.300"}]}
+{"icao":"KLGA","mount_id":"khpn_app_lib_n","title":"KLGA NY Dep (Liberty North) #1","frequencies":[{"title":"New York Departure (Liberty/North)","frequency":"118.175"}]}
+{"icao":"KLGA","mount_id":"klga1_dep_118175","title":"KLGA NY Dep (Liberty North) #2","frequencies":[{"title":"New York Departure (Liberty/North)","frequency":"118.175"}]}
+{"icao":"KLGA","mount_id":"klga_118_dep_135350","title":"KLGA NY Dep 135.35","frequencies":[{"title":"New York Departure (LGA)","frequency":"135.350"}]}
+{"icao":"KLGA","mount_id":"klga_118_twr","title":"KLGA Tower #2","frequencies":[{"title":"LaGuardia Tower","frequency":"118.700"}]}
+{"icao":"KLGA","mount_id":"klga1_twr_118700","title":"KLGA Tower #3","frequencies":[{"title":"LaGuardia Tower","frequency":"118.700"}]}
+{"icao":"KLGA","mount_id":"klga1_twr_126050","title":"KLGA Tower (TCA/Heli) #2","frequencies":[{"title":"LaGuardia Tower (TCA/Helicopters)","frequency":"126.050"}]}
+{"icao":"KLGA","mount_id":"klga1_zny_128675","title":"ZNY 128.675 (Backup) #1","frequencies":[{"title":"New York Center (Backup)","frequency":"128.675"}]}
+{"icao":"KLGA","mount_id":"klga_118_zny86","title":"ZNY Sector 86 (121.125)","frequencies":[{"title":"New York Center (Sector 86 Atlantic)","frequency":"121.125"}]}
+{"icao":"KISP","mount_id":"kisp1_guard","title":"KISP Area Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KISP","mount_id":"kisp1_atis","title":"KISP ATIS","frequencies":[{"title":"Long Island ATIS","frequency":"120.725"}]}
+{"icao":"KISP","mount_id":"kisp1_del","title":"KISP Clearance Delivery","frequencies":[{"title":"Islip Clearance Delivery","frequency":"121.850"}]}
+{"icao":"KISP","mount_id":"kisp1_del_gnd","title":"KISP Clearance Delivery/Ground","frequencies":[{"title":"Islip Clearance Delivery","frequency":"121.850"},{"title":"Islip Ground","frequency":"135.300"}]}
+{"icao":"KISP","mount_id":"kisp1_gnd","title":"KISP Ground","frequencies":[{"title":"Islip Ground","frequency":"135.300"}]}
+{"icao":"KISP","mount_id":"kisp1_gnd_twr","title":"KISP Ground/Tower","frequencies":[{"title":"Islip Ground","frequency":"135.300"},{"title":"Islip Tower","frequency":"119.300"}]}
+{"icao":"KISP","mount_id":"kisp1_app","title":"KISP New York Approach #1","frequencies":[{"title":"New York Approach/Departure (Islip)","frequency":"120.050"}]}
+{"icao":"KISP","mount_id":"kisp2","title":"KISP New York Approach #2","frequencies":[{"title":"New York Approach/Departure (Islip)","frequency":"120.050"}]}
+{"icao":"KISP","mount_id":"kisp1_twr1","title":"KISP Tower #1","frequencies":[{"title":"Islip Tower","frequency":"119.300"}]}
+{"icao":"KISP","mount_id":"kisp_gnd_twr","title":"KISP Tower #2","frequencies":[{"title":"Islip Tower","frequency":"119.300"}]}
+{"icao":"KISP","mount_id":"kisp1_twr_app","title":"KISP Tower/Approach #1","frequencies":[{"title":"Islip Tower","frequency":"119.300"},{"title":"New York Approach/Departure (Islip)","frequency":"120.050"}]}
+{"icao":"KISP","mount_id":"kisp_s","title":"KISP Tower/Approach #2","frequencies":[{"title":"Islip Tower","frequency":"119.300"},{"title":"New York Approach/Departure (Islip)","frequency":"120.050"}]}
+{"icao":"KISP","mount_id":"zbw_ccc_n90_vikky","title":"New York Approach (VIKKY Sector)","frequencies":[{"title":"New York Approach (VIKKY Sector)","frequency":"128.625"}]}
+{"icao":"KTEB","mount_id":"kteb_es_atis","title":"KTEB ATIS","frequencies":[{"title":"Teterboro ATIS","frequency":"132.850"}]}
+{"icao":"KTEB","mount_id":"kteb_es_del","title":"KTEB Clearance Delivery #1","frequencies":[{"title":"Teterboro Clearance Delivery","frequency":"128.050"}]}
+{"icao":"KTEB","mount_id":"kteb_es_del_r","title":"KTEB Clearance Delivery #2","frequencies":[{"title":"Teterboro Clearance Delivery","frequency":"128.050"}]}
+{"icao":"KTEB","mount_id":"kteb_es_fbos","title":"KTEB FBOs","frequencies":[{"title":"Atlantic Aviation","frequency":"132.000"},{"title":"Jet Aviation","frequency":"131.425"},{"title":"Signature Aviation","frequency":"131.525"},{"title":"Signature Flight Support (East/West)","frequency":"130.150"},{"title":"Signature Flight Support (South)","frequency":"130.600"}]}
+{"icao":"KTEB","mount_id":"kteb_es_gnd_r","title":"KTEB Ground #1","frequencies":[{"title":"Teterboro Ground","frequency":"121.900"}]}
+{"icao":"KTEB","mount_id":"kteb_es_gnd","title":"KTEB Ground #2","frequencies":[{"title":"Teterboro Ground","frequency":"121.900"}]}
+{"icao":"KTEB","mount_id":"kteb_es_ops","title":"KTEB Ops","frequencies":[{"title":"Teterboro Operations","frequency":"130.575"}]}
+{"icao":"KTEB","mount_id":"kteb_es_ramp","title":"KTEB Ramp Control","frequencies":[{"title":"Teterboro Ramp Control","frequency":"120.675"}]}
+{"icao":"KTEB","mount_id":"kteb_es_twr_r","title":"KTEB Tower #1","frequencies":[{"title":"Teterboro Tower","frequency":"119.500"}]}
+{"icao":"KTEB","mount_id":"kteb_es_twr","title":"KTEB Tower #2","frequencies":[{"title":"Teterboro Tower","frequency":"119.500"}]}
+{"icao":"KTEB","mount_id":"kteb_es_twr2","title":"KTEB Tower (Secondary)","frequencies":[{"title":"Teterboro Tower (Secondary)","frequency":"125.100"}]}
+{"icao":"KFRG","mount_id":"kfrg_atis1","title":"KFRG ATIS #1","frequencies":[{"title":"Republic ATIS","frequency":"126.650"}]}
+{"icao":"KFRG","mount_id":"kfrg9_atis","title":"KFRG ATIS #2","frequencies":[{"title":"Republic ATIS","frequency":"126.650"}]}
+{"icao":"KFRG","mount_id":"kfrg9_del","title":"KFRG Clearance Delivery","frequencies":[{"title":"Republic Clearance Delivery","frequency":"128.250"}]}
+{"icao":"KFRG","mount_id":"kfrg_del_gnd1","title":"KFRG Delivery/Ground","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"},{"title":"Republic Clearance Delivery","frequency":"128.250"},{"title":"Republic Ground","frequency":"121.600"}]}
+{"icao":"KFRG","mount_id":"kfrg9_gnd_121600","title":"KFRG Ground #2","frequencies":[{"title":"Republic Ground","frequency":"121.600"}]}
+{"icao":"KFRG","mount_id":"kfrg_twr1","title":"KFRG Tower #1","frequencies":[{"title":"Republic Tower","frequency":"118.800"}]}
+{"icao":"KFRG","mount_id":"kfrg9_twr_118800","title":"KFRG Tower #2","frequencies":[{"title":"Republic Tower","frequency":"118.800"}]}
+{"icao":"KFRG","mount_id":"kfrg9_twr_124500","title":"KFRG Tower #2 (Backup)","frequencies":[{"title":"Republic Tower (Backup)","frequency":"124.500"}]}
+{"icao":"KFRG","mount_id":"kfrg9_twr_both","title":"KFRG Tower #2 (Both)","frequencies":[{"title":"Republic Tower","frequency":"118.800"},{"title":"Republic Tower (Backup)","frequency":"124.500"}]}
+{"icao":"KFRG","mount_id":"kfrg9_twr_gnd","title":"KFRG Tower/Ground #2","frequencies":[{"title":"Republic Ground","frequency":"121.600"},{"title":"Republic Tower","frequency":"118.800"},{"title":"Republic Tower (Backup)","frequency":"124.500"}]}
+{"icao":"KFRG","mount_id":"kfrg9_zbw_134000","title":"ZBW 19 Danbury Low 134.0","frequencies":[{"title":"Boston Center","frequency":"134.000"}]}
+{"icao":"KFRG","mount_id":"kfrg9_zdc_121025","title":"ZDC 58 Coyle High 121.025","frequencies":[{"title":"Washington Center","frequency":"121.025"}]}
+{"icao":"KFRG","mount_id":"kfrg9_zny_134325","title":"ZNY 09 Westminster High 134.325","frequencies":[{"title":"New York Center","frequency":"134.325"}]}
+{"icao":"KFRG","mount_id":"kfrg9_zny_128675","title":"ZNY 128.675 (Backup) #2","frequencies":[{"title":"New York Center (backup)","frequency":"128.675"}]}
+{"icao":"KFRG","mount_id":"kfrg9_zny_127175","title":"ZNY 42 East Texas High 127.175","frequencies":[{"title":"New York Center","frequency":"127.175"}]}
+{"icao":"KFRG","mount_id":"kfrg9_zny_121125","title":"ZNY 86 Atlantic High 121.125 (Backup)","frequencies":[{"title":"New York Center (ZNY86 backup)","frequency":"121.125"}]}
+{"icao":"KHVN","mount_id":"khvn1_guard","title":"KHVN Area Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KHVN","mount_id":"khvn1_atis","title":"KHVN ATIS","frequencies":[{"title":"New Haven ATIS","frequency":"133.650"}]}
+{"icao":"KHVN","mount_id":"khvn1_gnd","title":"KHVN Ground","frequencies":[{"title":"New Haven Ground","frequency":"121.700"}]}
+{"icao":"KHVN","mount_id":"khvn1_gnd_twr","title":"KHVN Ground/Tower #1","frequencies":[{"title":"New Haven Ground","frequency":"121.700"},{"title":"New Haven Tower","frequency":"124.800"}]}
+{"icao":"KHVN","mount_id":"khvn1_gnd_twr2","title":"KHVN Ground/Tower #2","frequencies":[{"title":"New Haven Ground","frequency":"121.700"},{"title":"New Haven Tower","frequency":"124.800"}]}
+{"icao":"KHVN","mount_id":"khvn1_twr","title":"KHVN Tower","frequencies":[{"title":"New Haven Tower","frequency":"124.800"}]}
+{"icao":"KSWF","mount_id":"kswf1_atis","title":"KSWF ATIS","frequencies":[{"title":"Stewart ATIS","frequency":"126.750"}]}
+{"icao":"KSWF","mount_id":"kswf1_guard","title":"KSWF Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KSWF","mount_id":"kswf1_gnd","title":"KSWF Ground","frequencies":[{"title":"Stewart Ground","frequency":"121.900"}]}
+{"icao":"KSWF","mount_id":"kswf1_gnd_twr","title":"KSWF Ground/Tower","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"},{"title":"Stewart Ground","frequency":"121.900"},{"title":"Stewart Tower","frequency":"121.000"}]}
+{"icao":"KSWF","mount_id":"kswf1_twr","title":"KSWF Tower","frequencies":[{"title":"Stewart Tower","frequency":"121.000"}]}
+{"icao":"KSWF","mount_id":"kswf1_app","title":"NY Approach (Liberty/Catskills)","frequencies":[{"title":"New York Approach (Liberty/Catskills Sector)","frequency":"132.750"}]}
+{"icao":"KSWF","mount_id":"kswf1_zbw05","title":"ZBW Boston Center (SWF05)","frequencies":[{"title":"Boston Center (Stewart 05 Sector)","frequency":"134.300"}]}
+{"icao":"KSWF","mount_id":"kswf1_zny_huo","title":"ZNY NY Center (Sector 35/HUO Low)","frequencies":[{"title":"New York Center (Sector 35 Huguenot Low Sector)","frequency":"132.600"}]}
+{"icao":"KHPN","mount_id":"khpn_atis2","title":"KHPN ATIS","frequencies":[{"title":"Westchester County ATIS","frequency":"133.800"}]}
+{"icao":"KHPN","mount_id":"khpn2_del_gnd_twr","title":"KHPN Del/Gnd/Tower #1","frequencies":[{"title":"Westchester Clearance Delivery","frequency":"127.250"},{"title":"Westchester Ground","frequency":"121.825"},{"title":"Westchester Tower","frequency":"118.575"}]}
+{"icao":"KHPN","mount_id":"khpn_del_gnd","title":"KHPN Delivery/Ground","frequencies":[{"title":"Westchester Clearance Delivery","frequency":"127.250"},{"title":"Westchester Ground","frequency":"121.825"}]}
+{"icao":"KHPN","mount_id":"khpn_twr","title":"KHPN Tower","frequencies":[{"title":"Westchester Tower","frequency":"118.575"}]}
+{"icao":"KHPN","mount_id":"khpn2","title":"NY Approach (NOBBI/NYACK/HAARP)","frequencies":[{"title":"New York Approach (HAARP Sector)","frequency":"120.800"},{"title":"New York Approach (HAARP Sector)","frequency":"135.350"},{"title":"New York Approach (NOBBI Sector)","frequency":"126.400"},{"title":"New York Approach (NYACK Sector)","frequency":"120.550"}]}
+{"icao":"KMMU","mount_id":"kmmu4_atis","title":"KMMU ATIS","frequencies":[{"title":"Morristown ATIS","frequency":"124.250"}]}
+{"icao":"KMMU","mount_id":"kmmu4_gnd","title":"KMMU Ground","frequencies":[{"title":"Morristown Ground","frequency":"134.200"}]}
+{"icao":"KMMU","mount_id":"kmmu3","title":"KMMU Tower #1","frequencies":[{"title":"Morristown Tower","frequency":"118.100"}]}
+{"icao":"KMMU","mount_id":"kmmu4_twr","title":"KMMU Tower #2","frequencies":[{"title":"Morristown Tower","frequency":"118.100"}]}
+{"icao":"KBDR","mount_id":"kbdr_twr","title":"KBDR Del/Gnd/Twr","frequencies":[{"title":"Bridgeport Clearance/Ground","frequency":"121.750"},{"title":"Bridgeport Tower","frequency":"120.900"},{"title":"Sikorsky Heliport","frequency":"133.600"}]}
+{"icao":"KBDR","mount_id":"kbdr1","title":"KBDR Del/Gnd/Twr/App","frequencies":[{"title":"Bridgeport Clearance/Ground","frequency":"121.750"},{"title":"Bridgeport Tower","frequency":"120.900"},{"title":"New York Approach (LOVES Sector)","frequency":"124.075"},{"title":"Sikorsky Heliport","frequency":"133.600"}]}
+{"icao":"KBDR","mount_id":"kbdr_app","title":"New York Approach (LOVES Sector)","frequencies":[{"title":"New York Approach (LOVES Sector)","frequency":"124.075"}]}
+{"icao":"KPOU","mount_id":"kswf1_kpou_atis","title":"KPOU ATIS","frequencies":[{"title":"Dutchess County ATIS","frequency":"126.750"}]}
+{"icao":"KPOU","mount_id":"kpou1","title":"KPOU Ground/Tower","frequencies":[{"title":"Dutchess County Ground","frequency":"121.800"},{"title":"Dutchess County Tower","frequency":"124.000"}]}
+{"icao":"KPOU","mount_id":"kswf1_kpou_twr","title":"KPOU Tower #2","frequencies":[{"title":"Dutchess County Tower","frequency":"124.000"}]}
+{"icao":"KCDW","mount_id":"kcdw2_atis","title":"KCDW ATIS","frequencies":[{"title":"Caldwell ATIS","frequency":"135.500"}]}
+{"icao":"KCDW","mount_id":"kcdw1","title":"KCDW Del/Gnd/Twr #1","frequencies":[{"title":"Caldwell Clearance","frequency":"121.100"},{"title":"Caldwell Ground","frequency":"121.900"},{"title":"Caldwell Tower","frequency":"119.800"}]}
+{"icao":"KCDW","mount_id":"kcdw2_del_gnd_twr","title":"KCDW Del/Gnd/Twr #2","frequencies":[{"title":"Caldwell Clearance","frequency":"121.100"},{"title":"Caldwell Ground","frequency":"121.900"},{"title":"Caldwell Tower","frequency":"119.800"}]}
+{"icao":"KDXR","mount_id":"kdxr_atis","title":"KDXR ATIS","frequencies":[{"title":"Danbury ATIS","frequency":"127.750"}]}
+{"icao":"KDXR","mount_id":"kdxr","title":"KDXR Ground/Tower","frequencies":[{"title":"Danbury Ground","frequency":"121.600"},{"title":"Danbury Tower","frequency":"119.400"}]}
+{"icao":"KOXC","mount_id":"koxc2_atis","title":"KOXC ATIS","frequencies":[{"title":"Oxford ATIS","frequency":"132.975"}]}
+{"icao":"KOXC","mount_id":"koxc2","title":"KOXC Ground/Tower","frequencies":[{"title":"Oxford Ground","frequency":"121.650"},{"title":"Oxford Tower","frequency":"118.475"}]}
+{"icao":"KRNO","mount_id":"krno1_del","title":"KRNO Clearance Delivery","frequencies":[{"title":"Reno Clearance Delivery","frequency":"124.900"}]}
+{"icao":"KRNO","mount_id":"krno1_gnd_twr","title":"KRNO Del/Gnd/Twr","frequencies":[{"title":"Reno Clearance Delivery","frequency":"124.900"},{"title":"Reno Ground","frequency":"121.900"},{"title":"Reno Tower","frequency":"118.700"}]}
+{"icao":"KRNO","mount_id":"krno","title":"KRNO Del/Gnd/Twr/App/ZOA","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"},{"title":"NORCAL Approach (Reno North)","frequency":"126.300"},{"title":"NORCAL Approach (Reno South)","frequency":"119.200"},{"title":"Oakland Center (Zone 45, Lo)","frequency":"128.800"},{"title":"Reno Clearance Delivery","frequency":"124.900"},{"title":"Reno Ground","frequency":"121.900"},{"title":"Reno Tower","frequency":"118.700"}]}
+{"icao":"KRNO","mount_id":"krno1_guard","title":"KRNO Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KRNO","mount_id":"krno1_gnd","title":"KRNO Ground","frequencies":[{"title":"Reno Ground","frequency":"121.900"}]}
+{"icao":"KRNO","mount_id":"krno1_app","title":"KRNO NORCAL App/Dep","frequencies":[{"title":"NORCAL Approach (Reno North)","frequency":"126.300"},{"title":"NORCAL Approach (Reno South)","frequency":"119.200"}]}
+{"icao":"KRNO","mount_id":"krno1_app_north","title":"KRNO NORCAL App/Dep (North)","frequencies":[{"title":"NORCAL Approach (Reno North)","frequency":"126.300"}]}
+{"icao":"KRNO","mount_id":"krno1_app_south","title":"KRNO NORCAL App/Dep (South)","frequencies":[{"title":"NORCAL Approach (Reno South)","frequency":"119.200"}]}
+{"icao":"KRNO","mount_id":"krno1_twr","title":"KRNO Tower","frequencies":[{"title":"Reno Tower","frequency":"118.700"}]}
+{"icao":"KCCR","mount_id":"kccr1_atis","title":"KCCR ATIS","frequencies":[{"title":"Concord ATIS","frequency":"124.700"}]}
+{"icao":"KCCR","mount_id":"kccr1_gnd_twr","title":"KCCR Gnd/Twr #1","frequencies":[{"title":"Concord Ground","frequency":"121.900"},{"title":"Concord Tower","frequency":"119.700"}]}
+{"icao":"KCCR","mount_id":"kccr2","title":"KCCR Gnd/Twr #2","frequencies":[{"title":"Concord Ground","frequency":"121.900"},{"title":"Concord Tower","frequency":"119.700"}]}
+{"icao":"KCCR","mount_id":"kccr1_gnd","title":"KCCR Ground #1","frequencies":[{"title":"Concord Ground","frequency":"121.900"}]}
+{"icao":"KCCR","mount_id":"kccr1_twr","title":"KCCR Tower #1","frequencies":[{"title":"Concord Tower","frequency":"119.700"}]}
+{"icao":"KCCR","mount_id":"kccr1_twr_r","title":"KCCR Tower #2","frequencies":[{"title":"Concord Tower","frequency":"119.700"}]}
+{"icao":"KLVK","mount_id":"klvk1_atis","title":"KLVK ATIS","frequencies":[{"title":"Livermore ATIS","frequency":"119.650"}]}
+{"icao":"KLVK","mount_id":"klvk1_gnd","title":"KLVK Ground","frequencies":[{"title":"Livermore Ground","frequency":"121.600"}]}
+{"icao":"KLVK","mount_id":"klvk1_gnd_twr","title":"KLVK Ground/Tower #2","frequencies":[{"title":"Livermore Ground","frequency":"121.600"},{"title":"Livermore Tower","frequency":"118.100"},{"title":"Livermore Tower","frequency":"128.200"}]}
+{"icao":"KLVK","mount_id":"klvk1_twr","title":"KLVK Tower","frequencies":[{"title":"Livermore Tower","frequency":"118.100"},{"title":"Livermore Tower","frequency":"128.200"}]}
+{"icao":"KLVK","mount_id":"klvk1_twr_118100","title":"KLVK Tower (118.1)","frequencies":[{"title":"Livermore Tower","frequency":"118.100"}]}
+{"icao":"KLVK","mount_id":"klvk1_twr_128200","title":"KLVK Tower (128.2)","frequencies":[{"title":"Livermore Tower","frequency":"128.200"}]}
+{"icao":"KSJC","mount_id":"ksjc6_gnd","title":"KSJC Ground","frequencies":[{"title":"San Jose Ground","frequency":"121.700"}]}
+{"icao":"KSJC","mount_id":"ksjc_app2","title":"KSJC NORCAL Approach #2","frequencies":[{"title":"NORCAL Approach \"LICKE\" SJC Final","frequency":"120.100"},{"title":"NORCAL Approach \"TOGA\"","frequency":"121.300"}]}
+{"icao":"KSJC","mount_id":"ksjc6_twr","title":"KSJC Tower #1","frequencies":[{"title":"San Jose Tower","frequency":"124.000"}]}
+{"icao":"KSJC","mount_id":"ksjc_twr2","title":"KSJC Tower #2","frequencies":[{"title":"San Jose Tower","frequency":"120.700"},{"title":"San Jose Tower","frequency":"124.000"}]}
+{"icao":"KSJC","mount_id":"krhv1_ksjc_twr","title":"KSJC Tower #3","frequencies":[{"title":"San Jose Tower","frequency":"124.000"}]}
+{"icao":"KRHV","mount_id":"krhv1_atis","title":"KRHV ATIS","frequencies":[{"title":"Reid-Hillview ATIS","frequency":"125.200"}]}
+{"icao":"KRHV","mount_id":"krhv1_gnd","title":"KRHV Ground","frequencies":[{"title":"Reid-Hillview Ground","frequency":"121.650"}]}
+{"icao":"KRHV","mount_id":"krhv1","title":"KRHV Ground/Tower","frequencies":[{"title":"Reid-Hillview Ground","frequency":"121.650"},{"title":"Reid-Hillview Tower","frequency":"119.800"},{"title":"Reid-Hillview Tower","frequency":"126.100"}]}
+{"icao":"KRHV","mount_id":"krhv1_twr","title":"KRHV Tower #2","frequencies":[{"title":"Reid-Hillview Tower","frequency":"119.800"},{"title":"Reid-Hillview Tower","frequency":"126.100"}]}
+{"icao":"KSCK","mount_id":"ksck2_guard","title":"KSCK Area Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KSCK","mount_id":"ksck","title":"KSCK Gnd/Tower/NORCAL App","frequencies":[{"title":"NORCAL Approach (at/above 8000')","frequency":"124.800"},{"title":"NORCAL Approach (N/SE)","frequency":"125.100"},{"title":"NORCAL Approach (SE/NW)","frequency":"123.850"},{"title":"Stockton Ground","frequency":"121.900"},{"title":"Stockton Tower","frequency":"120.300"},{"title":"Stockton Unicom","frequency":"122.950"}]}
+{"icao":"KSCK","mount_id":"ksck2_gnd","title":"KSCK Ground","frequencies":[{"title":"Stockton Ground","frequency":"121.900"}]}
+{"icao":"KSCK","mount_id":"ksck2_twr","title":"KSCK Tower","frequencies":[{"title":"Stockton Tower","frequency":"120.300"}]}
+{"icao":"KMRY","mount_id":"kmry_app","title":"KMRY App/Dep","frequencies":[{"title":"NORCAL Approach (Fremont Sector/Monterey West)","frequency":"133.000"},{"title":"NORCAL Approach (Seca Sector/Monterey East)","frequency":"127.150"}]}
+{"icao":"KMRY","mount_id":"kmry_atis","title":"KMRY ATIS","frequencies":[{"title":"Monterey ATIS","frequency":"119.250"}]}
+{"icao":"KMRY","mount_id":"kmry","title":"KMRY Del/Gnd/Twr","frequencies":[{"title":"Monterey Clearance Delivery","frequency":"135.450"},{"title":"Monterey Ground","frequency":"120.875"},{"title":"Monterey Tower","frequency":"118.400"}]}
+{"icao":"KOAK","mount_id":"koak","title":"KOAK Del/Gnd/Twr","frequencies":[{"title":"Oakland Clearance Delivery","frequency":"121.100"},{"title":"Oakland Ground","frequency":"121.750"},{"title":"Oakland Ground (North)","frequency":"121.900"},{"title":"Oakland Tower","frequency":"127.200"},{"title":"Oakland Tower (Runways 28L/10R, 28R/10L, 33/15)","frequency":"118.300"}]}
+{"icao":"KOAK","mount_id":"koak_app","title":"NORCAL Approach (KOAK)","frequencies":[{"title":"NORCAL Approach (KOAK Rwy 29/27R Final)","frequency":"125.350"},{"title":"NORCAL Approach (Mulford Sector)","frequency":"124.400"}]}
+{"icao":"KOAK","mount_id":"koak_dep","title":"NORCAL Departure (KSFO/KOAK)","frequencies":[{"title":"NORCAL Departure (Northeast Departures)","frequency":"120.900"},{"title":"NORCAL Departure (Northeast Departures)","frequency":"127.000"},{"title":"NORCAL Departure (Southwest Departures)","frequency":"127.975"},{"title":"NORCAL Departure (Southwest Departures)","frequency":"135.100"}]}
+{"icao":"KPAO","mount_id":"kpao2_atis","title":"KPAO ATIS","frequencies":[{"title":"Palo Alto ATIS","frequency":"135.275"}]}
+{"icao":"KPAO","mount_id":"kpao2_gnd","title":"KPAO Ground","frequencies":[{"title":"Palo Alto Ground","frequency":"125.000"}]}
+{"icao":"KPAO","mount_id":"kpao2","title":"KPAO Tower","frequencies":[{"title":"Palo Alto Tower","frequency":"118.600"}]}
+{"icao":"KSMF","mount_id":"ksmf2_twr","title":"KSMF Tower","frequencies":[{"title":"Capitol Tower","frequency":"125.700"}]}
+{"icao":"KSMF","mount_id":"ksmf2_app_125400","title":"NORCAL Approach (Buttes Sector)","frequencies":[{"title":"NORCAL Approach (Buttes Sector)","frequency":"125.400"}]}
+{"icao":"KSMF","mount_id":"ksmf2_app_125250","title":"NORCAL Approach (Delta Sector)","frequencies":[{"title":"NORCAL Approach (Delta Sector)","frequency":"125.250"}]}
+{"icao":"KSMF","mount_id":"ksmf2_app_127400","title":"NORCAL Approach (Expo Sector)","frequencies":[{"title":"NORCAL Approach (Expo Sector)","frequency":"127.400"}]}
+{"icao":"KSMF","mount_id":"ksmf2_app_123700","title":"NORCAL Approach (Kirkwood Sector)","frequencies":[{"title":"NORCAL Approach (Kirkwood Sector)","frequency":"123.700"}]}
+{"icao":"KSMF","mount_id":"ksmf2_zoa_127950","title":"ZOA 44 Low 127.95","frequencies":[{"title":"Oakland Center (Sector 44 Low)","frequency":"127.950"}]}
+{"icao":"KSQL","mount_id":"ksql_gnd","title":"KSQL Ground","frequencies":[{"title":"San Carlos Ground","frequency":"118.025"}]}
+{"icao":"KSQL","mount_id":"ksql2","title":"KSQL Ground/Tower","frequencies":[{"title":"San Carlos Ground","frequency":"118.025"},{"title":"San Carlos Tower","frequency":"119.000"}]}
+{"icao":"KSQL","mount_id":"ksql_twr","title":"KSQL Tower","frequencies":[{"title":"San Carlos Tower","frequency":"119.000"}]}
+{"icao":"KAPC","mount_id":"kapc1_del_gnd","title":"KAPC Del/Gnd","frequencies":[{"title":"Napa Clearance Delivery","frequency":"127.850"},{"title":"Napa Ground","frequency":"121.700"}]}
+{"icao":"KAPC","mount_id":"kapc1_twr","title":"KAPC Tower","frequencies":[{"title":"Napa Tower","frequency":"118.700"}]}
+{"icao":"KMHR","mount_id":"kmhr","title":"KMHR Ground/Tower","frequencies":[{"title":"Mather Ground","frequency":"121.850"},{"title":"Mather Tower","frequency":"120.650"}]}
+{"icao":"KMHR","mount_id":"kmhr_norcal","title":"NORCAL App (EXPO/127.4)","frequencies":[{"title":"NORCAL Approach (EXPO Sector)","frequency":"127.400"}]}
+{"icao":"KSAC","mount_id":"ksac2","title":"KSAC Ground/Tower","frequencies":[{"title":"Executive Ground","frequency":"125.000"},{"title":"Executive Tower","frequency":"119.500"}]}
+{"icao":"KSAC","mount_id":"ksac3_twr","title":"KSAC Tower","frequencies":[{"title":"Executive Tower","frequency":"119.500"}]}
+{"icao":"KCIC","mount_id":"kcic1","title":"KCIC Tower/ZOA42","frequencies":[{"title":"Chico CTAF/Tower","frequency":"121.000"},{"title":"Oakland Center (Sector 42 Low)","frequency":"132.200"}]}
+{"icao":"KHWD","mount_id":"khwd","title":"KHWD Ground/Tower","frequencies":[{"title":"Hayward Ground","frequency":"121.400"},{"title":"Hayward Tower","frequency":"118.900"},{"title":"Hayward Tower","frequency":"120.200"}]}
+{"icao":"KNUQ","mount_id":"knuq","title":"KNUQ Gnd/Twr","frequencies":[{"title":"Golden Gate Traffic","frequency":"124.300"},{"title":"Moffett Ground","frequency":"121.850"},{"title":"Moffett Ground","frequency":"336.400"},{"title":"Moffett Tower","frequency":"119.550"},{"title":"Moffett Tower","frequency":"346.250"},{"title":"Stanford University Hospital Heliport","frequency":"130.050"}]}
+{"icao":"KRDD","mount_id":"krdd3_twr","title":"KRDD Tower","frequencies":[{"title":"Redding Tower","frequency":"119.800"}]}
+{"icao":"KPNS","mount_id":"kpns2_app_127350","title":"KPNS App/Dep 127.35/278.8","frequencies":[{"title":"Pensacola Approach/Departure","frequency":"127.350"},{"title":"Pensacola Approach/Departure","frequency":"278.700"},{"title":"Pensacola Approach/Departure","frequency":"353.600"}]}
+{"icao":"KPNS","mount_id":"kpns2_twr3","title":"KPNS Tower #3","frequencies":[{"title":"Pensacola Tower","frequency":"119.900"}]}
+{"icao":"KIAD","mount_id":"kmrb1_kiad_n_arr","title":"KIAD App (North Arr Hi)","frequencies":[{"title":"Potomac Approach (BINNS, North Arrival High)","frequency":"133.000"}]}
+{"icao":"KIAD","mount_id":"kiad1_atis","title":"KIAD ATIS","frequencies":[{"title":"Dulles ATIS","frequency":"134.850"}]}
+{"icao":"KIAD","mount_id":"kiad1_del","title":"KIAD Clearance Delivery","frequencies":[{"title":"Dulles Clearance Delivery","frequency":"135.700"}]}
+{"icao":"KIAD","mount_id":"kiad1_spare_124075","title":"KIAD Clearance/Ground West (Backup)","frequencies":[{"title":"Dulles Clearance/Ground West (Backup)","frequency":"124.075"}]}
+{"icao":"KIAD","mount_id":"kiad1_ice_129175","title":"KIAD De-Ice #1","frequencies":[{"title":"Dulles De-Ice #1","frequency":"129.175"}]}
+{"icao":"KIAD","mount_id":"kiad1_ops","title":"KIAD Dulles Ops","frequencies":[{"title":"Dulles Ops","frequency":"122.775"}]}
+{"icao":"KIAD","mount_id":"kiad1_fbo_atl_129775","title":"KIAD FBO (Atlantic)","frequencies":[{"title":"Dulles FBO (Atlantic)","frequency":"129.775"}]}
+{"icao":"KIAD","mount_id":"kiad1_fbo_sig_131875","title":"KIAD FBO (Signature)","frequencies":[{"title":"FBO (Signature)","frequency":"131.875"}]}
+{"icao":"KIAD","mount_id":"kiad1_gnd_ctr_132450","title":"KIAD Ground (Center 1C/19C)","frequencies":[{"title":"Dulles Ground (Center 1C/19C)","frequency":"132.450"}]}
+{"icao":"KIAD","mount_id":"kiad1_gnd_east_121900","title":"KIAD Ground (East)","frequencies":[{"title":"Dulles Ground (East)","frequency":"121.900"}]}
+{"icao":"KIAD","mount_id":"kiad1_gnd_spare_121725","title":"KIAD Ground (spare)","frequencies":[{"title":"Dulles Ground (spare)","frequency":"121.725"}]}
+{"icao":"KIAD","mount_id":"kiad1_gnd_west_121625","title":"KIAD Ground (West 1L/19R, 12/30)","frequencies":[{"title":"Dulles Ground (West 1L/19R, 12/30)","frequency":"121.625"}]}
+{"icao":"KIAD","mount_id":"kiad1_ramp_130550","title":"KIAD Ramp (Alternate)","frequencies":[{"title":"Dulles Ramp (Alternate)","frequency":"130.550"}]}
+{"icao":"KIAD","mount_id":"kiad1_ramp_119125","title":"KIAD Ramp Control North","frequencies":[{"title":"KIAD Ramp Control North","frequency":"119.125"}]}
+{"icao":"KIAD","mount_id":"kiad1_ramp_129550","title":"KIAD Ramp Control South","frequencies":[{"title":"Dulles Ramp Control South","frequency":"129.550"}]}
+{"icao":"KIAD","mount_id":"kiad1_twr_1c19c_120250","title":"KIAD Tower (1C/19C)","frequencies":[{"title":"Dulles Tower (1C/19C)","frequency":"120.250"}]}
+{"icao":"KIAD","mount_id":"kiad1_twr_1l19r_134425","title":"KIAD Tower (1L/19R, 12/30)","frequencies":[{"title":"Dulles Tower (1L/19R, 12/30)","frequency":"134.425"}]}
+{"icao":"KIAD","mount_id":"kiad1_twr_1r19l_120100","title":"KIAD Tower (1R/19L)","frequencies":[{"title":"KIAD Tower (1R/19L)","frequency":"120.100"}]}
+{"icao":"KIAD","mount_id":"kiad1_twr_emergency","title":"KIAD Tower (Emergency)","frequencies":[{"title":"Dulles Tower (Emergency)","frequency":"123.775"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_buffr_133850","title":"Potomac Approach (BUFFR)","frequencies":[{"title":"Potomac Approach (BUFFR)","frequency":"133.850"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_final_east_125800","title":"Potomac Approach (Final East)","frequencies":[{"title":"Potomac Approach (Final East)","frequency":"125.800"}]}
+{"icao":"KIAD","mount_id":"kiad2_app_fin_east","title":"Potomac Approach (Final East) #2","frequencies":[{"title":"Potomac Approach (IADFE KIAD Final East)","frequency":"125.800"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_final_west_134200","title":"Potomac Approach (Final West)","frequencies":[{"title":"Potomac Approach (Final West)","frequency":"134.200"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_lucke_126825","title":"Potomac Approach (LUCKE)","frequencies":[{"title":"Potomac Approach (LUCKE)","frequency":"126.825"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_luray_118675","title":"Potomac Approach (LURAY)","frequencies":[{"title":"Potomac Approach (LURAY)","frequency":"118.675"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_n_arr_binns_133000","title":"Potomac Approach (North Arrival Hi)","frequencies":[{"title":"Potomac Approach (North Arrival Hi)","frequency":"133.000"}]}
+{"icao":"KIAD","mount_id":"kiad2_app_arr_n","title":"Potomac Approach (North Arrival MULRR) #2","frequencies":[{"title":"Potomac Approach (North Arrival MULLR)","frequency":"126.100"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_rcola_135775","title":"Potomac Approach (RCOLA)","frequencies":[{"title":"Potomac Approach (RCOLA)","frequency":"135.775"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_adiz_west_127325","title":"Potomac Approach ADIZ West","frequencies":[{"title":"Potomac Approach ADIZ West","frequency":"127.325"}]}
+{"icao":"KIAD","mount_id":"kiad2_app_sfra_west","title":"Potomac Approach SFRA West #2","frequencies":[{"title":"Potomac Approach (SFRA West)","frequency":"127.325"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_barin_128525","title":"Potomac Approach/Departure (BARIN)","frequencies":[{"title":"Potomac Approach/Departure (BARIN)","frequency":"128.525"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_manne_120450","title":"Potomac Approach/Departure (MANNE)","frequencies":[{"title":"Potomac Approach/Departure (MANNE)","frequency":"120.450"}]}
+{"icao":"KIAD","mount_id":"kiad1_app_mulrr_126100","title":"Potomac Approach/Departure (MULRR)","frequencies":[{"title":"Potomac Approach/Departure (MULRR)","frequency":"126.100"}]}
+{"icao":"KIAD","mount_id":"kiad1_dep_n_asper_125050","title":"Potomac Departure (North)","frequencies":[{"title":"Potomac Departure (North)","frequency":"125.050"}]}
+{"icao":"KIAD","mount_id":"kiad2_dep_n","title":"Potomac Departure (North) #2","frequencies":[{"title":"Potomac Departure (KIAD North Dep ASPER)","frequency":"125.050"}]}
+{"icao":"KIAD","mount_id":"kiad1_dep_s_tilly_126650","title":"Potomac Departure (South)","frequencies":[{"title":"Potomac Departure (South)","frequency":"126.650"}]}
+{"icao":"KIAD","mount_id":"kiad2_dep_s","title":"Potomac Departure (South) #2","frequencies":[{"title":"Potomac Departure (KIAD South Dep ASPER)","frequency":"126.650"}]}
+{"icao":"KDCA","mount_id":"kdca1_atis","title":"KDCA ATIS","frequencies":[{"title":"Washington ATIS","frequency":"132.650"}]}
+{"icao":"KDCA","mount_id":"kdca1_gnd","title":"KDCA Ground","frequencies":[{"title":"Washington Ground","frequency":"121.700"}]}
+{"icao":"KDCA","mount_id":"kmrb1_app_luray","title":"KDCA Potomac App (LURAY)","frequencies":[{"title":"Potomac Approach LURAY Sector (West)","frequency":"118.675"}]}
+{"icao":"KDCA","mount_id":"kdca1_arr_118675","title":"KDCA Potomac App (LURAY) #2","frequencies":[{"title":"Potomac Approach LURAY Sector (West)","frequency":"118.675"}]}
+{"icao":"KDCA","mount_id":"kdca1_dep_121050","title":"KDCA Potomac App/Dep (FLUKY)","frequencies":[{"title":"Potomac Approach/Departure","frequency":"121.050"}]}
+{"icao":"KDCA","mount_id":"kdca1_dep_e","title":"KDCA Potomac App/Dep (KRANT)","frequencies":[{"title":"Potomac Approach/Departure (KRANT Sector)","frequency":"125.650"}]}
+{"icao":"KDCA","mount_id":"kdca1_app_final","title":"KDCA Potomac Approach (DCA Final)","frequencies":[{"title":"Potomac Approach (DCA Final Radar)","frequency":"124.700"}]}
+{"icao":"KDCA","mount_id":"kdca1_app_119850","title":"KDCA Potomac Approach (OJAAY Sector)","frequencies":[{"title":"Potomac Approach (OJAAY Sector, Feeder)","frequency":"119.850"}]}
+{"icao":"KDCA","mount_id":"kdca1_dep","title":"KDCA Potomac Departure","frequencies":[{"title":"Potomac Departure (TYSON Sector)","frequency":"118.950"}]}
+{"icao":"KDCA","mount_id":"kdca1_twr","title":"KDCA Tower","frequencies":[{"title":"Washington Tower","frequency":"119.100"}]}
+{"icao":"KDCA","mount_id":"kdca","title":"KDCA Tower/Approach","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"},{"title":"KDCA Final Approach (West)","frequency":"124.700"},{"title":"Washington Tower","frequency":"119.100"},{"title":"Washington Tower (Helicopters)","frequency":"134.350"}]}
+{"icao":"KDCA","mount_id":"kdca4_heli","title":"KDCA Tower/KJPN Helicopter","frequencies":[{"title":"HMX-1 Control","frequency":"277.175"},{"title":"Nighthawk Ch 35","frequency":"142.750"},{"title":"Pentagon Helipad","frequency":"143.100"},{"title":"Washington Tower (Helicopters)","frequency":"134.350"}]}
+{"icao":"KBWI","mount_id":"kbwi_del","title":"KBWI Clearance Delivery","frequencies":[{"title":"Baltimore Clearance Delivery","frequency":"118.050"}]}
+{"icao":"KBWI","mount_id":"kbwi_es_gnd","title":"KBWI Ground","frequencies":[{"title":"Baltimore Ground","frequency":"121.900"}]}
+{"icao":"KBWI","mount_id":"kbwi_es_app_125525","title":"KBWI Potomac App (BELAY) #2","frequencies":[{"title":"Potomac Approach (BELAY Sector)","frequency":"125.525"}]}
+{"icao":"KBWI","mount_id":"kbwi_es_final","title":"KBWI Potomac App (BWI Final)","frequencies":[{"title":"Potomac Approach (BWI Final North)","frequency":"119.000"},{"title":"Potomac Approach (BWI Final South)","frequency":"119.700"}]}
+{"icao":"KBWI","mount_id":"kbwi_es_app_124550","title":"KBWI Potomac Approach (GRACO Sector)","frequencies":[{"title":"Potomac Approach (GRACO Sector)","frequency":"124.550"}]}
+{"icao":"KBWI","mount_id":"kbwi_es_twr","title":"KBWI Tower","frequencies":[{"title":"Baltimore Tower","frequency":"119.400"}]}
+{"icao":"KBWI","mount_id":"kdmw2_app_125525","title":"Potomac App (BELAY) #1","frequencies":[{"title":"Potomac Approach (BELAY Sector)","frequency":"125.525"}]}
+{"icao":"KBWI","mount_id":"kmrb1_app_belay","title":"Potomac App (BELAY) #3","frequencies":[{"title":"Potomac Approach (BELAY Sector)","frequency":"125.525"}]}
+{"icao":"KBWI","mount_id":"kmrb1_app_buffr","title":"Potomac App/Dep (BUFFR)","frequencies":[{"title":"Potomac Approach (BUFFR Sector)","frequency":"133.850"}]}
+{"icao":"KBWI","mount_id":"kbwi_es_zdc_swann","title":"ZDC Washington Center (SWANN Sector)","frequencies":[{"title":"Washington Center (SWANN Sector)","frequency":"134.500"}]}
+{"icao":"KCHO","mount_id":"kcho3_app","title":"KCHO App/Dep","frequencies":[{"title":"Potomac Approach/Departure","frequency":"132.850"}]}
+{"icao":"KCHO","mount_id":"kcho3_ctf","title":"KCHO Tower","frequencies":[{"title":"Charlottesville Tower","frequency":"124.500"}]}
+{"icao":"KCHO","mount_id":"kcho3_zdc_128600","title":"ZDC Sector 01","frequencies":[{"title":"Washington Center (Sector 01 Elkins Low)","frequency":"128.600"}]}
+{"icao":"KCHO","mount_id":"kcho3_zdc_125","title":"ZDC Sector 01/02/05","frequencies":[{"title":"Washington Center (Linden Sector 05)","frequency":"133.550"},{"title":"Washington Center (Sector 01 Elkins Low)","frequency":"128.600"},{"title":"Washington Center (Sector 02 Casanova Low)","frequency":"133.200"}]}
+{"icao":"KCHO","mount_id":"kcho3_zdc_121925","title":"ZDC Sector 07 Wahoo Hi","frequencies":[{"title":"ZDC Sector 07 Wahoo Hi","frequency":"121.925"}]}
+{"icao":"KCHO","mount_id":"kcho3_zdc_121875","title":"ZDC Sector 16 Hopewell High","frequencies":[{"title":"ZDC Sector 16 Hopewell High","frequency":"121.875"}]}
+{"icao":"KCHO","mount_id":"kcho3_zdc_133200","title":"ZDC Sector 2","frequencies":[{"title":"Washington Center (Sector 02 Casanova Low)","frequency":"133.200"}]}
+{"icao":"KCHO","mount_id":"kcho3_zdc_127925","title":"ZDC Sector 30/72","frequencies":[{"title":"Washington Center (Sector 30 Valley Low (also used as Sector 72 Shenandoah)","frequency":"127.925"}]}
+{"icao":"KCHO","mount_id":"kcho3_zdc_133725","title":"ZDC Sector 32 Gordonsville Hi","frequencies":[{"title":"ZDC Sector 32 Gordonsville Hi","frequency":"133.725"}]}
+{"icao":"KCHO","mount_id":"kcho3_zdc_133025","title":"ZDC Sector 37","frequencies":[{"title":"Washington Center (Sector 37 Marlinton High)","frequency":"133.025"}]}
+{"icao":"KCHO","mount_id":"kcho3_zdc_133575","title":"ZDC Sector 52 Tech Hi","frequencies":[{"title":"ZDC Sector 52 Tech Hi","frequency":"133.575"}]}
+{"icao":"KCHO","mount_id":"kcho3_zdc_121675","title":"ZDC Sector 60","frequencies":[{"title":"Washington Center (Sector 60 Montebello)","frequency":"121.675"}]}
+{"icao":"KMTN","mount_id":"kmtn3_guard","title":"KMTN Area Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KMTN","mount_id":"kmtn3_gnd","title":"KMTN Ground","frequencies":[{"title":"Martin Ground/Clearance","frequency":"121.800"}]}
+{"icao":"KMTN","mount_id":"kmtn3_gnd_twr","title":"KMTN Ground/Tower","frequencies":[{"title":"Martin Ground/Clearance","frequency":"121.800"},{"title":"Martin Tower","frequency":"121.300"}]}
+{"icao":"KMTN","mount_id":"kmtn3_twr","title":"KMTN Tower","frequencies":[{"title":"Martin Tower","frequency":"121.300"}]}
+{"icao":"KHEF","mount_id":"khef2_atis","title":"KHEF ATIS","frequencies":[{"title":"Manassas ATIS","frequency":"125.175"}]}
+{"icao":"KHEF","mount_id":"khef","title":"KHEF Del/Gnd/Twr","frequencies":[{"title":"Manassas Clearance Delivery (after Tower closes)","frequency":"120.200"},{"title":"Manassas Ground","frequency":"121.800"},{"title":"Manassas Tower","frequency":"133.100"}]}
+{"icao":"KHGR","mount_id":"kmrb1_khgr_twr","title":"KHGR Tower","frequencies":[{"title":"Hagerstown Tower","frequency":"120.300"}]}
+{"icao":"KHGR","mount_id":"kmrb1_zdc_hgr","title":"ZDC Sector 06 (HGR)","frequencies":[{"title":"Washington Center (Sector 06 Hagerstown Low)","frequency":"134.150"}]}
+{"icao":"KADW","mount_id":"kadw_misc","title":"KADW Del/Gnd/Twr/Misc","frequencies":[{"title":"Andrews Clearance Delivery","frequency":"127.550"},{"title":"Andrews Clearance Delivery","frequency":"285.475"},{"title":"Andrews Clearance Delivery","frequency":"372.200"},{"title":"Andrews Ground","frequency":"121.800"},{"title":"Andrews Ground","frequency":"275.800"},{"title":"Andrews Tower","frequency":"118.400"},{"title":"Andrews Tower","frequency":"349.000"},{"title":"Command Post","frequency":"141.550"},{"title":"Command Post","frequency":"349.400"},{"title":"Dispatch","frequency":"139.300"},{"title":"SAM Air to Air","frequency":"292.800"},{"title":"SAM Ops","frequency":"142.750"}]}
+{"icao":"KLNK","mount_id":"klnk3_app","title":"KLNK Approach","frequencies":[{"title":"Lincoln Approach","frequency":"124.000"}]}
+{"icao":"KLNK","mount_id":"klnk3_atis","title":"KLNK ATIS","frequencies":[{"title":"Lincoln ATIS","frequency":"118.050"}]}
+{"icao":"KLNK","mount_id":"klnk3_gnd","title":"KLNK Ground","frequencies":[{"title":"Lincoln Ground","frequency":"121.900"}]}
+{"icao":"KLNK","mount_id":"klnk3_twr","title":"KLNK Tower","frequencies":[{"title":"Lincoln Tower","frequency":"118.500"}]}
+{"icao":"KLNK","mount_id":"klnk3_twr_app","title":"KLNK Twr/App","frequencies":[{"title":"Lincoln Approach","frequency":"124.000"},{"title":"Lincoln Tower","frequency":"118.500"}]}
+{"icao":"KSEA","mount_id":"ksea3_app_e","title":"KSEA Approach (East)","frequencies":[{"title":"Seattle Approach (East)","frequency":"125.600"}]}
+{"icao":"KSEA","mount_id":"ksea3_app_se","title":"KSEA Approach (SE)","frequencies":[{"title":"Seattle Approach (SE)","frequency":"125.900"}]}
+{"icao":"KSEA","mount_id":"ksea3_app_bu","title":"KSEA Approach (Secondary)","frequencies":[{"title":"Seattle Approach (Secondary)","frequency":"123.900"}]}
+{"icao":"KSEA","mount_id":"ksea3_app_s","title":"KSEA Approach (South)","frequencies":[{"title":"Seattle Approach (South)","frequency":"126.500"}]}
+{"icao":"KSEA","mount_id":"ksea3_app_west","title":"KSEA Approach (West)","frequencies":[{"title":"Seattle Approach (West)","frequency":"120.100"}]}
+{"icao":"KSEA","mount_id":"ksea3_guard","title":"KSEA Area Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KSEA","mount_id":"ksea3_dep_east","title":"KSEA Departure (East)","frequencies":[{"title":"Seattle Departure (East)","frequency":"119.200"}]}
+{"icao":"KSEA","mount_id":"ksea3_dep_west","title":"KSEA Departure (West)","frequencies":[{"title":"Seattle Departure (West)","frequency":"120.400"}]}
+{"icao":"KSEA","mount_id":"ksea3_gate_hold","title":"KSEA Gate Hold","frequencies":[{"title":"Seattle Gate Hold","frequency":"126.250"}]}
+{"icao":"KSEA","mount_id":"ksea3_gnd","title":"KSEA Ground","frequencies":[{"title":"Seattle Ground","frequency":"121.700"}]}
+{"icao":"KSEA","mount_id":"ksea3_ramp_n_cargo","title":"KSEA Ramp (North/Cargo)","frequencies":[{"title":"Seattle Ramp (North)","frequency":"126.875"}]}
+{"icao":"KSEA","mount_id":"ksea3_ramp_s","title":"KSEA Ramp (South)","frequencies":[{"title":"Seattle Ramp (South)","frequency":"122.275"}]}
+{"icao":"KSEA","mount_id":"ksea3_twr_east","title":"KSEA Tower (16L/34R,16C/34C)","frequencies":[{"title":"Seattle Tower (East)","frequency":"119.900"}]}
+{"icao":"KSEA","mount_id":"ksea3_twr_west","title":"KSEA Tower (16R/34L)","frequencies":[{"title":"Seattle Tower (West)","frequency":"120.950"}]}
+{"icao":"KSEA","mount_id":"ksea_zse_126600","title":"Seattle Center (Sector 32 Low/Hi)","frequencies":[{"title":"Seattle Center (Sector 32 Low/Hi)","frequency":"126.600"}]}
+{"icao":"KOLM","mount_id":"kolm4_gnd","title":"KOLM Ground","frequencies":[{"title":"Olympia Ground","frequency":"121.600"}]}
+{"icao":"KOLM","mount_id":"kolm4_gnd_twr","title":"KOLM Ground/Tower","frequencies":[{"title":"Olympia Ground","frequency":"121.600"},{"title":"Olympia Tower/CTAF (0800-2000 PDT)","frequency":"124.400"}]}
+{"icao":"KOLM","mount_id":"kolm4_app","title":"KOLM Seattle Approach","frequencies":[{"title":"Seattle Approach/Departure","frequency":"121.100"}]}
+{"icao":"KOLM","mount_id":"kolm4_twr","title":"KOLM Tower","frequencies":[{"title":"Olympia Tower/CTAF (0800-2000 PDT)","frequency":"124.400"}]}
+{"icao":"KPAE","mount_id":"kpae2","title":"KPAE Gnd/Twr/App","frequencies":[{"title":"Paine Ground","frequency":"121.800"},{"title":"Paine Tower","frequency":"120.200"},{"title":"Paine Tower","frequency":"132.950"},{"title":"Seattle Approach","frequency":"128.500"}]}
+{"icao":"KPAE","mount_id":"kpae3","title":"KPAE Tower/Approach","frequencies":[{"title":"Paine Tower","frequency":"132.950"},{"title":"Seattle Approach","frequency":"128.500"}]}
+{"icao":"KRNT","mount_id":"krnt2_atis","title":"KRNT ATIS","frequencies":[{"title":"Renton ATIS","frequency":"126.950"}]}
+{"icao":"KRNT","mount_id":"krnt2_guard","title":"KRNT Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KRNT","mount_id":"krnt2_gnd_twr","title":"KRNT Gnd/Twr","frequencies":[{"title":"Renton Ground","frequency":"121.600"},{"title":"Renton Tower","frequency":"124.700"}]}
+{"icao":"KRNT","mount_id":"krnt","title":"KRNT Gnd/Twr/Unicom","frequencies":[{"title":"AirO Unicom","frequency":"122.950"},{"title":"ProFlight Unicom","frequency":"122.850"},{"title":"Renton Ground","frequency":"121.600"},{"title":"Renton Tower","frequency":"124.700"}]}
+{"icao":"KRNT","mount_id":"krnt2_gnd","title":"KRNT Ground","frequencies":[{"title":"Renton Ground","frequency":"121.600"}]}
+{"icao":"KRNT","mount_id":"krnt2_twr","title":"KRNT Tower","frequencies":[{"title":"Renton Tower","frequency":"124.700"}]}
+{"icao":"KBFI","mount_id":"kbfi","title":"KBFI Ground/Tower","frequencies":[{"title":"Boeing Ground","frequency":"121.900"},{"title":"Boeing Tower (Rwy 14L & 32R/VFR)","frequency":"118.300"},{"title":"Boeing Tower (Rwy 14R/32L/IFR)","frequency":"120.600"},{"title":"Emergency","frequency":"121.500"}]}
+{"icao":"KTIW","mount_id":"ktiw3","title":"KTIW Tower","frequencies":[{"title":"Tacoma Tower","frequency":"118.500"}]}
+{"icao":"KLAX","mount_id":"kpoc2_klax_app_east_feeder","title":"KLAX App (East Feeder)","frequencies":[{"title":"SOCAL Approach East LAX Arrival Feeder, 10000-17000)","frequency":"124.050"}]}
+{"icao":"KLAX","mount_id":"klax3n_nw_feeder","title":"KLAX App (Zuma/NW Arr)","frequencies":[{"title":"SOCAL Approach Zuma Sector (Northwest LAX Arrival Feeder, 7000-13000)","frequency":"124.500"}]}
+{"icao":"KLAX","mount_id":"khhr1_app_124500","title":"KLAX App (Zuma/NW Arr) #2","frequencies":[{"title":"SOCAL Approach Zuma Sector (Northwest LAX Arrival Feeder, 7000-13000)","frequency":"124.500"}]}
+{"icao":"KLAX","mount_id":"klax3n_arff","title":"KLAX ARFF/Emergency","frequencies":[{"title":"Los Angeles ARFF/Emergency/Discrete","frequency":"127.850"}]}
+{"icao":"KLAX","mount_id":"klax4n_arinc","title":"KLAX ARINC 128.9","frequencies":[{"title":"ARINC Voice Service","frequency":"128.900"}]}
+{"icao":"KLAX","mount_id":"klax4n_atis_arr","title":"KLAX ATIS (Arrival)","frequencies":[{"title":"Los Angeles ATIS (Arrival)","frequency":"133.800"}]}
+{"icao":"KLAX","mount_id":"klax4n_atis_dep","title":"KLAX ATIS (Departure)","frequencies":[{"title":"Los Angeles ATIS (Departure)","frequency":"135.650"}]}
+{"icao":"KLAX","mount_id":"klax3n_del","title":"KLAX Clearance Delivery","frequencies":[{"title":"Los Angeles Clearance Delivery","frequency":"120.350"}]}
+{"icao":"KLAX","mount_id":"klax7","title":"KLAX Dep/West App","frequencies":[{"title":"SOCAL Approach Zuma Sector (Northwest LAX Arrival Feeder, 7000-13000)","frequency":"124.500"},{"title":"SoCal Departure (SW->NE)","frequency":"124.300"},{"title":"SoCal Departure (W->N)","frequency":"125.200"}]}
+{"icao":"KLAX","mount_id":"klax4n_app_fin_n","title":"KLAX Final App (North)","frequencies":[{"title":"SOCAL Approach (Stadium/North Final)","frequency":"128.500"}]}
+{"icao":"KLAX","mount_id":"klax6","title":"KLAX Final App (North/South)","frequencies":[{"title":"SOCAL Approach (Downey Sector, South Final)","frequency":"132.375"},{"title":"SoCal Approach (Downey/South Final)","frequency":"124.900"},{"title":"SoCal Approach (Stadium/North Final)","frequency":"128.500"}]}
+{"icao":"KLAX","mount_id":"klax3n_app_fin_s","title":"KLAX Final App (South) #1","frequencies":[{"title":"SOCAL Approach (Downey Sector, South Final)","frequency":"124.900"}]}
+{"icao":"KLAX","mount_id":"khhr1_app_124900","title":"KLAX Final App (South) #2","frequencies":[{"title":"SOCAL Approach (Downey Sector, South Final)","frequency":"124.900"}]}
+{"icao":"KLAX","mount_id":"klax3n_p_gnd_meter","title":"KLAX Ground (Metering)","frequencies":[{"title":"Los Angeles Ground (Metering)","frequency":"121.400"}]}
+{"icao":"KLAX","mount_id":"klax1","title":"KLAX Ground (North)","frequencies":[{"title":"Los Angeles Ground (North Complex)","frequency":"121.650"}]}
+{"icao":"KLAX","mount_id":"klax_gnd","title":"KLAX Ground (North/South)","frequencies":[{"title":"Los Angeles Ground (North Complex)","frequency":"121.650"},{"title":"Los Angeles Ground (South Complex)","frequency":"121.750"},{"title":"Los Angeles Ground (West)","frequency":"121.400"}]}
+{"icao":"KLAX","mount_id":"klax5","title":"KLAX Ground (South)","frequencies":[{"title":"Los Angeles Ground (South Complex)","frequency":"121.750"},{"title":"Los Angeles Ground (West)","frequency":"121.400"}]}
+{"icao":"KLAX","mount_id":"klax4n_sfra","title":"KLAX SFRA","frequencies":[{"title":"LAX SFRA (Special Rules Flight Area aka VFR Corridor)","frequency":"128.550"}]}
+{"icao":"KLAX","mount_id":"klax3n_heli","title":"KLAX Tower (Helicopters) #1","frequencies":[{"title":"Los Angles Tower (Helicopters)","frequency":"119.800"}]}
+{"icao":"KLAX","mount_id":"khhr1_klax_twr_heli","title":"KLAX Tower (Helicopters) #2","frequencies":[{"title":"Los Angles Tower (Helicopters)","frequency":"119.800"}]}
+{"icao":"KLAX","mount_id":"klax3","title":"KLAX Tower (North) #1","frequencies":[{"title":"Los Angeles Tower (North)","frequency":"133.900"}]}
+{"icao":"KLAX","mount_id":"khhr1_klax_twr_n","title":"KLAX Tower (North) #2","frequencies":[{"title":"Los Angeles Tower (North)","frequency":"133.900"}]}
+{"icao":"KLAX","mount_id":"klax_twr","title":"KLAX Tower (North/South) #1","frequencies":[{"title":"Los Angeles Tower (North)","frequency":"133.900"},{"title":"Los Angeles Tower (South)","frequency":"119.800"},{"title":"Los Angeles Tower (South)","frequency":"120.950"}]}
+{"icao":"KLAX","mount_id":"khhr1_klax_twr","title":"KLAX Tower (North/South) #2","frequencies":[{"title":"Los Angeles Tower (North)","frequency":"133.900"},{"title":"Los Angeles Tower (South)","frequency":"119.800"},{"title":"Los Angeles Tower (South)","frequency":"120.950"}]}
+{"icao":"KLAX","mount_id":"klax4","title":"KLAX Tower (South) #1","frequencies":[{"title":"Los Angeles Tower (South)","frequency":"119.800"},{"title":"Los Angeles Tower (South)","frequency":"120.950"}]}
+{"icao":"KLAX","mount_id":"khhr1_klax_twr_s","title":"KLAX Tower (South) #2","frequencies":[{"title":"Los Angeles Tower (South)","frequency":"120.950"}]}
+{"icao":"KLAX","mount_id":"ksmo2_app_124500","title":"SOCAL App (Zuma Sector)","frequencies":[{"title":"SOCAL Approach (Zuma Sector - Northwest LAX Arrival Feeder, 7000-13000)","frequency":"124.500"}]}
+{"icao":"KLAX","mount_id":"klax3n_dep_125200","title":"SOCAL Dep (Malibu Sector W/NW Dep) #1","frequencies":[{"title":"SOCAL Departure (Malibu Sector - LAX West/NW Departures, SMO Departures)","frequency":"125.200"}]}
+{"icao":"KLAX","mount_id":"khhr1_app_125200","title":"SOCAL Dep (Malibu Sector W/NW Dep) #2","frequencies":[{"title":"SOCAL Departure (Malibu Sector - LAX West/NW Departures, SMO Departures)","frequency":"125.200"}]}
+{"icao":"KLAX","mount_id":"ksmo2_dep_125200","title":"SOCAL Dep (Malibu Sector W/NW Dep) #2","frequencies":[{"title":"SOCAL Departure (Malibu Sector - LAX West/NW Departures, SMO Departures)","frequency":"125.200"}]}
+{"icao":"KLAX","mount_id":"klax3n_dep_124300","title":"SOCAL Dep (Manhattan Sector SW-NE) #1","frequencies":[{"title":"SOCAL Departure (Manhattan Sector) SW-NE","frequency":"124.300"}]}
+{"icao":"KLAX","mount_id":"khhr1_app_124300","title":"SOCAL Dep (Manhattan Sector SW-NE) #2","frequencies":[{"title":"SOCAL Departure (Manhattan Sector) SW-NE","frequency":"124.300"}]}
+{"icao":"KLAX","mount_id":"ksmo2_dep_124300","title":"SOCAL Dep (Manhattan Sector)","frequencies":[{"title":"SOCAL Departure (Manhattan Sector - LAX SW thru NE Departures)","frequency":"124.300"}]}
+{"icao":"KLAX","mount_id":"khhr1_zla04","title":"ZLA LA Center Sector 04","frequencies":[{"title":"Los Angeles Center (Sector 04/Low)","frequency":"125.800"}]}
+{"icao":"KLAX","mount_id":"ksan_zla09","title":"ZLA LA Center Sector 09","frequencies":[{"title":"Los Angeles Center (Sector 9 Low)","frequency":"128.600"}]}
+{"icao":"KLAX","mount_id":"ksan_zla10","title":"ZLA LA Center Sector 10","frequencies":[{"title":"Los Angeles Center (Sector 10 Low)","frequency":"128.150"}]}
+{"icao":"KLAX","mount_id":"ksan_zla12","title":"ZLA LA Center Sector 12","frequencies":[{"title":"Los Angeles Center (Sector 12 Low)","frequency":"125.650"}]}
+{"icao":"KLAX","mount_id":"khhr1_zla13","title":"ZLA LA Center Sector 13","frequencies":[{"title":"Los Angeles Center (Sector 13/Low)","frequency":"132.600"}]}
+{"icao":"KLAX","mount_id":"klax4n_zla_132850","title":"ZLA LA Center Sector 21 #2","frequencies":[{"title":"Los Angeles Center (Sector 21/Low)","frequency":"132.850"}]}
+{"icao":"KLAX","mount_id":"khhr1_zla21","title":"ZLA LA Center Sector 21 #4","frequencies":[{"title":"Los Angeles Center (Sector 21/Low)","frequency":"132.850"}]}
+{"icao":"KLAX","mount_id":"kont1_zla30","title":"ZLA LA Center Sector 30 #1","frequencies":[{"title":"Los Angeles Center (Sector 30 Oceanic)","frequency":"119.950"}]}
+{"icao":"KLAX","mount_id":"klax3n_zla30","title":"ZLA LA Center Sector 30 #2","frequencies":[{"title":"Los Angeles Center (Sector 30 Oceanic)","frequency":"119.950"}]}
+{"icao":"KLAX","mount_id":"ksan_zla30","title":"ZLA LA Center Sector 30 #3","frequencies":[{"title":"Los Angeles Center (Sector 30 Oceanic)","frequency":"119.950"}]}
+{"icao":"KLAX","mount_id":"khhr1_zla30","title":"ZLA LA Center Sector 30 #4","frequencies":[{"title":"Los Angeles Center (Sector 30 Oceanic)","frequency":"119.950"}]}
+{"icao":"KLAX","mount_id":"ksan_zla31","title":"ZLA LA Center Sector 31","frequencies":[{"title":"Los Angeles Center (Sector 31 High)","frequency":"126.775"}]}
+{"icao":"KLAX","mount_id":"ksan_zla40","title":"ZLA LA Center Sector 40","frequencies":[{"title":"Los Angeles Center (Sector 40 High)","frequency":"127.525"}]}
+{"icao":"KLAX","mount_id":"klax8","title":"ZLA LA Center Sectors 04/13/21","frequencies":[{"title":"Los Angeles Center (Sector 04/Low)","frequency":"125.800"},{"title":"Los Angeles Center (Sector 13/Low)","frequency":"132.600"},{"title":"Los Angeles Center (Sector 21/Low)","frequency":"132.850"}]}
+{"icao":"KSNA","mount_id":"ksna1_atis","title":"KSNA ATIS","frequencies":[{"title":"John Wayne ATIS","frequency":"126.000"}]}
+{"icao":"KSNA","mount_id":"ksna1_del","title":"KSNA Clearance Delivery","frequencies":[{"title":"John Wayne Clearance Delivery","frequency":"118.000"}]}
+{"icao":"KSNA","mount_id":"ksna1_del2","title":"KSNA Clearance Delivery (Backup)","frequencies":[{"title":"John Wayne Clearance Delivery (Backup)","frequency":"121.850"}]}
+{"icao":"KSNA","mount_id":"ksna1_gnd_132250","title":"KSNA Ground (Backup/West)","frequencies":[{"title":"John Wayne Ground (Backup/West)","frequency":"132.250"}]}
+{"icao":"KSNA","mount_id":"ksna1_gnd_120800","title":"KSNA Ground (Primary/East)","frequencies":[{"title":"John Wayne Ground (Primary/East)","frequency":"120.800"}]}
+{"icao":"KSNA","mount_id":"ksna4","title":"KSNA Ground/Tower","frequencies":[{"title":"John Wayne Ground","frequency":"120.800"},{"title":"John Wayne Tower (Rwy 02L/20R)","frequency":"126.800"},{"title":"John Wayne Tower (Rwy 02R/20L)","frequency":"119.900"}]}
+{"icao":"KSNA","mount_id":"ksna1_twr_128350","title":"KSNA Tower (Backup/Discrete)","frequencies":[{"title":"John Wayne Tower (Secondary/Discrete)","frequency":"128.350"}]}
+{"icao":"KSNA","mount_id":"ksna1_twr_126800","title":"KSNA Tower (Rwy 02L/20R)","frequencies":[{"title":"John Wayne Tower (Rwy 02L/20R)","frequency":"126.800"}]}
+{"icao":"KSNA","mount_id":"ksna1_twr_119900","title":"KSNA Tower (Rwy 02R/20L)","frequencies":[{"title":"John Wayne Tower (Rwy 02R/20L)","frequency":"119.900"}]}
+{"icao":"KSNA","mount_id":"ksna1_app_125350","title":"SOCAL Approach (Beach Sector) #1","frequencies":[{"title":"SOCAL Approach (Beach Sector W of SNA, SFC-4000, LGB Final, SNA Dep)","frequency":"125.350"}]}
+{"icao":"KSNA","mount_id":"ksna1_app_127200","title":"SOCAL Approach (Harbor Sector)","frequencies":[{"title":"SOCAL Approach (Harbor Sector LGB Dep, TOA arr/dep)","frequency":"127.200"}]}
+{"icao":"KSNA","mount_id":"ksna1_app_124100","title":"SOCAL Approach (Shore Sector)","frequencies":[{"title":"SOCAL Approach (Shore Sector SE of SNA, SFC-13000, enroute tfc)","frequency":"124.100"}]}
+{"icao":"KSNA","mount_id":"ksna1_app_121300","title":"SOCAL Approach (Tustin Sector)","frequencies":[{"title":"SOCAL Approach (Tustin Sector SNA Rwy 20L/R Final, SFC-5000)","frequency":"121.300"}]}
+{"icao":"KSNA","mount_id":"ksna1_dep_128100","title":"SOCAL Departure (Pacific Sector)","frequencies":[{"title":"SOCAL Departure (Pacific Sector SNA Dep, SFC-13000)","frequency":"128.100"}]}
+{"icao":"KSNA","mount_id":"ksna1_zla_125275","title":"ZLA LA Center (Sector 18 Low)","frequencies":[{"title":"Los Angeles Center (Sector 18 Low)","frequency":"125.275"}]}
+{"icao":"KSNA","mount_id":"ksna1_zla_132850","title":"ZLA LA Center (Sector 21 Low) #3","frequencies":[{"title":"Los Angeles Center (Sector 21/Low)","frequency":"132.850"}]}
+{"icao":"KSNA","mount_id":"ksna1_zla_119950","title":"ZLA LA Center (Sector 30 Oceanic) #5","frequencies":[{"title":"Los Angeles Center (Sector 30 Oceanic)","frequency":"119.950"}]}
+{"icao":"KLGB","mount_id":"klgb1_es_atis","title":"KLGB ATIS #1","frequencies":[{"title":"Long Beach ATIS","frequency":"127.750"}]}
+{"icao":"KLGB","mount_id":"klgb1_es_del","title":"KLGB Clearance Delivery #2","frequencies":[{"title":"Long Beach Clearance Delivery","frequency":"118.150"}]}
+{"icao":"KLGB","mount_id":"klgb1_es_gnd","title":"KLGB Ground #2","frequencies":[{"title":"Long Beach Ground","frequency":"133.000"}]}
+{"icao":"KLGB","mount_id":"klgb1_es_twr1","title":"KLGB Tower (Rwy 12 Apch, Rwy 30 Dep)","frequencies":[{"title":"Long Beach Tower (Rwy 12 Apch, Rwy 30 Dep)","frequency":"120.500"}]}
+{"icao":"KLGB","mount_id":"klgb_twr","title":"KLGB Tower (Rwy 30 Apch, Rwy 12 Dep) #1","frequencies":[{"title":"Long Beach Tower (Rwy 30 Apch, Rwy 12 Dep )","frequency":"119.400"}]}
+{"icao":"KLGB","mount_id":"klgb1_es_twr2","title":"KLGB Tower (Rwy 30 Apch, Rwy 12 Dep) #2","frequencies":[{"title":"Long Beach Tower (Rwy 30 Apch, Rwy 12 Dep )","frequency":"119.400"}]}
+{"icao":"KLGB","mount_id":"klgb1_es_unicom","title":"KLGB UNICOM","frequencies":[{"title":"Long Beach UNICOM","frequency":"122.950"}]}
+{"icao":"KLGB","mount_id":"ksna1_app_125350","title":"SOCAL Approach (Beach VHF) #1","frequencies":[{"title":"SOCAL Approach (Beach Sector W of SNA, SFC-4000, LGB Final, SNA Dep)","frequency":"125.350"}]}
+{"icao":"KLGB","mount_id":"klgb1_es_app_125350","title":"SOCAL Approach (Beach VHF) #2","frequencies":[{"title":"SOCAL Approach (Beach VHF - W of SNA, SFC-4000, LGB Final)","frequency":"125.350"}]}
+{"icao":"KLGB","mount_id":"ksna1_app_127200","title":"SOCAL Approach (Harbor Sector)","frequencies":[{"title":"SOCAL Approach (Harbor Sector LGB Dep, TOA arr/dep)","frequency":"127.200"}]}
+{"icao":"KLGB","mount_id":"klgb1_es_app_134350","title":"SOCAL Approach (Newport Sector)","frequencies":[{"title":"SOCAL Approach (Newport Sector S of LGB, 7000-13000, LAX/LGB Enroute Dep)","frequency":"134.350"}]}
+{"icao":"KLGB","mount_id":"klgb1_es_zla_125275","title":"ZLA LA Center (Sector 18 Low)","frequencies":[{"title":"Los Angeles Center (Sector 18 Low)","frequency":"125.275"}]}
+{"icao":"KSAN","mount_id":"ksan_atis","title":"KSAN ATIS","frequencies":[{"title":"Lindbergh ATIS","frequency":"134.800"}]}
+{"icao":"KSAN","mount_id":"ksan1_del","title":"KSAN Clearance Delivery","frequencies":[{"title":"Lindbergh Clearance Delivery","frequency":"125.900"}]}
+{"icao":"KSAN","mount_id":"ksan1_gnd","title":"KSAN Ground #1","frequencies":[{"title":"Lindbergh Ground","frequency":"123.900"}]}
+{"icao":"KSAN","mount_id":"ksan1_ramp","title":"KSAN Ramp","frequencies":[{"title":"Lindbergh Ramp","frequency":"129.775"}]}
+{"icao":"KSAN","mount_id":"ksan1_all","title":"KSAN Ramp/Del/Gnd/Twr","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"},{"title":"Lindbergh Clearance Delivery","frequency":"125.900"},{"title":"Lindbergh Ground","frequency":"123.900"},{"title":"Lindbergh Ramp","frequency":"129.775"},{"title":"Lindbergh Tower","frequency":"118.300"}]}
+{"icao":"KSAN","mount_id":"ksan_dep_125150","title":"KSAN SOCAL Dep (South Bay)","frequencies":[{"title":"SOCAL Departure (Southbay Sector)","frequency":"125.150"}]}
+{"icao":"KSAN","mount_id":"ksan1_twr","title":"KSAN Tower #1","frequencies":[{"title":"Lindbergh Tower","frequency":"118.300"}]}
+{"icao":"KSAN","mount_id":"ksan_app_delmar","title":"SOCAL App/Dep (Del Mar VHF)","frequencies":[{"title":"SoCal Approach (Del Mar Sector)","frequency":"127.300"}]}
+{"icao":"KSAN","mount_id":"ksan_app_east","title":"SOCAL App/Dep (East)","frequencies":[{"title":"SOCAL Approach/Departure (SAN East)","frequency":"124.350"}]}
+{"icao":"KSAN","mount_id":"ksan_app_nw","title":"SOCAL App/Dep (NW)","frequencies":[{"title":"SOCAL Approach/Departure (SAN NW)","frequency":"125.300"}]}
+{"icao":"KSAN","mount_id":"ksan_app_west","title":"SOCAL App/Dep (West)","frequencies":[{"title":"SOCAL Approach/Departure (SAN West)","frequency":"119.600"}]}
+{"icao":"KVNY","mount_id":"kvny1_atis","title":"KVNY ATIS","frequencies":[{"title":"Van Nuys ATIS","frequency":"127.550"}]}
+{"icao":"KVNY","mount_id":"kvny1_del","title":"KVNY Clearance Delivery","frequencies":[{"title":"Van Nuys Clearance Delivery","frequency":"126.600"}]}
+{"icao":"KVNY","mount_id":"kvny1_gnd_121700","title":"KVNY Ground","frequencies":[{"title":"Van Nuys Ground","frequency":"121.700"}]}
+{"icao":"KVNY","mount_id":"kvny1_twr","title":"KVNY Tower","frequencies":[{"title":"Van Nuys Tower (East)","frequency":"120.200"},{"title":"Van Nuys Tower (West)","frequency":"119.300"}]}
+{"icao":"KVNY","mount_id":"kvny1_twr_120200","title":"KVNY Tower (East)","frequencies":[{"title":"Van Nuys Tower (East)","frequency":"120.200"}]}
+{"icao":"KVNY","mount_id":"kvny1_heli","title":"KVNY Tower (Helicopters)","frequencies":[{"title":"Van Nuys Tower (Helicopters)","frequency":"119.000"}]}
+{"icao":"KVNY","mount_id":"kvny1_twr_119300","title":"KVNY Tower (West)","frequencies":[{"title":"Van Nuys Tower (West)","frequency":"119.300"}]}
+{"icao":"KVNY","mount_id":"kvny1_app_128750","title":"SOCAL Approach (Moorpark Sector)","frequencies":[{"title":"SOCAL Approach (Moorpark Sector)","frequency":"128.750"}]}
+{"icao":"KVNY","mount_id":"kbur3_gnd_twr_124_6","title":"SOCAL Approach (Valley Sector) #1","frequencies":[{"title":"SOCAL App (Valley Sector)","frequency":"124.600"}]}
+{"icao":"KVNY","mount_id":"kvny1_app_120400","title":"SOCAL Approach 120.4","frequencies":[{"title":"SOCAL Approach (Fillmore Sector)","frequency":"120.400"}]}
+{"icao":"KVNY","mount_id":"kvny1_app_134200","title":"SOCAL Approach 134.2","frequencies":[{"title":"SOCAL Approach (Woodland Sector)","frequency":"134.200"}]}
+{"icao":"KONT","mount_id":"kont1_all","title":"KONT Del/Gnd/Twr/App #1","frequencies":[{"title":"Ontario Clearance Delivery","frequency":"132.900"},{"title":"Ontario Ground","frequency":"121.900"},{"title":"Ontario Tower","frequency":"120.600"},{"title":"SOCAL Approach/Departure (N-NE)","frequency":"127.000"},{"title":"SOCAL Approach/Departure (NE-S)","frequency":"134.000"},{"title":"SOCAL Approach/Departure (S-SW)","frequency":"135.400"},{"title":"SOCAL Approach/Departure (SW-N)","frequency":"125.500"}]}
+{"icao":"KONT","mount_id":"kont1_del","title":"KONT Delivery","frequencies":[{"title":"Ontario Clearance Delivery","frequency":"132.900"}]}
+{"icao":"KONT","mount_id":"kont1_gnd","title":"KONT Ground","frequencies":[{"title":"Ontario Ground","frequency":"121.900"}]}
+{"icao":"KONT","mount_id":"kont1_twr","title":"KONT Tower","frequencies":[{"title":"Ontario Tower","frequency":"120.600"}]}
+{"icao":"KONT","mount_id":"kont1_app_127000","title":"SOCAL App/Dep (KONT NE)","frequencies":[{"title":"SOCAL Approach/Departure (N-NE)","frequency":"127.000"}]}
+{"icao":"KONT","mount_id":"kont1_app_125500","title":"SOCAL App/Dep (KONT NW)","frequencies":[{"title":"SOCAL Approach/Departure (SW-N)","frequency":"125.500"}]}
+{"icao":"KONT","mount_id":"kont1_app_134000","title":"SOCAL App/Dep (KONT SE)","frequencies":[{"title":"SOCAL Approach/Departure (NE-S)","frequency":"134.000"}]}
+{"icao":"KONT","mount_id":"kont1_app_135400","title":"SOCAL App/Dep (KONT SW)","frequencies":[{"title":"SOCAL Approach/Departure (S-SW)","frequency":"135.400"}]}
+{"icao":"KONT","mount_id":"kont1_zla12","title":"ZLA Sector 12 #1","frequencies":[{"title":"Los Angeles Center (Sector 12)","frequency":"125.650"}]}
+{"icao":"KCNO","mount_id":"kont1_kcno_atis","title":"KCNO ATIS","frequencies":[{"title":"Chino ATIS","frequency":"125.850"}]}
+{"icao":"KCNO","mount_id":"kcno1_gnd","title":"KCNO Ground #1","frequencies":[{"title":"Chino Ground","frequency":"121.600"}]}
+{"icao":"KCNO","mount_id":"kont1_kcno_gnd","title":"KCNO Ground #2","frequencies":[{"title":"Chino Ground","frequency":"121.600"}]}
+{"icao":"KCNO","mount_id":"kcno1_gnd_twr","title":"KCNO Ground/Tower","frequencies":[{"title":"Chino Ground","frequency":"121.600"},{"title":"Chino Tower","frequency":"118.500"}]}
+{"icao":"KCNO","mount_id":"kcno1_twr","title":"KCNO Tower #1","frequencies":[{"title":"Chino Tower (Arrivals/transit from North)","frequency":"118.500"},{"title":"Chino Tower (Arrivals/transit from South)","frequency":"120.125"}]}
+{"icao":"KCNO","mount_id":"kont1_kcno_twr","title":"KCNO Tower #2","frequencies":[{"title":"Chino Tower","frequency":"118.500"}]}
+{"icao":"KMYF","mount_id":"ksan_kmyf_atis","title":"KMYF ATIS","frequencies":[{"title":"Montgomery ATIS","frequency":"126.900"}]}
+{"icao":"KMYF","mount_id":"ksan_kmyf_gnd","title":"KMYF Ground","frequencies":[{"title":"Montgomery Ground","frequency":"118.225"}]}
+{"icao":"KMYF","mount_id":"ksan_kmyf_guard","title":"KMYF Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KMYF","mount_id":"ksan_kmyf_twr_both","title":"KMYF Tower (Both)","frequencies":[{"title":"Montgomery Tower (Rwy 28R when split)","frequency":"125.700"},{"title":"Montgomery Tower/CTAF (Rwy 28L when split)","frequency":"119.200"}]}
+{"icao":"KMYF","mount_id":"ksan_kmyf_twr","title":"KMYF Tower (Primary)","frequencies":[{"title":"Montgomery Tower/CTAF (Rwy 28L when split)","frequency":"119.200"}]}
+{"icao":"KMYF","mount_id":"ksan_kmyf_twr2","title":"KMYF Tower (Secondary)","frequencies":[{"title":"Montgomery Tower (Rwy 28R when split)","frequency":"125.700"}]}
+{"icao":"KHHR","mount_id":"khhr1_atis","title":"KHHR ATIS","frequencies":[{"title":"Hawthorne ATIS","frequency":"118.400"}]}
+{"icao":"KHHR","mount_id":"khhr1_guard","title":"KHHR Emergency/Guard","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KHHR","mount_id":"khhr1_gnd","title":"KHHR Ground","frequencies":[{"title":"Hawthorne Ground","frequency":"125.100"}]}
+{"icao":"KHHR","mount_id":"khhr1_gnd_twr","title":"KHHR Ground/Tower","frequencies":[{"title":"Hawthorne Ground","frequency":"125.100"},{"title":"Hawthorne Tower","frequency":"121.100"}]}
+{"icao":"KHHR","mount_id":"khhr1_twr","title":"KHHR Tower","frequencies":[{"title":"Hawthorne Tower","frequency":"121.100"}]}
+{"icao":"KRAL","mount_id":"kriv_kral_atis","title":"KRAL ATIS","frequencies":[{"title":"Riverside ATIS","frequency":"128.800"}]}
+{"icao":"KRAL","mount_id":"kriv_kral_gnd","title":"KRAL Ground","frequencies":[{"title":"Riverside Ground","frequency":"124.125"}]}
+{"icao":"KRAL","mount_id":"kriv_kral_twr","title":"KRAL Tower","frequencies":[{"title":"Riverside Tower","frequency":"121.000"}]}
+{"icao":"KRAL","mount_id":"kriv_app_127000","title":"SOCAL Approach (Norton Sector)","frequencies":[{"title":"SOCAL Approach/Norton (ONT West Final, SBD/REI arr/dep)","frequency":"127.000"}]}
+{"icao":"KRAL","mount_id":"kriv_app_135400","title":"SOCAL Approach (Riverside Sector)","frequencies":[{"title":"SOCAL Approach/Riverside (ONT South Dep, RAL/CNO/AJO/RIR Arrivals)","frequency":"135.400"}]}
+{"icao":"KEMT","mount_id":"kemt2_gnd","title":"KEMT Ground","frequencies":[{"title":"El Monte Ground","frequency":"125.900"}]}
+{"icao":"KEMT","mount_id":"kemt2_gnd_twr","title":"KEMT Ground/Tower","frequencies":[{"title":"El Monte Ground","frequency":"125.900"},{"title":"El Monte Tower","frequency":"121.200"}]}
+{"icao":"KEMT","mount_id":"kemt2_pa","title":"KEMT Practice Area","frequencies":[{"title":"Santa Fe Dam Practice Area","frequency":"123.300"}]}
+{"icao":"KEMT","mount_id":"kemt2_twr","title":"KEMT Tower","frequencies":[{"title":"El Monte Tower","frequency":"121.200"}]}
+{"icao":"KPOC","mount_id":"kpoc2_atis","title":"KPOC ATIS","frequencies":[{"title":"Brackett ATIS","frequency":"124.400"}]}
+{"icao":"KPOC","mount_id":"kpoc2_gnd","title":"KPOC Ground","frequencies":[{"title":"Brackett Ground","frequency":"125.000"}]}
+{"icao":"KPOC","mount_id":"kpoc2_app","title":"KPOC SOCAL App (Pomona)","frequencies":[{"title":"SOCAL Approach (Pomona Sector)","frequency":"125.500"}]}
+{"icao":"KPOC","mount_id":"kpoc2_twr","title":"KPOC Tower/CTAF","frequencies":[{"title":"Brackett Tower (Rwy 08L/26R)","frequency":"133.300"},{"title":"Brackett Tower (Rwy 08R/26L)/CTAF","frequency":"118.200"}]}
+{"icao":"KSMO","mount_id":"ksmo2_atis","title":"KSMO ATIS","frequencies":[{"title":"Santa Monica ATIS","frequency":"119.150"}]}
+{"icao":"KSMO","mount_id":"ksmo3_gnd","title":"KSMO Ground","frequencies":[{"title":"Santa Monica Ground","frequency":"121.900"}]}
+{"icao":"KSMO","mount_id":"ksmo2_twr","title":"KSMO Tower","frequencies":[{"title":"Santa Monica Tower","frequency":"120.100"}]}
+{"icao":"KSMO","mount_id":"ksmo2_app_124500","title":"SOCAL App (Zuma Sector)","frequencies":[{"title":"SOCAL Approach (Zuma Sector - Northwest LAX Arrival Feeder, 7000-13000)","frequency":"124.500"}]}
+{"icao":"KSMO","mount_id":"ksmo2_dep_125200","title":"SOCAL Dep (Malibu Sector W/NW Dep) #2","frequencies":[{"title":"SOCAL Departure (Malibu Sector - LAX West/NW Departures, SMO Departures)","frequency":"125.200"}]}
+{"icao":"KSMO","mount_id":"ksmo2_dep_124300","title":"SOCAL Dep (Manhattan Sector)","frequencies":[{"title":"SOCAL Departure (Manhattan Sector - LAX SW thru NE Departures)","frequency":"124.300"}]}
+{"icao":"KSMO","mount_id":"ksmo3_zla_132850","title":"ZLA LA Center Sector 21 #1","frequencies":[{"title":"Los Angeles Center (Sector 21/Low)","frequency":"132.850"}]}
+{"icao":"KSLI","mount_id":"klgb1_ksli_atis","title":"KSLI ATIS","frequencies":[{"title":"Los Alamitos ATIS","frequency":"118.875"}]}
+{"icao":"KSLI","mount_id":"klgb1_ksli_gnd","title":"KSLI Ground","frequencies":[{"title":"Los Alamitos Ground","frequency":"126.950"}]}
+{"icao":"KSLI","mount_id":"klgb1_ksli_twr","title":"KSLI Tower","frequencies":[{"title":"Los Alamitos Tower","frequency":"123.850"}]}
+{"icao":"KPSP","mount_id":"kpsp2_all","title":"KPSP Twr/App","frequencies":[{"title":"Palm Springs Ground","frequency":"121.900"},{"title":"Palm Springs Tower","frequency":"119.700"},{"title":"SOCAL Approach (North)","frequency":"126.700"},{"title":"SOCAL Approach (South)","frequency":"135.275"}]}
+{"icao":"KPSP","mount_id":"kpsp2_zla","title":"ZLA Sector 19/20","frequencies":[{"title":"Los Angeles Center (Sector 19 Low)","frequency":"126.350"},{"title":"Los Angeles Center (Sector 20 Low)","frequency":"133.750"}]}
+{"icao":"KSEE","mount_id":"ksee_atis_125450","title":"KSEE ATIS","frequencies":[{"title":"Gillespie ATIS","frequency":"125.450"}]}
+{"icao":"KSEE","mount_id":"ksee_gnd_121700","title":"KSEE Ground","frequencies":[{"title":"Gillespie Ground","frequency":"121.700"}]}
+{"icao":"KSEE","mount_id":"ksee_twr_120700","title":"KSEE Tower (Primary)","frequencies":[{"title":"Gillespie Tower (Primary)","frequency":"120.700"}]}
+{"icao":"KSEE","mount_id":"ksee_twr_123800","title":"KSEE Tower (Secondary)","frequencies":[{"title":"KSEE Tower (Secondary)","frequency":"123.800"}]}
+{"icao":"KWHP","mount_id":"kwhp1_atis","title":"KWHP ATIS","frequencies":[{"title":"Whiteman ATIS","frequency":"132.100"}]}
+{"icao":"KWHP","mount_id":"kwhp1_gnd2","title":"KWHP Ground","frequencies":[{"title":"Whiteman Ground","frequency":"125.000"}]}
+{"icao":"KWHP","mount_id":"kwhp1_twr","title":"KWHP Tower","frequencies":[{"title":"Whiteman Tower","frequency":"135.000"}]}
+{"icao":"KCRQ","mount_id":"kcrq1","title":"KCRQ Tower","frequencies":[{"title":"Palomar Tower","frequency":"118.600"}]}
+{"icao":"KFUL","mount_id":"kful2","title":"KFUL Ground/Tower","frequencies":[{"title":"Fullerton Ground","frequency":"121.800"},{"title":"Fullerton Tower","frequency":"119.100"}]}
+{"icao":"KNKX","mount_id":"knkx","title":"KNKX Del/Gnd/Twr","frequencies":[{"title":"Miramar Clearance Delivery","frequency":"125.975"},{"title":"Miramar Clearance Delivery","frequency":"254.325"},{"title":"Miramar Ground","frequency":"128.625"},{"title":"Miramar Ground","frequency":"307.325"},{"title":"Miramar Tower","frequency":"135.200"},{"title":"Miramar Tower","frequency":"298.925"},{"title":"Miramar Tower","frequency":"340.200"}]}
+{"icao":"KSDM","mount_id":"ksdm_twr","title":"KSDM Ground/Tower","frequencies":[{"title":"Brown Ground","frequency":"124.400"},{"title":"Brown Tower","frequency":"128.250"},{"title":"Brown Tower","frequency":"225.400"}]}
+{"icao":"KRNM","mount_id":"krnm2_gnd","title":"KRNM Ground","frequencies":[{"title":"Ramona Ground","frequency":"121.650"}]}
+{"icao":"KRNM","mount_id":"krnm2_gnd_twr","title":"KRNM Ground/Tower","frequencies":[{"title":"Ramona Ground","frequency":"121.650"},{"title":"Ramona Tower","frequency":"119.875"}]}
+{"icao":"KRNM","mount_id":"krnm2_twr","title":"KRNM Tower","frequencies":[{"title":"Ramona Tower","frequency":"119.875"}]}
+{"icao":"KSDF","mount_id":"ksdf_app_1","title":"KSDF App/Dep #1","frequencies":[{"title":"Louisville Approach/Departure","frequency":"132.075"}]}
+{"icao":"KSDF","mount_id":"ksdf_app_2","title":"KSDF App/Dep #2","frequencies":[{"title":"Louisville Approach/Departure","frequency":"134.150"}]}
+{"icao":"KSDF","mount_id":"ksdf_atis","title":"KSDF ATIS","frequencies":[{"title":"Louisville ATIS","frequency":"118.725"}]}
+{"icao":"KSDF","mount_id":"ksdf_twr","title":"KSDF Ground/Tower #1","frequencies":[{"title":"Louisville Ground","frequency":"121.700"},{"title":"Louisville Tower","frequency":"124.200"}]}
+{"icao":"KSDF","mount_id":"ksdf_thunder2","title":"KSDF Thunder Over Louisville Air Show #2","frequencies":[{"title":"Air to Air","frequency":"126.850"},{"title":"Louisville Approach","frequency":"120.300"}]}
+{"icao":"KLOU","mount_id":"klou_atis","title":"KLOU ATIS","frequencies":[{"title":"Bowman ATIS","frequency":"124.150"}]}
+{"icao":"KLOU","mount_id":"klou_del_gnd","title":"KLOU Del/Gnd","frequencies":[{"title":"Bowman Clearance Delivery","frequency":"118.900"},{"title":"Bowman Ground","frequency":"121.800"}]}
+{"icao":"KLOU","mount_id":"klou1_s","title":"KLOU Del/Gnd/Twr","frequencies":[{"title":"Bowman Clearance Delivery","frequency":"118.900"},{"title":"Bowman Ground","frequency":"121.800"},{"title":"Bowman Tower","frequency":"119.500"}]}
+{"icao":"KLOU","mount_id":"klou","title":"KLOU Tower","frequencies":[{"title":"Bowman Tower","frequency":"119.500"}]}
+{"icao":"KTUS","mount_id":"ktus","title":"KDMA/KTUS Twr/Ops/ZAB","frequencies":[{"title":"357FS Ops","frequency":"139.725"},{"title":"358FS Ops","frequency":"138.500"},{"title":"Albuquerque Center (Sector 47 Silver City/Low/UHF)","frequency":"327.150"},{"title":"Albuquerque Center (Sector 90 San Simon/High/UHF)","frequency":"281.500"},{"title":"AWACS","frequency":"364.200"},{"title":"BigFoot","frequency":"234.800"},{"title":"BigFoot","frequency":"271.000"},{"title":"Davis-Monthan AFB","frequency":"253.500"},{"title":"Tucson 162FW SOS IOPS","frequency":"392.200"},{"title":"Tucson Tower (UHF)","frequency":"257.800"}]}
+{"icao":"KTUS","mount_id":"ktus2","title":"KTUS Del/Gnd/Twr/App/KDMA","frequencies":[{"title":"KDMA Tower","frequency":"118.850"},{"title":"Tucson Approach (alt)","frequency":"124.000"},{"title":"Tucson Approach (East/South)","frequency":"125.100"},{"title":"Tucson Approach (Mil)","frequency":"269.550"},{"title":"Tucson Approach (North)","frequency":"119.400"},{"title":"Tucson Approach (Practice Areas)","frequency":"125.900"},{"title":"Tucson Clearance Delivery","frequency":"126.650"},{"title":"Tucson Ground","frequency":"120.025"},{"title":"Tucson Tower","frequency":"118.300"},{"title":"Tucson Tower (alt)","frequency":"119.000"}]}
+{"icao":"KTUS","mount_id":"zab46","title":"ZAB Sector 46 (Tucson Low)","frequencies":[{"title":"Albuquerque Center Sector 46 (Tucson Low)","frequency":"125.400"}]}
+{"icao":"KTUS","mount_id":"kphx4_zab91","title":"ZAB Sector 91 (Gila Bend High)","frequencies":[{"title":"Albuquerque Center (Sector 91 Gila Bend High)","frequency":"135.150"}]}
+{"icao":"KDMA","mount_id":"ktus","title":"KDMA/KTUS Twr/Ops/ZAB","frequencies":[{"title":"357FS Ops","frequency":"139.725"},{"title":"358FS Ops","frequency":"138.500"},{"title":"Albuquerque Center (Sector 47 Silver City/Low/UHF)","frequency":"327.150"},{"title":"Albuquerque Center (Sector 90 San Simon/High/UHF)","frequency":"281.500"},{"title":"AWACS","frequency":"364.200"},{"title":"BigFoot","frequency":"234.800"},{"title":"BigFoot","frequency":"271.000"},{"title":"Davis-Monthan AFB","frequency":"253.500"},{"title":"Tucson 162FW SOS IOPS","frequency":"392.200"},{"title":"Tucson Tower (UHF)","frequency":"257.800"}]}
+{"icao":"KDMA","mount_id":"ktus2","title":"KTUS Del/Gnd/Twr/App/KDMA","frequencies":[{"title":"KDMA Tower","frequency":"118.850"},{"title":"Tucson Approach (alt)","frequency":"124.000"},{"title":"Tucson Approach (East/South)","frequency":"125.100"},{"title":"Tucson Approach (Mil)","frequency":"269.550"},{"title":"Tucson Approach (North)","frequency":"119.400"},{"title":"Tucson Approach (Practice Areas)","frequency":"125.900"},{"title":"Tucson Clearance Delivery","frequency":"126.650"},{"title":"Tucson Ground","frequency":"120.025"},{"title":"Tucson Tower","frequency":"118.300"},{"title":"Tucson Tower (alt)","frequency":"119.000"}]}
+{"icao":"KBDL","mount_id":"kbdl2_app_123950","title":"KBDL Approach (Bristol Radar)","frequencies":[{"title":"Bradley Approach/Departure (Bristol Radar)","frequency":"123.950"}]}
+{"icao":"KBDL","mount_id":"kbdl2_app","title":"KBDL Approach/ANG","frequencies":[{"title":"Bradley Approach (South)","frequency":"127.800"},{"title":"Bradley Approach (South)","frequency":"269.325"},{"title":"Bradley Approach (Spare)","frequency":"127.225"},{"title":"Bradley Approach/Departure (Bristol Radar)","frequency":"123.950"},{"title":"Bradley Approach/Departure (North)","frequency":"281.500"},{"title":"Bradley Approach/Departure (West)","frequency":"125.350"},{"title":"Bradley Approach/Departure (West)","frequency":"290.550"},{"title":"Bradley Departure (South)","frequency":"323.200"},{"title":"Bradley Departure (South)","frequency":"327.100"},{"title":"CT ANG FURY Ops","frequency":"139.200"},{"title":"CT ANG FURY Ops","frequency":"139.400"},{"title":"CT ANG FURY Ops","frequency":"243.900"},{"title":"CT ANG FURY Ops","frequency":"265.600"},{"title":"CT ANG FURY Ops","frequency":"41.900"},{"title":"CT ANG SHARK Ops","frequency":"138.550"},{"title":"CT ANG SHARK Ops","frequency":"349.700"},{"title":"Emergency/Guard","frequency":"121.500"},{"title":"Emergency/Guard","frequency":"243.000"}]}
+{"icao":"KBDL","mount_id":"kbdl2_atis","title":"KBDL ATIS","frequencies":[{"title":"Bradley ATIS","frequency":"118.150"}]}
+{"icao":"KBDL","mount_id":"kbdl2_del2","title":"KBDL Clearance Delivery","frequencies":[{"title":"Bradley Clearance Delivery","frequency":"121.750"}]}
+{"icao":"KBDL","mount_id":"kbdl2_del_gnd","title":"KBDL Del/Gnd","frequencies":[{"title":"Bradley Clearance Delivery","frequency":"121.750"},{"title":"Bradley Ground","frequency":"121.900"},{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KBDL","mount_id":"kbdl2_app_125350","title":"KBDL Departure (West Departure)","frequencies":[{"title":"Bradley Approach/Departure (West)","frequency":"125.350"}]}
+{"icao":"KBDL","mount_id":"kbdl2_gnd2","title":"KBDL Ground","frequencies":[{"title":"Bradley Ground","frequency":"121.900"}]}
+{"icao":"KBDL","mount_id":"kbdl2_twr","title":"KBDL Tower","frequencies":[{"title":"Bradley Tower","frequency":"120.300"}]}
+{"icao":"KBDL","mount_id":"kbdl2_twr2","title":"KBDL Tower #2","frequencies":[{"title":"Bradley Tower","frequency":"120.300"}]}
+{"icao":"KBDL","mount_id":"kbdl2_twr_app","title":"KBDL Twr/App","frequencies":[{"title":"Bradley Approach (South)","frequency":"127.800"},{"title":"Bradley Approach (South)","frequency":"269.325"},{"title":"Bradley Approach (Spare)","frequency":"127.225"},{"title":"Bradley Approach/Departure (North)","frequency":"125.350"},{"title":"Bradley Approach/Departure (North)","frequency":"281.500"},{"title":"Bradley Approach/Departure (West)","frequency":"123.950"},{"title":"Bradley Approach/Departure (West)","frequency":"290.550"},{"title":"Bradley Tower","frequency":"120.300"},{"title":"CT ANG FURY Ops","frequency":"139.200"},{"title":"CT ANG FURY Ops","frequency":"139.400"},{"title":"CT ANG FURY Ops","frequency":"243.900"},{"title":"CT ANG FURY Ops","frequency":"265.600"},{"title":"CT ANG FURY Ops","frequency":"41.900"},{"title":"CT ANG SHARK Ops","frequency":"138.550"},{"title":"CT ANG SHARK Ops","frequency":"349.700"},{"title":"Emergency/Guard","frequency":"121.500"},{"title":"Emergency/Guard","frequency":"243.000"}]}
+{"icao":"KBAF","mount_id":"kbaf1_atis","title":"KBAF ATIS","frequencies":[{"title":"Westfield ATIS","frequency":"127.100"}]}
+{"icao":"KBAF","mount_id":"kbaf1_gnd","title":"KBAF Ground","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"},{"title":"Emergency/Guard","frequency":"243.000"},{"title":"NG Ops","frequency":"123.050"},{"title":"NG Ops","frequency":"309.000"},{"title":"Westfield Ground","frequency":"121.700"},{"title":"Westfield Ground","frequency":"289.400"}]}
+{"icao":"KBAF","mount_id":"kbaf1_gnd_twr","title":"KBAF Ground/Tower","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"},{"title":"Emergency/Guard","frequency":"243.000"},{"title":"NG Ops","frequency":"123.050"},{"title":"NG Ops","frequency":"309.000"},{"title":"Westfield Ground","frequency":"121.700"},{"title":"Westfield Ground","frequency":"289.400"},{"title":"Westfield Tower","frequency":"118.900"},{"title":"Westfield Tower","frequency":"125.075"},{"title":"Westfield Tower","frequency":"251.100"},{"title":"Westover Tower","frequency":"134.850"}]}
+{"icao":"KBAF","mount_id":"kbaf1_twr","title":"KBAF/KCEF Tower","frequencies":[{"title":"Westfield Tower","frequency":"118.900"},{"title":"Westfield Tower","frequency":"125.075"},{"title":"Westfield Tower","frequency":"251.100"},{"title":"Westover Tower","frequency":"134.850"},{"title":"Westover Tower","frequency":"348.750"}]}
+{"icao":"KHFD","mount_id":"khfd","title":"KHFD Ground/Tower","frequencies":[{"title":"Brainard Ground","frequency":"121.600"},{"title":"Brainard Tower","frequency":"119.600"}]}
+{"icao":"KCEF","mount_id":"kbaf1_twr","title":"KBAF/KCEF Tower","frequencies":[{"title":"Westfield Tower","frequency":"118.900"},{"title":"Westfield Tower","frequency":"125.075"},{"title":"Westfield Tower","frequency":"251.100"},{"title":"Westover Tower","frequency":"134.850"},{"title":"Westover Tower","frequency":"348.750"}]}
+{"icao":"KATL","mount_id":"katl_co","title":"KATL Company Channels","frequencies":[]}
+{"icao":"KBOS","mount_id":"kgfl1_zbw_128325","title":"ZBW Boston Center (CAM39)","frequencies":[]}
+{"icao":"KHYA","mount_id":"khya2_gnd_twr","title":"KHYA Gnd/Twr","frequencies":[]}
+{"icao":"KHYA","mount_id":"khya2_gnd","title":"KHYA Ground","frequencies":[]}
+{"icao":"KFXE","mount_id":"kfxe3_app","title":"Miami App/Dep (FXE)","frequencies":[]}
+{"icao":"KEWR","mount_id":"kewr_co","title":"KEWR Ramp/Company/Misc","frequencies":[]}
+{"icao":"KLOU","mount_id":"klou_ab","title":"KLOU BowmanFest Air Boss","frequencies":[]}
+{"icao":"KJFK","mount_id":"kjfk_arinc","title":"ARINC (JFK/LGA Area)","frequencies":[{"title":"ARINC (KJFK Ground Station)","frequency":"129.900"},{"title":"ARINC (KLGA Ground Station)","frequency":"129.400"}]}
+{"icao":"KJFK","mount_id":"kjfk_del3","title":"KJFK Clearance Delivery #1","frequencies":[{"title":"JFK Clearance Delivery","frequency":"135.050"}]}
+{"icao":"KJFK","mount_id":"kjfk_del2","title":"KJFK Clearance Delivery #2","frequencies":[{"title":"JFK Clearance Delivery","frequency":"135.050"}]}
+{"icao":"KJFK","mount_id":"kjfk_co","title":"KJFK Company/Ramp","frequencies":[{"title":"Cargoitalia","frequency":"131.400"},{"title":"Delta","frequency":"129.650"},{"title":"JetBlue","frequency":"129.100"},{"title":"JetBlue","frequency":"129.825"},{"title":"JetBlue","frequency":"136.550"},{"title":"Sun Country","frequency":"131.950"},{"title":"United","frequency":"131.500"}]}
+{"icao":"KJFK","mount_id":"kjfk_atis","title":"KJFK D-ATIS","frequencies":[{"title":"KJFK D-ATIS","frequency":"128.725"}]}
+{"icao":"KJFK","mount_id":"kjfk9_s","title":"KJFK Gnd/Twr","frequencies":[{"title":"JFK Ground","frequency":"121.650"},{"title":"JFK Ground","frequency":"121.900"},{"title":"JFK Tower (4L/22R, 13R/31L)","frequency":"123.900"},{"title":"JFK Tower (4R/22L, 13L/31R)","frequency":"119.100"},{"title":"TCA (Class B 2000ft/below within 8nm)","frequency":"125.250"}]}
+{"icao":"KJFK","mount_id":"kjfk9_gnd","title":"KJFK Ground #1","frequencies":[{"title":"JFK Ground","frequency":"121.650"},{"title":"JFK Ground","frequency":"121.900"}]}
+{"icao":"KJFK","mount_id":"kjfk_gnd","title":"KJFK Ground #2","frequencies":[{"title":"JFK Ground","frequency":"121.650"},{"title":"JFK Ground","frequency":"121.900"}]}
+{"icao":"KJFK","mount_id":"kjfk_twr","title":"KJFK Tower","frequencies":[{"title":"JFK Tower (4R/22L, 13L/31R)","frequency":"119.100"}]}
+{"icao":"KJFK","mount_id":"kjfk_twr3","title":"KJFK Tower #2","frequencies":[{"title":"JFK Tower (4L/22R, 13R/31L)","frequency":"123.900"},{"title":"JFK Tower (4R/22L, 13L/31R)","frequency":"119.100"}]}
+{"icao":"KJFK","mount_id":"kjfk9_twr","title":"KJFK Tower #3","frequencies":[{"title":"JFK Tower (4L/22R, 13R/31L)","frequency":"123.900"},{"title":"JFK Tower (4R/22L, 13L/31R)","frequency":"119.100"},{"title":"TCA (Class B 2000ft/below within 8nm)","frequency":"125.250"}]}
+{"icao":"KJFK","mount_id":"kjfk_twr_1191","title":"KJFK Tower 119.1","frequencies":[{"title":"JFK Tower (4R/22L, 13L/31R)","frequency":"119.100"}]}
+{"icao":"KJFK","mount_id":"kjfk_twr_1239","title":"KJFK Tower 123.9","frequencies":[{"title":"JFK Tower (4L/22R, 13R/31L)","frequency":"123.900"}]}
+{"icao":"KJFK","mount_id":"khpn_app_lib_n","title":"KLGA NY Dep (Liberty North) #1","frequencies":[{"title":"New York Departure (Liberty/North)","frequency":"118.175"}]}
+{"icao":"KJFK","mount_id":"kjfk9_app_camrn","title":"NY Approach (CAMRN/JFK) #1","frequencies":[{"title":"New York Approach (CAMRN Sector)","frequency":"128.125"}]}
+{"icao":"KJFK","mount_id":"kjfk_bw_app_camrn","title":"NY Approach (CAMRN/JFK) #2","frequencies":[{"title":"New York Approach (CAMRN Sector)","frequency":"128.125"}]}
+{"icao":"KJFK","mount_id":"kjfk_118_app_camrn","title":"NY Approach (CAMRN/JFK) #3","frequencies":[{"title":"New York Approach (CAMRN Sector)","frequency":"128.125"}]}
+{"icao":"KJFK","mount_id":"kjfk_bw_app_final","title":"NY Approach (Final/JFK) #1","frequencies":[{"title":"NY Approach (JFK Final Vector)","frequency":"132.400"}]}
+{"icao":"KJFK","mount_id":"kjfk_118_app_final","title":"NY Approach (Final/JFK) #2","frequencies":[{"title":"NY Approach (JFK Final Vector)","frequency":"132.400"}]}
+{"icao":"KJFK","mount_id":"kjfk9_app_rober","title":"NY Approach (ROBER/JFK #1)","frequencies":[{"title":"NY Approach (ROBER Sector)","frequency":"125.700"}]}
+{"icao":"KJFK","mount_id":"kjfk_app_rober","title":"NY Approach (ROBER/JFK #2)","frequencies":[{"title":"NY Approach (ROBER sector)","frequency":"125.700"}]}
+{"icao":"KJFK","mount_id":"kjfk_dep","title":"NY Departure (JFK)","frequencies":[{"title":"NY Departure (JFK)","frequency":"135.900"}]}
+{"icao":"KJFK","mount_id":"zbw_ccc1","title":"ZBW Boston Center (CLIPR32)","frequencies":[{"title":"Boston Center (CLIPR32 Sector)","frequency":"135.800"}]}
+{"icao":"KJFK","mount_id":"zbw_ccc2","title":"ZBW Boston Center (HTO31)","frequencies":[{"title":"Boston Center (HTO31 Sector)","frequency":"124.525"},{"title":"Emergency/Guard","frequency":"121.500"}]}
+{"icao":"KJFK","mount_id":"zbw_ccc_southie","title":"ZBW Boston Center (SOUTHIE49)","frequencies":[{"title":"Boston Center (SOUTHIE49 Sector)","frequency":"132.300"}]}
+{"icao":"KJFK","mount_id":"zbw_ron1","title":"ZBW/ZNY/ZDC (JFK Area) #1","frequencies":[{"title":"Boston Center (IGN20 Sector 20 Kingston High)","frequency":"125.575"},{"title":"New York Center (Sector 42 East Texas High)","frequency":"127.175"},{"title":"New York Center (Sector 56 Kennedy High backup)","frequency":"128.675"},{"title":"New York Center (Sector 56 Kennedy High backup)","frequency":"134.375"},{"title":"New York Center (Sector 56 Kennedy High)","frequency":"125.325"},{"title":"Washington Center (Sector 19 Woodstown High)","frequency":"125.450"}]}
+{"icao":"KJFK","mount_id":"zbw_ron2","title":"ZBW/ZNY/ZDC (JFK Area) #2","frequencies":[{"title":"New York Center (Sector 67 DIXIE Low)","frequency":"118.975"},{"title":"Washington Center (Sector 54 Salisbury High)","frequency":"120.975"},{"title":"Washington Center (Sector 54 Snow Hill High)","frequency":"121.375"},{"title":"Washington Center (Sector 59 Sea Isle High)","frequency":"133.125"}]}
+{"icao":"KJFK","mount_id":"zbw_ron3","title":"ZBW/ZNY/ZDC (JFK Area) #3","frequencies":[{"title":"Emergency/Guard","frequency":"121.500"},{"title":"New York Center (Sector 66 MANTA Low)","frequency":"128.300"},{"title":"New York Center (Sector 86 Atlantic Oceanic High)","frequency":"133.500"},{"title":"Washington Center (Sector 51 Casino Low)","frequency":"127.700"}]}
+{"icao":"KJFK","mount_id":"zbw_ron4","title":"ZBW/ZNY/ZDC (JFK Area) #4","frequencies":[{"title":"New York Center (Sector 55 Yardley Low)","frequency":"134.600"},{"title":"New York Center (Sector 9 Westminster High)","frequency":"134.325"},{"title":"Washington Center (Sector 58 Coyle High)","frequency":"121.025"}]}
+{"icao":"KJFK","mount_id":"zbw_ron5","title":"ZNY Misc (NE PA)","frequencies":[{"title":"New York Center (Sector 34 Elk Mountain High backup)","frequency":"128.500"},{"title":"New York Center (Sector 34 Elk Mountain High)","frequency":"132.175"},{"title":"New York Center (Sector 35 Huguenot Low)","frequency":"132.600"},{"title":"New York Center (Sector 49 Stoneyfork High)","frequency":"121.325"}]}
+{"icao":"KJFK","mount_id":"zny_col_ken","title":"ZNY Sector 56 (Kennedy)","frequencies":[{"title":"New York Center (Sector 56/Kennedy High)","frequency":"125.325"}]}
+{"icao":"KJFK","mount_id":"zny_col_dix","title":"ZNY Sector 67 (Dixie)","frequencies":[{"title":"New York Center (Sector 67/Dixie Low)","frequency":"118.975"}]}

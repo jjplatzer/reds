@@ -17,6 +17,7 @@
 #include "stars/stars.h"
 #include "stt/context.h"
 #include "stt/reranker.h"
+#include "util/resources.h"
 
 namespace stars::ui {
 namespace {
@@ -310,9 +311,7 @@ void Transcript::update() {
       gapMs = range->begin - prior.end;
     }
   }
-  const auto catalogue =
-      QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
-      "/feeds.jsonl";
+  const auto catalogue = stars::util::feedCataloguePath();
   job_.setFuture(QtConcurrent::run(
       pool(),
       [window, begin, previous = std::move(previous), gapMs, path = model_,
