@@ -36,6 +36,8 @@
 #include <QVBoxLayout>
 #include <QtTest>
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <stdexcept>
 
 #include "../stars/dcb.h"
@@ -195,6 +197,29 @@ class ProfileUiTest : public QObject {
     stop = true;
     QVERIFY(
         engine.decode({}, QByteArray(16000, 0), 8000, stop).error.isEmpty());
+  }
+  void atcSpeakerChange() {
+    const auto tone = [](double hz) {
+      QByteArray pcm;
+      for (int i = 0; i < AtcClip::rate * 2; ++i) {
+        const qint16 sample = qint16(
+            5000 * std::sin(2 * std::numbers::pi * hz * i / AtcClip::rate));
+        pcm.append(reinterpret_cast<const char*>(&sample), sizeof(sample));
+      }
+      return pcm;
+    };
+    const auto gap = QByteArray(120 * AtcClip::bytesPerMs, 0);
+    const auto first = tone(200);
+    const auto second = tone(130);
+    const QString text =
+        "JetBlue 1936, speed at your discretion. Speed at our discretion, "
+        "JetBlue 1936.";
+    QCOMPARE(speakerChange(first + gap + second, text), 2120);
+    QCOMPARE(speakerChange(first + gap + first, text), -1);
+    QCOMPARE(speakerChange(first + second, text), -1);
+    QCOMPARE(speakerChange(first + gap + second,
+                           "JetBlue 1936, roger. Roger, Delta 1936."),
+             -1);
   }
   void atcWindows() {
     AtcClip clip;

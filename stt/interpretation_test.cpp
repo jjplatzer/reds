@@ -578,6 +578,77 @@ void testFlightLevelCheck() {
           headingCheck("FL240, maintain 5000", false).isEmpty(),
       "Require matching explicit heading and altitude");
 }
+void testDiscretion() {
+  Context ctx;
+  ctx.facility = "N90";
+  ctx.airport = "KJFK";
+  loadLocalData(ctx, {});
+  const QString exchange =
+      "JetBlue 1936, expect moderate turbulence over Cameron if you're not in "
+      "it already, and speed is your discretion. Speed is your discretion, and "
+      "copy that, JetBlue 1936.";
+  bool inferred = false;
+  auto show = [&](const QString& text) {
+    return verifiedCaption(text, interpret(text, ctx), text, ctx, &inferred);
+  };
+  require(show(exchange) ==
+                  "JetBlue 1936, expect moderate turbulence over CAMRN if "
+                  "you're not in it already, and speed at your discretion. "
+                  "Speed at our discretion, and copy that, JetBlue 1936." &&
+              inferred,
+          "JFK combined instruction and readback");
+  require(show("Cameron, direct Cameron") == "Cameron, direct CAMRN",
+          "Only the cued fix is eligible");
+  require(show("passing Cameron") == "passing CAMRN", "Passing fix");
+  require(show("over [unintelligible]") == "over [unintelligible]",
+          "Withheld fix");
+  require(show("over Comerun") == "over Comerun", "Ambiguous vowels");
+  ctx.coordinationFixes.append("CMRON");
+  require(show("over Cameron") == "over Cameron", "Competing spelling");
+  ctx = {};
+  require(show("over Cameron") == "over Cameron", "No local fix");
+  require(show("Speed your discretion, JetBlue 1936.") ==
+                  "Speed at your discretion, JetBlue 1936." &&
+              !inferred,
+          "No prior");
+  const QString descent = "JetBlue 1936, descent to maintain 2000.";
+  require(
+      show(descent) == "JetBlue 1936, descend and maintain 2000." &&
+          altitudeReading(interpret(descent, ctx), false) == "descend 2000 ft",
+      "Normalize descent clearance");
+  require(show("Descent to maintain four thousand.") ==
+              "Descend and maintain four thousand.",
+          "Spoken altitude");
+  require(show("Descend to 4000") == "Descend to 4000" &&
+              show("Rate of descent to maintain 2000") ==
+                  "Rate of descent to maintain 2000" &&
+              show("Descent to maintain [unintelligible]") ==
+                  "Descent to maintain [unintelligible]",
+          "Keep unrelated or masked descent wording");
+  const QString hidden = "JetBlue 1936, descent to maintain [unintelligible].";
+  require(
+      verifiedCaption(descent, interpret(descent, ctx), hidden, ctx) == hidden,
+      "No masked altitude restoration");
+  Segment prior{};
+  prior.voted = "JetBlue 1936, speed at your discretion.";
+  remember(ctx, prior, 2000);
+  require(show("Speed your discretion, JetBlue 1936.") ==
+                  "Speed at our discretion, JetBlue 1936." &&
+              inferred,
+          "Matched readback");
+  require(show("Speed your discretion, JetBlue 1937.") ==
+                  "Speed at your discretion, JetBlue 1937." &&
+              !inferred,
+          "Other aircraft");
+  require(show("Speed [unintelligible] discretion, JetBlue 1936.") ==
+              "Speed [unintelligible] discretion, JetBlue 1936.",
+          "Masked pronoun");
+  remember(ctx, prior, 20000);
+  require(show("Speed your discretion, JetBlue 1936.") ==
+                  "Speed at your discretion, JetBlue 1936." &&
+              !inferred,
+          "Stale exchange");
+}
 void testCoordination() {
   Context context;
   context.facility = "N90";
@@ -704,6 +775,7 @@ int main(int argc, char** argv) {
     testLocalEvidence();
     testSnapshotCorrections();
     testFlightLevelCheck();
+    testDiscretion();
     testCoordination();
     testContext();
   } catch (const std::exception& e) {

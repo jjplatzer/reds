@@ -291,13 +291,30 @@ FixMatch fixHint(const QString& spoken, const QString& text,
   const auto key = sound(spoken);
   static const QRegularExpression vowels("[AEIOU]");
   const auto consonants = QString(key).remove(vowels);
+  // Some five-letter identifiers omit interior vowels from a longer
+  // spoken name. Require four consonants and preserve every remaining
+  // letter in order, including the written vowel (Cameron -> CAMRN).
+  const auto contracted = [&](const QString& fix) {
+    if (fix.size() != 5 || spoken.size() <= 5 || spoken.size() > 8 ||
+        consonants.size() < 4 || fix.front() != spoken.front() ||
+        fix.back() != spoken.back())
+      return false;
+    qsizetype i = 0;
+    for (const auto letter : spoken) {
+      if (i < fix.size() && letter == fix[i])
+        ++i;
+      else if (!QStringLiteral("AEIOU").contains(letter))
+        return false;
+    }
+    return i == fix.size();
+  };
   QMap<QString, double> scores;
   // A receiver can cover arrivals for several airports. Only allow close
   // spellings of coordination fixes published for this facility.
   if (!m.hasMatch()) {
     for (const auto& fix : context.coordinationFixes) {
       if (fix == spoken) return {};
-      if (alias(fix) == spokenKey) scores.insert(fix, 1.);
+      if (alias(fix) == spokenKey || contracted(fix)) scores.insert(fix, 1.);
     }
   }
   for (const auto& path : context.routes) {
@@ -334,7 +351,8 @@ FixMatch fixHint(const QString& spoken, const QString& text,
   for (auto it = scores.cbegin(); it != scores.cend(); ++it)
     if (it != best && best.value() - it.value() <= .06) return {};
   // Geometry may rank hints, but cannot resolve a spelling ambiguity.
-  return {best.key(), scores.size() == 1 && alias(best.key()) == spokenKey};
+  return {best.key(), scores.size() == 1 && (alias(best.key()) == spokenKey ||
+                                             contracted(best.key()))};
 }
 
 QString hint(QString text, const QString& airport,

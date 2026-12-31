@@ -11,8 +11,11 @@
 #include <QVBoxLayout>
 #include <QtConcurrentRun>
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstring>
 #include <numbers>
+#include <numeric>
 
 #include "atcaudio.h"
 #include "playback.h"
@@ -25,6 +28,7 @@ struct CaptionCache {
   QString model, facility, tcp;
   int offset{};
   stt::Context local;
+  QMap<qint64, qint64> changes;
   QMap<qint64, QList<stt::Segment>> windows;
 };
 
@@ -48,6 +52,95 @@ QThreadPool* pool() {
 }
 
 }  // namespace
+
+namespace {
+// Estimate pitch only in voiced 40 ms frames. Radio filtering can remove
+// the fundamental, so look for periodicity in the waveform instead.
+QList<int> voicePitches(QByteArrayView audio) {
+  constexpr int frame = AtcClip::rate * 40 / 1000;
+  QList<int> pitches;
+  for (qsizetype pos = 0; pos + frame * 2 <= audio.size(); pos += frame / 2) {
+    std::array<qint16, frame> samples;
+    std::memcpy(samples.data(), audio.data() + pos, sizeof(samples));
+    const auto mean =
+        std::accumulate(samples.begin(), samples.end(), 0.) / frame;
+    std::array<double, frame> centered;
+    for (int i = 0; i < frame; ++i) centered[i] = samples[i] - mean;
+    const auto correlation = [&](int lag) {
+      return std::inner_product(centered.begin(), centered.end() - lag,
+                                centered.begin() + lag, 0.);
+    };
+    const auto power = correlation(0);
+    if (power < frame * 250. * 250.) continue;
+    double best = power * .3;
+    int period = 0;
+    double left = correlation(23), peak = correlation(24);
+    for (int lag = 25; lag <= 110; ++lag) {
+      const auto right = correlation(lag);
+      if (peak > left && peak >= right && peak > best) {
+        best = peak;
+        period = lag - 1;
+      }
+      left = peak;
+      peak = right;
+    }
+    if (period) pitches.append(AtcClip::rate / period);
+  }
+  std::sort(pitches.begin(), pitches.end());
+  return pitches;
+}
+}  // namespace
+
+qint64 speakerChange(QByteArrayView pcm, const QString& caption) {
+  // A single sentence boundary and matching spoken callsigns anchor the
+  // exchange. Pitch supplies timing only, never a speaker identity.
+  const auto split = caption.indexOf(". ");
+  if (split < 0 || split != caption.lastIndexOf(". ") ||
+      caption.contains("[unintelligible]"))
+    return -1;
+  const auto identify = [](const QString& text) {
+    QStringList words;
+    for (const auto& word : stt::normalize(text)) words.append(word.text);
+    return stt::identify(words.join(' '), {});
+  };
+  const auto first = identify(caption.left(split));
+  const auto second = identify(caption.mid(split + 2));
+  if (first.flight.isEmpty() || first.flight != second.flight ||
+      first.inferred || second.inferred || first.begin != 0 ||
+      second.begin <= 0)
+    return -1;
+  constexpr int bytes = AtcClip::bytesPerMs;
+  constexpr int block = 10 * bytes;
+  qint64 quiet = 0, change = -1;
+  for (qsizetype pos = 0; pos + block <= pcm.size(); pos += block) {
+    std::array<qint16, block / 2> samples;
+    std::memcpy(samples.data(), pcm.data() + pos, block);
+    const auto power =
+        std::inner_product(samples.begin(), samples.end(), samples.begin(), 0.);
+    if (power < 180. * 180. * samples.size()) {
+      quiet += block;
+      continue;
+    }
+    const auto start = pos - quiet;
+    quiet = 0;
+    if (pos - start < 100 * bytes || start < 1000 * bytes ||
+        pcm.size() - pos < 1000 * bytes)
+      continue;
+    const auto left = voicePitches(
+        pcm.first(start).last(std::min<qsizetype>(start, 1500 * bytes)));
+    const auto right = voicePitches(
+        pcm.sliced(pos, std::min<qsizetype>(pcm.size() - pos, 1500 * bytes)));
+    if (left.size() < 30 || right.size() < 30) continue;
+    const auto separate = [](const auto& low, const auto& high) {
+      return low[low.size() / 2] * 1.35 < high[high.size() / 2] &&
+             low[low.size() * 3 / 4] < high[high.size() / 4];
+    };
+    if (!separate(left, right) && !separate(right, left)) continue;
+    if (change >= 0) return -1;
+    change = pos / bytes;
+  }
+  return change;
+}
 
 QList<Transmission> transmissions(const AtcClip& clip) {
   // Join short pauses within a transmission. Split continuous carriers to
@@ -134,6 +227,8 @@ Transcript::Transcript(AtcAudio& audio, Playback& playback, QVBoxLayout* box,
         show(result.error);
         return;
       }
+      if (prepared.change >= 0)
+        cache_->changes.insert(pending_, prepared.change);
       cache_->local = std::move(prepared.local);
       cache_->windows.insert(pending_, result.segments);
     }
@@ -314,12 +409,23 @@ void Transcript::update() {
     // Resolve display corrections once with the radar snapshot at playback.
     // The paused scope cannot supply aircraft for the entire recording.
     const bool traffic = scope_ && scope_->trafficCurrent();
-    if (displayed_ == current && traffic == displayedTraffic_) return;
+    const auto change = cache_->changes.value(current, -1);
+    const bool reply = change >= 0 && time >= change;
+    if (displayed_ == current && traffic == displayedTraffic_ &&
+        displayedReply_ == reply)
+      return;
+    displayedReply_ = reply;
     displayed_ = current;
     displayedTraffic_ = traffic;
     const auto origin = clip.startMs + clip.correction - audio_.offset();
-    const auto context =
+    auto context =
         capture(origin + range->inputBegin, origin + range->inputEnd);
+    if (range != ranges_.cbegin()) {
+      const auto& prior = *(range - 1);
+      const auto cached = windows.constFind(prior.begin);
+      if (cached != windows.cend() && cached.value().size() == 1)
+        stt::remember(context, cached.value().first(), current - prior.end);
+    }
     QString text;
     QStringList details;
     for (auto segment : it.value()) {
@@ -328,8 +434,9 @@ void Transcript::update() {
         segment.interpretation =
             stt::interpret(segment.raw, context, segment.tokens);
         const auto& gated = segment.voted;
+        bool readback = false;
         segment.text = stt::verifiedCaption(segment.raw, segment.interpretation,
-                                            gated, context);
+                                            gated, context, &readback);
         const bool inferred =
             segment.text != gated &&
             (gated.startsWith("[unintelligible]") ||
@@ -341,6 +448,17 @@ void Transcript::update() {
           segment.text += tr(" · inferred operator");
         else if (segment.text != gated && gated.contains("[unintelligible]"))
           segment.text += tr(" · context correction");
+        if (change >= 0 && notes.isEmpty() && approach.finalFix.isEmpty() &&
+            !inferred) {
+          const auto split = segment.text.indexOf(". ");
+          if (split >= 0 && split == segment.text.lastIndexOf(". ")) {
+            text = reply ? segment.text.mid(split + 2)
+                         : segment.text.left(split + 1);
+            if (reply && readback) text += tr(" · inferred readback");
+            break;
+          }
+        }
+        if (readback) segment.text += tr(" · inferred readback");
         if (!approach.finalFix.isEmpty())
           segment.text += tr(" · chart FAF %1").arg(approach.finalFix);
         // Never expose a masked number through the summary or tooltip.
@@ -477,7 +595,12 @@ void Transcript::prepare(qsizetype index) {
           segment.begin += begin;
           segment.end += begin;
         }
-        return Prepared{std::move(r), std::move(local)};
+        qint64 change = -1;
+        if (r.segments.size() == 1) {
+          change = speakerChange(data, r.segments.first().voted);
+          if (change >= 0) change += begin;
+        }
+        return Prepared{std::move(r), std::move(local), change};
       }));
 }
 }  // namespace stars::ui
