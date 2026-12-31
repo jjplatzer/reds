@@ -231,6 +231,8 @@ Transcript::Transcript(AtcAudio& audio, Playback& playback, QVBoxLayout* box,
         cache_->changes.insert(pending_, prepared.change);
       cache_->local = std::move(prepared.local);
       cache_->windows.insert(pending_, result.segments);
+      // The preceding check-in may finish last after wrapping the queue.
+      if (cache_->windows.size() == ranges_.size()) displayed_ = -1;
     }
     update();
   });
@@ -437,6 +439,10 @@ void Transcript::update() {
         bool readback = false;
         segment.text = stt::verifiedCaption(segment.raw, segment.interpretation,
                                             gated, context, &readback);
+        const auto facility = stt::facilityReply(segment, context);
+        const bool inferredFacility =
+            segment.text == gated && facility != gated;
+        if (inferredFacility) segment.text = facility;
         const bool inferred =
             segment.text != gated &&
             (gated.startsWith("[unintelligible]") ||
@@ -454,10 +460,12 @@ void Transcript::update() {
           if (split >= 0 && split == segment.text.lastIndexOf(". ")) {
             text = reply ? segment.text.mid(split + 2)
                          : segment.text.left(split + 1);
+            if (!reply && inferredFacility) text += tr(" · inferred facility");
             if (reply && readback) text += tr(" · inferred readback");
             break;
           }
         }
+        if (inferredFacility) segment.text += tr(" · inferred facility");
         if (readback) segment.text += tr(" · inferred readback");
         if (!approach.finalFix.isEmpty())
           segment.text += tr(" · chart FAF %1").arg(approach.finalFix);

@@ -462,14 +462,89 @@ QString verifiedCaption(const QString& raw, const Interpretation& parsed,
   return text;
 }
 
+namespace {
+QString normalizedSpeech(const QString& text) {
+  QStringList words;
+  for (const auto& word : normalize(text)) words.append(word.text);
+  return words.join(' ');
+}
+
+// Use only the radio names of the recorded positions, falling back to
+// the selected TCP when the receiver has no frequency mapping.
+QStringList channelNames(const Context& context) {
+  QStringList names;
+  static const QRegularExpression role(
+      R"( (?:Approach|Departure|Center|Tower|Radar)$)",
+      QRegularExpression::CaseInsensitiveOption);
+  for (const auto& name : context.radioNames) {
+    const auto suffix = role.match(name);
+    if (!suffix.hasMatch()) continue;
+    for (auto it = context.positionNames.cbegin();
+         it != context.positionNames.cend(); ++it) {
+      if (context.onChannel(it.key()) && it.value().contains(name.toUpper())) {
+        names.append(name);
+        break;
+      }
+    }
+  }
+  return names;
+}
+}  // namespace
+
+QString facilityReply(const Segment& segment, const Context& context) {
+  const auto& text = segment.voted;
+  if (!context.allowDisplayCorrections || context.checkIn.isEmpty() ||
+      segment.radioAlternatives.isEmpty() || text.contains("[unintelligible]"))
+    return text;
+
+  // Replace only a disputed phrase between the spoken callsign and a
+  // command. Do not insert a missing greeting or change the clearance.
+  static const QRegularExpression cue(
+      R"(^(.*?\d{1,4})(?:,? (Heavy|Super))?,? need to (?=(?:descend|climb|turn|maintain|fly|reduce|increase)\b))",
+      QRegularExpression::CaseInsensitiveOption);
+  const auto m = cue.match(text);
+  if (!m.hasMatch()) return text;
+  const auto flight = normalizedSpeech(m.captured(1));
+  const auto call = identify(flight, {});
+  if (call.flight.isEmpty() || call.inferred || call.begin != 0 ||
+      call.end != flight.size())
+    return text;
+  const auto wake = m.captured(2).toUpper();
+  const auto prefix = flight + (wake.isEmpty() ? " " : " " + wake + " ");
+  const auto command = text.mid(m.capturedEnd());
+  const auto normalized = normalizedSpeech(command);
+  QSet<QString> supported;
+  for (const auto& full : channelNames(context)) {
+    const auto shortName = full.section(' ', 0, -2);
+    for (const auto& name : {full, shortName}) {
+      const auto station = name.toUpper();
+      const auto check = station + " " + flight;
+      if (context.checkIn != check && !context.checkIn.startsWith(check + " "))
+        continue;
+      for (const auto& spoken : {station, full.toUpper()}) {
+        if (segment.radioAlternatives.contains(prefix + spoken + " " +
+                                               normalized))
+          supported.insert(name);
+      }
+    }
+  }
+  if (supported.size() != 1) return text;
+  auto address = m.captured(1);
+  if (!wake.isEmpty()) address += wake == "HEAVY" ? " Heavy" : " Super";
+  return address + ", " + *supported.cbegin() + ", " + command;
+}
+
 void remember(Context& context, const Segment& previous, qint64 gapMs) {
   context.previousFields.clear();
+  context.checkIn.clear();
   context.memoryWeight = 0;
   if (gapMs < 0 || gapMs >= 20000) return;
   const auto gated =
       previous.voted.isNull()
           ? caption(previous.raw, previous.interpretation, previous.tokens)
           : previous.voted;
+  if (gapMs <= 10000 && !gated.contains("[unintelligible]"))
+    context.checkIn = normalizedSpeech(gated);
   const auto instruction = discretionInstruction(gated);
   if (!instruction.isEmpty())
     context.previousFields.append("speed discretion " + instruction);
@@ -532,6 +607,19 @@ Segment rerank(QList<Hypothesis> paths, const Context& context,
     }
   }
   auto result = candidates[best].segment;
+  // Retain only near, unmasked radio-name paths for the display pass.
+  // The check-in may still be queued when decoding starts mid-recording.
+  for (const auto& name : channelNames(context)) {
+    const auto station = " " + name.section(' ', 0, -2).toUpper() + " ";
+    for (const auto& candidate : candidates) {
+      if (candidate.gap > 2.5) break;
+      if (candidate.gated.contains("[unintelligible]")) continue;
+      const auto speech = candidate.shown.words.join(' ');
+      if (speech.contains(station) &&
+          !result.radioAlternatives.contains(speech))
+        result.radioAlternatives.append(speech);
+    }
+  }
   // Compare the clearance itself. Earlier words and punctuation can vary
   // across paths, but a different runway cannot support this approach.
   static const QRegularExpression cue(

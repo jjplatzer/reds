@@ -91,6 +91,15 @@ Pending handoffs and the former owner for 20 seconds after acceptance can
 block an ambiguous match. Ownership does not prove which radio a pilot uses.
 A handoff can favor an existing beam with a matching contact frequency or
 an incoming check-in. It never supplies missing audio.
+
+For the first reply to a check-in, REDS compares the facility name the
+pilot used with the CRC radio names for the channel. If the same callsign
+opens the next transmission within ten seconds, a close decoding alternative
+at any tested speed can support a station name in place of “need to” before
+a command. The alternative must agree on the callsign, wake suffix and
+clearance. The display marks this as **inferred facility** and keeps the
+original numbers. A masked phrase stays masked.
+
 **Possible** shows
 additional interpretations. These estimates can be wrong, especially on
 overlapping or clipped transmissions. Check the recording before relying on

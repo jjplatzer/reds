@@ -129,6 +129,68 @@ void testPositionContext() {
           "Recorded channel overrides scope");
 }
 
+void testFacilityReply() {
+  QTemporaryFile feeds;
+  require(feeds.open(), "CAMRN fixture");
+  feeds.write(
+      R"({"icao":"KJFK","mount_id":"camrn","frequencies":[{"frequency":"128.125"}]})");
+  feeds.close();
+  Context ctx;
+  ctx.facility = "N90";
+  ctx.airport = "KJFK";
+  ctx.mount = "camrn";
+  ctx.selectedTcp = "3B";
+  loadLocalData(ctx, feeds.fileName());
+  require(ctx.feedTcps.contains("2G") &&
+              ctx.positionNames.value("2G").contains("NEW YORK APPROACH"),
+          "CAMRN radio name");
+  const auto path = [](QByteArray text, double score) {
+    return Hypothesis{text, {{1, text, .95f, -.1f, -1, -1}}, score};
+  };
+  Segment check{};
+  check.voted =
+      "New York, American 9817, heavy, out of 4000, descending 3000, heading "
+      "240.";
+  const auto base =
+      path("American 9817, heavy, need to descend and maintain 2000.", 0);
+  const auto other =
+      path("American 9817 Heavy, New York Approach, descend and maintain 2000.",
+           -1.2);
+  auto reply = rerank({base, other}, ctx, 6000);
+  reply.voted = QString::fromUtf8(base.text);
+  const auto unchanged = [&] {
+    return facilityReply(reply, ctx) == reply.voted;
+  };
+  require(unchanged(), "No preceding check-in");
+  remember(ctx, check, 540);
+  require(facilityReply(reply, ctx) ==
+              "American 9817 Heavy, New York, descend and maintain 2000.",
+          "Short station greeting");
+  remember(ctx, check, 11000);
+  require(unchanged(), "Stale check-in");
+  check.voted = "New York, American 981.";
+  remember(ctx, check, 300);
+  require(unchanged(), "Different aircraft");
+  check.voted = "New York, American 9817 Heavy.";
+  remember(ctx, check, 300);
+  auto different = other;
+  different.text.replace("2000", "3000");
+  different.tokens[0].bytes = different.text;
+  reply.radioAlternatives =
+      rerank({base, different}, ctx, 6000).radioAlternatives;
+  require(unchanged(), "Do not borrow a different altitude");
+  auto distant = other;
+  distant.score = -3.;
+  reply.radioAlternatives =
+      rerank({base, distant}, ctx, 6000).radioAlternatives;
+  require(unchanged(), "No distant path");
+  reply.radioAlternatives = rerank({base, other}, ctx, 6000).radioAlternatives;
+  ctx.feedTcps = {"unrelated"};
+  require(unchanged(), "Off frequency");
+  ctx.feedTcps = {"2G"};
+  reply.voted.replace("need to", "[unintelligible]");
+  require(unchanged(), "Never replace an abstention");
+}
 void testBeamRanking() {
   const auto path = [](QByteArray text, double score) {
     return Hypothesis{text, {{1, text, .9f, -.1f, -1, -1}}, score};
@@ -765,6 +827,7 @@ int main(int argc, char** argv) {
   try {
     testSpeedVotes();
     testPositionContext();
+    testFacilityReply();
     testBeamRanking();
     testApproachCaption();
     testCaptions();
