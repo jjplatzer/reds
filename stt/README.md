@@ -28,14 +28,26 @@ of extra audio on each side, bounded by neighboring intervals.
 The decoder keeps up to ten complete paths and ranks them using acoustic
 scores, agreement on numbers and instructions, phrase patterns and local
 evidence. The ranker only considers paths within 2.5 length-adjusted log
-score units of the acoustic winner. Beam search can lag playback on busy
-channels. REDS prefetches up to 20 seconds ahead when possible.
+score units of the acoustic winner. Transcribe pauses playback and prepares
+the entire loaded recording, starting at the playhead. Wait for **Recording
+ready** and tap Shift to play. Completed captions stay in memory with the
+recording. REDS checks display corrections against radar at playback time.
 
 The immediately preceding transmission can favor matching headings,
 altitudes, speeds, runways, radar callsigns and verified frequencies.
 Only unflagged fields from the confidence-masked transcript contribute.
 Their influence decays with a ten-second time constant and expires after
 20 seconds. Missing or overlapping transmissions break the chain.
+
+When two sentences share one audio window, REDS can time the reply
+separately if the same spoken callsign opens the first sentence and closes
+the second, and one pause separates two distinct pitch ranges. Pitch only
+helps time the captions. It cannot identify an operator or a controller.
+
+The display normalizes phrases such as “descent to maintain 2000” to
+“descend and maintain 2000”. For a speed discretion instruction and reply
+with matching spoken callsigns, REDS can infer “at our discretion” in the
+reply and marks it as an inferred readback. The original decode is retained.
 
 For a matching arrival, an explicit TAIS runway takes priority. Otherwise
 the assigned leader direction and the profile's ATPA rules can support a
@@ -62,11 +74,13 @@ or decimal before a maintained altitude can trigger a 750 ms retry. REDS
 suggests a heading only if the retry explicitly says heading and agrees on
 both the three digits and the maintained altitude.
 
-Fix spelling depends on a cue such as “direct” or “cross”, or a phrase such
+Fix spelling depends on a cue such as “direct”, “cross” or “over”, or a phrase such
 as “at … maintain”. REDS checks local CIFP procedure legs and the facility's
 CIFP-verified coordination fixes. An explicit runway narrows the search to
 matching approaches. Only a unique close spelling changes the displayed
-name. Weaker matches remain suggestions. Masked names stay masked.
+name. For example, “over Cameron” can become “over CAMRN” near JFK when
+the local identifier omits interior vowels. Weaker matches remain
+suggestions. Masked names stay masked.
 
 The decoder receives no radar or facility lists. Post-processing can correct
 a leading callsign using the current radar snapshot and spoken operator names.
@@ -77,6 +91,17 @@ Pending handoffs and the former owner for 20 seconds after acceptance can
 block an ambiguous match. Ownership does not prove which radio a pilot uses.
 A handoff can favor an existing beam with a matching contact frequency or
 an incoming check-in. It never supplies missing audio.
+
+For the first reply to a check-in, REDS compares the facility name the
+pilot used with the CRC radio names for the channel. If the same callsign
+opens the next transmission within ten seconds, a close decoding alternative
+at any tested speed can support a station name in place of “need to” before
+a command. The alternative must agree on the callsign, wake suffix and
+clearance. The display marks this as **inferred facility** and keeps the
+original numbers. The pilot and controller can use different forms of the
+same radio name, such as “Boston Approach” and “Boston”. REDS uses the
+short form when only one side includes the role. A masked phrase stays masked.
+
 **Possible** shows
 additional interpretations. These estimates can be wrong, especially on
 overlapping or clipped transmissions. Check the recording before relying on

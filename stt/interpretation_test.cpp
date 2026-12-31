@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QDebug>
+#include <QDir>
 #include <QTemporaryFile>
 #include <cmath>
 #include <cstring>
@@ -129,6 +130,131 @@ void testPositionContext() {
           "Recorded channel overrides scope");
 }
 
+void testFacilityReply() {
+  QTemporaryFile feeds;
+  require(feeds.open(), "CAMRN fixture");
+  feeds.write(
+      R"({"icao":"KJFK","mount_id":"camrn","frequencies":[{"frequency":"128.125"}]})");
+  feeds.close();
+  Context ctx;
+  ctx.facility = "N90";
+  ctx.airport = "KJFK";
+  ctx.mount = "camrn";
+  ctx.selectedTcp = "3B";
+  loadLocalData(ctx, feeds.fileName());
+  require(ctx.feedTcps.contains("2G") &&
+              ctx.positionNames.value("2G").contains("NEW YORK APPROACH"),
+          "CAMRN radio name");
+  const auto path = [](QByteArray text, double score) {
+    return Hypothesis{text, {{1, text, .95f, -.1f, -1, -1}}, score};
+  };
+  Segment check{};
+  check.voted =
+      "New York, American 9817, heavy, out of 4000, descending 3000, heading "
+      "240.";
+  const auto base =
+      path("American 9817, heavy, need to descend and maintain 2000.", 0);
+  const auto other =
+      path("American 9817 Heavy, New York Approach, descend and maintain 2000.",
+           -1.2);
+  auto reply = rerank({base, other}, ctx, 6000);
+  reply.voted = QString::fromUtf8(base.text);
+  const auto unchanged = [&] {
+    return facilityReply(reply, ctx) == reply.voted;
+  };
+  require(unchanged(), "No preceding check-in");
+  remember(ctx, check, 540);
+  require(facilityReply(reply, ctx) ==
+              "American 9817 Heavy, New York, descend and maintain 2000.",
+          "Short station greeting");
+  remember(ctx, check, 11000);
+  require(unchanged(), "Stale check-in");
+  check.voted = "New York, American 981.";
+  remember(ctx, check, 300);
+  require(unchanged(), "Different aircraft");
+  check.voted = "New York, American 9817 Heavy.";
+  remember(ctx, check, 300);
+  auto different = other;
+  different.text.replace("2000", "3000");
+  different.tokens[0].bytes = different.text;
+  reply.radioAlternatives =
+      rerank({base, different}, ctx, 6000).radioAlternatives;
+  require(unchanged(), "Do not borrow a different altitude");
+  auto distant = other;
+  distant.score = -3.;
+  reply.radioAlternatives =
+      rerank({base, distant}, ctx, 6000).radioAlternatives;
+  require(unchanged(), "No distant path");
+  reply.radioAlternatives = rerank({base, other}, ctx, 6000).radioAlternatives;
+  ctx.feedTcps = {"unrelated"};
+  require(unchanged(), "Off frequency");
+  ctx.feedTcps = {"2G"};
+  reply.voted.replace("need to", "[unintelligible]");
+  require(unchanged(), "Never replace an abstention");
+}
+void testRadioCoverage() {
+  const auto check = [](const Context& ctx, const QString& pilot,
+                        const QString& controller, const QString& expected) {
+    auto context = ctx;
+    Segment prior{};
+    prior.voted = pilot + ", Delta 1234, with you.";
+    remember(context, prior, 750);
+    const auto alternative =
+        ("Delta 1234, " + controller + ", descend and maintain 3000.").toUtf8();
+    auto reply =
+        rerank({{alternative, {{1, alternative, .95f, -.1f, -1, -1}}, 0}},
+               context, 4000);
+    reply.voted = "Delta 1234, need to descend and maintain 3000.";
+    const auto want =
+        "Delta 1234, " + expected + ", descend and maintain 3000.";
+    const auto got = facilityReply(reply, context);
+    if (got != want)
+      qCritical() << context.facility << context.selectedTcp << want << got;
+    require(got == want, "Facility greeting");
+  };
+
+  // Exercise each eligible radio name in every embedded configuration.
+  const auto files =
+      QDir(":/resources/config").entryList({"*.json.zst"}, QDir::Files);
+  require(!files.isEmpty(), "Missing facility configurations");
+  for (const auto& file : files) {
+    Context ctx;
+    ctx.facility = file.section('.', 0, 0);
+    loadLocalData(ctx, {});
+    for (const auto& name : ctx.radioNames) {
+      if (!QStringList{"Approach", "Departure", "Tower", "Radar", "Center",
+                       "Control"}
+               .contains(name.section(' ', -1), Qt::CaseInsensitive))
+        continue;
+      for (auto it = ctx.positionNames.cbegin(); it != ctx.positionNames.cend();
+           ++it) {
+        if (!it.value().contains(name.toUpper())) continue;
+        ctx.selectedTcp = it.key();
+        const auto shortName = name.section(' ', 0, -2);
+        check(ctx, name, name, name);
+        check(ctx, shortName, name, shortName);
+        check(ctx, name, shortName, shortName);
+        break;
+      }
+    }
+    if (ctx.selectedTcp.isEmpty()) qCritical() << ctx.facility;
+    require(!ctx.selectedTcp.isEmpty(), "No usable CRC radio position");
+  }
+  for (const auto& example :
+       {QStringList{"SCT", "1M", "So Cal", "SoCal Approach", "SoCal"},
+        QStringList{"NCT", "1M", "NorCal Approach", "Nor Cal", "NorCal"},
+        QStringList{"T75", "1J", "Saint Louis", "St Louis Approach",
+                    "St. Louis"},
+        QStringList{"D21", "1E", "Detroit Departure", "Detroit Departure",
+                    "Detroit Departure"},
+        QStringList{"A90", "1N", "Boston Approach", "Boston", "Boston"}}) {
+    Context ctx;
+    ctx.facility = example[0];
+    ctx.selectedTcp = example[1];
+    loadLocalData(ctx, {});
+    check(ctx, example[2], example[3], example[4]);
+  }
+}
 void testBeamRanking() {
   const auto path = [](QByteArray text, double score) {
     return Hypothesis{text, {{1, text, .9f, -.1f, -1, -1}}, score};
@@ -578,6 +704,77 @@ void testFlightLevelCheck() {
           headingCheck("FL240, maintain 5000", false).isEmpty(),
       "Require matching explicit heading and altitude");
 }
+void testDiscretion() {
+  Context ctx;
+  ctx.facility = "N90";
+  ctx.airport = "KJFK";
+  loadLocalData(ctx, {});
+  const QString exchange =
+      "JetBlue 1936, expect moderate turbulence over Cameron if you're not in "
+      "it already, and speed is your discretion. Speed is your discretion, and "
+      "copy that, JetBlue 1936.";
+  bool inferred = false;
+  auto show = [&](const QString& text) {
+    return verifiedCaption(text, interpret(text, ctx), text, ctx, &inferred);
+  };
+  require(show(exchange) ==
+                  "JetBlue 1936, expect moderate turbulence over CAMRN if "
+                  "you're not in it already, and speed at your discretion. "
+                  "Speed at our discretion, and copy that, JetBlue 1936." &&
+              inferred,
+          "JFK combined instruction and readback");
+  require(show("Cameron, direct Cameron") == "Cameron, direct CAMRN",
+          "Only the cued fix is eligible");
+  require(show("passing Cameron") == "passing CAMRN", "Passing fix");
+  require(show("over [unintelligible]") == "over [unintelligible]",
+          "Withheld fix");
+  require(show("over Comerun") == "over Comerun", "Ambiguous vowels");
+  ctx.coordinationFixes.append("CMRON");
+  require(show("over Cameron") == "over Cameron", "Competing spelling");
+  ctx = {};
+  require(show("over Cameron") == "over Cameron", "No local fix");
+  require(show("Speed your discretion, JetBlue 1936.") ==
+                  "Speed at your discretion, JetBlue 1936." &&
+              !inferred,
+          "No prior");
+  const QString descent = "JetBlue 1936, descent to maintain 2000.";
+  require(
+      show(descent) == "JetBlue 1936, descend and maintain 2000." &&
+          altitudeReading(interpret(descent, ctx), false) == "descend 2000 ft",
+      "Normalize descent clearance");
+  require(show("Descent to maintain four thousand.") ==
+              "Descend and maintain four thousand.",
+          "Spoken altitude");
+  require(show("Descend to 4000") == "Descend to 4000" &&
+              show("Rate of descent to maintain 2000") ==
+                  "Rate of descent to maintain 2000" &&
+              show("Descent to maintain [unintelligible]") ==
+                  "Descent to maintain [unintelligible]",
+          "Keep unrelated or masked descent wording");
+  const QString hidden = "JetBlue 1936, descent to maintain [unintelligible].";
+  require(
+      verifiedCaption(descent, interpret(descent, ctx), hidden, ctx) == hidden,
+      "No masked altitude restoration");
+  Segment prior{};
+  prior.voted = "JetBlue 1936, speed at your discretion.";
+  remember(ctx, prior, 2000);
+  require(show("Speed your discretion, JetBlue 1936.") ==
+                  "Speed at our discretion, JetBlue 1936." &&
+              inferred,
+          "Matched readback");
+  require(show("Speed your discretion, JetBlue 1937.") ==
+                  "Speed at your discretion, JetBlue 1937." &&
+              !inferred,
+          "Other aircraft");
+  require(show("Speed [unintelligible] discretion, JetBlue 1936.") ==
+              "Speed [unintelligible] discretion, JetBlue 1936.",
+          "Masked pronoun");
+  remember(ctx, prior, 20000);
+  require(show("Speed your discretion, JetBlue 1936.") ==
+                  "Speed at your discretion, JetBlue 1936." &&
+              !inferred,
+          "Stale exchange");
+}
 void testCoordination() {
   Context context;
   context.facility = "N90";
@@ -694,6 +891,8 @@ int main(int argc, char** argv) {
   try {
     testSpeedVotes();
     testPositionContext();
+    testFacilityReply();
+    testRadioCoverage();
     testBeamRanking();
     testApproachCaption();
     testCaptions();
@@ -704,6 +903,7 @@ int main(int argc, char** argv) {
     testLocalEvidence();
     testSnapshotCorrections();
     testFlightLevelCheck();
+    testDiscretion();
     testCoordination();
     testContext();
   } catch (const std::exception& e) {

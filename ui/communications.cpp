@@ -406,7 +406,7 @@ void addRecordingPanel(QVBoxLayout* layout, AtcAudio& audio, Playback& playback,
     button->setMinimumHeight(30);
     actions->addWidget(button);
   }
-  new Transcript(audio, box, transcribe, scope);
+  new Transcript(audio, playback, box, transcribe, scope);
   new DialogInput(window, audio, search);
   const auto refresh = [=, &audio] {
     panel->setVisible(!audio.title().isEmpty() &&

@@ -324,8 +324,83 @@ std::optional<QString> voteNumbers(const QString& base,
   return result;
 }
 
+namespace {
+// Use only audible telephony and digits. A radar-supplied operator must
+// never turn two adjacent transmissions into a presumed readback.
+QString discretionFlight(const QString& text, bool instruction) {
+  QStringList words;
+  for (const auto& word : normalize(text)) words.append(word.text);
+  const auto normalized = words.join(' ');
+  static const QRegularExpression blocked(
+      R"(\b(?:UNINTELLIGIBLE|NOT (?:AT )?SPEED|NEGATIVE|DISREGARD|CORRECTION)\b)");
+  if (blocked.match(normalized).hasMatch()) return {};
+  const auto call = identify(normalized, {});
+  if (call.flight.isEmpty() || call.inferred) return {};
+  if (instruction) {
+    if (call.begin != 0) return {};
+  } else if (call.begin == 0 || !QStringList{"", " HEAVY", " SUPER"}.contains(
+                                    normalized.mid(call.end))) {
+    return {};
+  }
+  return call.flight;
+}
+
+const QRegularExpression& discretionPhrase() {
+  static const QRegularExpression phrase(
+      R"(\b(speed)\s+(?:(?:is|at)\s+)?(your|our)\s+(discretion)\b)",
+      QRegularExpression::CaseInsensitiveOption);
+  return phrase;
+}
+
+QString discretionInstruction(const QString& text) {
+  auto matches = discretionPhrase().globalMatch(text);
+  if (!matches.hasNext()) return {};
+  const auto m = matches.next();
+  static const QRegularExpression end(R"(^[.,!\s]*$)");
+  if (matches.hasNext() ||
+      m.captured(2).compare("your", Qt::CaseInsensitive) != 0 ||
+      !end.match(text.mid(m.capturedEnd())).hasMatch())
+    return {};
+  return discretionFlight(text, true);
+}
+
+QString discretionCaption(QString text, const QString& voted,
+                          const Context& context, bool* inferred) {
+  if (!context.allowDisplayCorrections) return text;
+  auto matches = discretionPhrase().globalMatch(text);
+  QList<QRegularExpressionMatch> phrases;
+  while (matches.hasNext()) phrases.append(matches.next());
+  if (phrases.isEmpty() || phrases.size() > 2) return text;
+  const auto last = voted.lastIndexOf(discretionPhrase());
+  if (last < 0) return text;
+  const auto before = voted.left(last).trimmed();
+  QString flight;
+  if (phrases.size() == 2 && before.endsWith('.'))
+    flight = discretionInstruction(before);
+  const auto reply = discretionFlight(voted.mid(last), false);
+  const bool readback =
+      !reply.isEmpty() &&
+      (reply == flight ||
+       (before.isEmpty() &&
+        context.previousFields.contains("speed discretion " + reply)));
+  for (auto it = phrases.crbegin(); it != phrases.crend(); ++it) {
+    auto owner = it->captured(2);
+    if (readback && it == phrases.crbegin() &&
+        owner.compare("your", Qt::CaseInsensitive) == 0) {
+      owner = "our";
+      if (inferred) *inferred = true;
+    }
+    text.replace(it->capturedEnd(1), it->capturedStart(3) - it->capturedEnd(1),
+                 " at " + owner + " ");
+  }
+  return text;
+}
+}  // namespace
+
 QString verifiedCaption(const QString& raw, const Interpretation& parsed,
-                        const QString& voted, const Context& context) {
+                        const QString& voted, const Context& context,
+                        bool* inferredReadback) {
+  if (inferredReadback) *inferredReadback = false;
   // Radar may supply an operator, never a different set of voted digits.
   auto edits = parsed;
   if (!edits.replacementCallsign.isEmpty()) {
@@ -340,6 +415,9 @@ QString verifiedCaption(const QString& raw, const Interpretation& parsed,
     }
   }
   auto text = edits.displayText(raw, voted);
+  // Determine speaker roles before any radar-based callsign edit.
+  if (voted.contains("discretion", Qt::CaseInsensitive))
+    text = discretionCaption(text, voted, context, inferredReadback);
   if (!context.hasPosition() || !context.allowDisplayCorrections) return text;
   const auto words = normalize(text);
   if (words.isEmpty()) return text;
@@ -384,14 +462,117 @@ QString verifiedCaption(const QString& raw, const Interpretation& parsed,
   return text;
 }
 
+namespace {
+QString normalizedSpeech(const QString& text) {
+  QStringList words;
+  for (const auto& word : normalize(text)) words.append(word.text);
+  return words.join(' ');
+}
+
+// Compare spoken variants only inside the station slot. In particular,
+// never expand ST or FT in a callsign, fix or clearance.
+QStringList stationForms(const QString& name) {
+  const auto station = normalizedSpeech(name);
+  QStringList forms{station};
+  if (station.startsWith("ST ")) forms.append("SAINT " + station.mid(3));
+  if (station.startsWith("FORT ")) forms.append("FT " + station.mid(5));
+  if (station == "SOCAL" || station == "NORCAL")
+    forms.append(station.left(station.size() - 3) + " CAL");
+  return forms;
+}
+
+// Use only the radio names of the recorded positions, falling back to
+// the selected TCP when the receiver has no frequency mapping.
+QStringList channelNames(const Context& context) {
+  QStringList names;
+  static const QRegularExpression role(
+      R"( (?:Approach|Departure|Center|Tower|Radar|Control)$)",
+      QRegularExpression::CaseInsensitiveOption);
+  for (const auto& name : context.radioNames) {
+    const auto suffix = role.match(name);
+    if (!suffix.hasMatch()) continue;
+    for (auto it = context.positionNames.cbegin();
+         it != context.positionNames.cend(); ++it) {
+      if (context.onChannel(it.key()) && it.value().contains(name.toUpper())) {
+        names.append(name);
+        break;
+      }
+    }
+  }
+  return names;
+}
+}  // namespace
+
+QString facilityReply(const Segment& segment, const Context& context) {
+  const auto& text = segment.voted;
+  if (!context.allowDisplayCorrections || context.checkIn.isEmpty() ||
+      segment.radioAlternatives.isEmpty() || text.contains("[unintelligible]"))
+    return text;
+
+  // Replace only a disputed phrase between the spoken callsign and a
+  // command. Do not insert a missing greeting or change the clearance.
+  static const QRegularExpression cue(
+      R"(^(.*?\d{1,4})(?:,? (Heavy|Super))?,? need to (?=(?:descend|climb|turn|maintain|fly|reduce|increase)\b))",
+      QRegularExpression::CaseInsensitiveOption);
+  const auto m = cue.match(text);
+  if (!m.hasMatch()) return text;
+  const auto flight = normalizedSpeech(m.captured(1));
+  const auto call = identify(flight, {});
+  if (call.flight.isEmpty() || call.inferred || call.begin != 0 ||
+      call.end != flight.size())
+    return text;
+  const auto wake = m.captured(2).toUpper();
+  const auto prefix = flight + (wake.isEmpty() ? " " : " " + wake + " ");
+  const auto command = text.mid(m.capturedEnd());
+  const auto normalized = normalizedSpeech(command);
+  QSet<QString> supported;
+  for (const auto& full : channelNames(context)) {
+    const auto shortName = full.section(' ', 0, -2);
+    const auto role = " " + full.section(' ', -1).toUpper();
+    const auto forms = stationForms(shortName);
+    bool checkedFull = false, checkedShort = false;
+    bool heardFull = false, heardShort = false;
+    for (const auto& station : forms) {
+      const auto checked = [&](const QString& name) {
+        const auto check = name + " " + flight;
+        return context.checkIn == check ||
+               context.checkIn.startsWith(check + " ");
+      };
+      const auto heard = [&](const QString& name) {
+        return segment.radioAlternatives.contains(prefix + name + " " +
+                                                  normalized);
+      };
+      checkedFull |= checked(station + role);
+      checkedShort |= checked(station);
+      heardFull |= heard(station + role);
+      heardShort |= heard(station);
+    }
+    // Use the short form if either side omitted the position type.
+    if (checkedFull && heardFull)
+      supported.insert(full);
+    else if ((checkedFull || checkedShort) && (heardFull || heardShort))
+      supported.insert(shortName);
+  }
+  if (supported.size() != 1) return text;
+  auto address = m.captured(1);
+  if (!wake.isEmpty()) address += wake == "HEAVY" ? " Heavy" : " Super";
+  return address + ", " + *supported.cbegin() + ", " + command;
+}
+
 void remember(Context& context, const Segment& previous, qint64 gapMs) {
   context.previousFields.clear();
+  context.checkIn.clear();
   context.memoryWeight = 0;
   if (gapMs < 0 || gapMs >= 20000) return;
   const auto gated =
       previous.voted.isNull()
           ? caption(previous.raw, previous.interpretation, previous.tokens)
           : previous.voted;
+  if (gapMs <= 10000 && !gated.contains("[unintelligible]"))
+    context.checkIn = normalizedSpeech(gated);
+  const auto instruction = discretionInstruction(gated);
+  if (!instruction.isEmpty())
+    context.previousFields.append("speed discretion " + instruction);
   for (const auto& part : gated.split("[unintelligible]")) {
     const auto parsed = interpret(part, context);
     for (const auto& f : parsed.fields) {
@@ -451,6 +632,22 @@ Segment rerank(QList<Hypothesis> paths, const Context& context,
     }
   }
   auto result = candidates[best].segment;
+  // Retain only near, unmasked radio-name paths for the display pass.
+  // The check-in may still be queued when decoding starts mid-recording.
+  for (const auto& name : channelNames(context)) {
+    const auto forms = stationForms(name.section(' ', 0, -2));
+    for (const auto& candidate : candidates) {
+      if (candidate.gap > 2.5) break;
+      if (candidate.gated.contains("[unintelligible]")) continue;
+      const auto speech = candidate.shown.words.join(' ');
+      if (std::ranges::any_of(forms,
+                              [&](const QString& station) {
+                                return speech.contains(" " + station + " ");
+                              }) &&
+          !result.radioAlternatives.contains(speech))
+        result.radioAlternatives.append(speech);
+    }
+  }
   // Compare the clearance itself. Earlier words and punctuation can vary
   // across paths, but a different runway cannot support this approach.
   static const QRegularExpression cue(

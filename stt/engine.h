@@ -15,6 +15,7 @@ struct Segment {
   QList<Token> tokens;
   Interpretation interpretation;
   QString approachAlternative;
+  QStringList radioAlternatives;
   int pathCount{}, selectedRank{};
   QString voted;
   int speedPasses{};
