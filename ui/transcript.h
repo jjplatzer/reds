@@ -1,6 +1,5 @@
 #pragma once
 #include <QFutureWatcher>
-#include <QMap>
 #include <QObject>
 #include <memory>
 
@@ -15,6 +14,8 @@ class STARSPane;
 }
 namespace stars::ui {
 class AtcAudio;
+class Playback;
+struct CaptionCache;
 struct AtcClip;
 struct Transmission {
   qint64 begin, end;
@@ -25,27 +26,36 @@ QList<Transmission> transmissions(const AtcClip& clip);
 // Owned by the recording panel. Playback is independent of model availability.
 class Transcript final : public QObject {
  public:
-  Transcript(AtcAudio& audio, QVBoxLayout* box, QPushButton* button,
-             const STARSPane* scope);
+  Transcript(AtcAudio& audio, Playback& playback, QVBoxLayout* box,
+             QPushButton* button, const STARSPane* scope);
   ~Transcript() override;
 
  private:
   stt::Context capture(qint64 start, qint64 end) const;
   const STARSPane* scope_;
-  int offset_{};
+  Playback& playback_;
   void update();
   void reset();
   void show(const QString& text, const QString& detail = {});
   void start();
   AtcAudio& audio_;
+  QLabel* progress_;
   QLabel* label_;
   QPushButton* button_;
   QString model_;
   QByteArray pcm_;
   QList<Transmission> ranges_;
-  QFutureWatcher<stt::Result> job_;
+  struct Prepared {
+    stt::Result result;
+    stt::Context local;
+  };
+  QFutureWatcher<Prepared> job_;
+  qint64 displayed_ = -1;
+  bool displayedTraffic_ = false;
   std::shared_ptr<std::atomic_bool> cancel_;
   qint64 pending_{};
-  QMap<qint64, QList<stt::Segment>> windows_;
+  std::shared_ptr<CaptionCache> cache_;
+  qsizetype next_{};
+  void prepare(qsizetype index);
 };
 }  // namespace stars::ui

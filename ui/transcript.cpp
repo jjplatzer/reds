@@ -4,6 +4,7 @@
 #include <QDialog>
 #include <QFileDialog>
 #include <QLabel>
+#include <QMap>
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QThreadPool>
@@ -14,11 +15,19 @@
 #include <numbers>
 
 #include "atcaudio.h"
+#include "playback.h"
 #include "stars/stars.h"
 #include "stt/context.h"
 #include "stt/reranker.h"
 
 namespace stars::ui {
+struct CaptionCache {
+  QString model, facility, tcp;
+  int offset{};
+  stt::Context local;
+  QMap<qint64, QList<stt::Segment>> windows;
+};
+
 namespace {
 QString defaultModel() {
   return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
@@ -71,13 +80,19 @@ QList<Transmission> transmissions(const AtcClip& clip) {
   return ranges;
 }
 
-Transcript::Transcript(AtcAudio& audio, QVBoxLayout* box, QPushButton* button,
-                       const STARSPane* scope)
+Transcript::Transcript(AtcAudio& audio, Playback& playback, QVBoxLayout* box,
+                       QPushButton* button, const STARSPane* scope)
     : QObject(button),
       scope_(scope),
+      playback_(playback),
       audio_(audio),
+      progress_(new QLabel),
       label_(new QLabel),
       button_(button) {
+  progress_->setObjectName("atcCaptionProgress");
+  progress_->setWordWrap(true);
+  progress_->hide();
+  box->addWidget(progress_);
   label_->setObjectName("atcTranscript");
   label_->setTextFormat(Qt::PlainText);
   label_->setWordWrap(true);
@@ -96,6 +111,7 @@ Transcript::Transcript(AtcAudio& audio, QVBoxLayout* box, QPushButton* button,
       start();
     else {
       reset();
+      progress_->hide();
       label_->hide();
     }
   });
@@ -106,8 +122,9 @@ Transcript::Transcript(AtcAudio& audio, QVBoxLayout* box, QPushButton* button,
   });
   button_->setVisible(!audio_.clip().pcm.isEmpty());
   connect(&audio_, &AtcAudio::moved, this, &Transcript::update);
-  connect(&job_, &QFutureWatcher<stt::Result>::finished, this, [this] {
-    auto result = job_.future().takeResult();
+  connect(&job_, &QFutureWatcher<Prepared>::finished, this, [this] {
+    auto prepared = job_.future().takeResult();
+    auto& result = prepared.result;
     const bool stale = cancel_->load();
     cancel_.reset();
     if (!stale) {
@@ -117,7 +134,8 @@ Transcript::Transcript(AtcAudio& audio, QVBoxLayout* box, QPushButton* button,
         show(result.error);
         return;
       }
-      windows_.insert(pending_, result.segments);
+      cache_->local = std::move(prepared.local);
+      cache_->windows.insert(pending_, result.segments);
     }
     update();
   });
@@ -125,9 +143,9 @@ Transcript::Transcript(AtcAudio& audio, QVBoxLayout* box, QPushButton* button,
 
 Transcript::~Transcript() { reset(); }
 void Transcript::reset() {
-  offset_ = audio_.offset();
   if (cancel_) *cancel_ = true;
-  windows_.clear();
+  displayed_ = -1;
+  cache_.reset();
   pcm_.clear();
   ranges_.clear();
 }
@@ -139,6 +157,7 @@ void Transcript::show(const QString& text, const QString& detail) {
 
 void Transcript::start() {
   if (QFileInfo::exists(model_)) {
+    if (playback_.playing()) audio_.pause(playback_);
     update();
     return;
   }
@@ -157,7 +176,7 @@ void Transcript::start() {
 }
 
 stt::Context Transcript::capture(qint64 start, qint64 end) const {
-  stt::Context context;
+  auto context = cache_->local;
   context.airport = audio_.airport();
   context.start_ms = start;
   context.end_ms = end;
@@ -216,15 +235,59 @@ stt::Context Transcript::capture(qint64 start, qint64 end) const {
 void Transcript::update() {
   if (!button_->isChecked()) return;
   const auto& clip = audio_.clip();
-  if (pcm_.constData() != clip.pcm.constData() ||
-      (scope_ && offset_ != audio_.offset())) {
+  const auto time =
+      audio_.position() + audio_.offset() - clip.startMs - clip.correction;
+  if (clip.pcm.isEmpty()) {
+    reset();
+    progress_->hide();
+    show(tr("Waiting for audio at this playback time…"));
+    return;
+  }
+  const int offset = scope_ ? audio_.offset() : 0;
+  if (!cache_ || pcm_.constData() != clip.pcm.constData() ||
+      cache_->offset != offset) {
     reset();
     pcm_ = clip.pcm;
     ranges_ = transmissions(clip);
+    const auto facility = scope_ ? scope_->positionFacility() : QString{};
+    const auto tcp = scope_ ? scope_->positionTcp() : QString{};
+    auto& saved = clip.captions;
+    if (!saved || saved->model != model_ || saved->offset != offset ||
+        saved->facility != facility || saved->tcp != tcp) {
+      saved = std::make_shared<CaptionCache>();
+      saved->model = model_;
+      saved->offset = offset;
+      saved->facility = facility;
+      saved->tcp = tcp;
+    }
+    cache_ = saved;
+    // Start near the playhead, then wrap once to prepare earlier speech too.
+    next_ = std::upper_bound(
+                ranges_.cbegin(), ranges_.cend(), time,
+                [](qint64 t, const Transmission& r) { return t < r.end; }) -
+            ranges_.cbegin();
   }
-  const auto time =
-      audio_.position() + audio_.offset() - clip.startMs - clip.correction;
+  const auto& windows = cache_->windows;
+  const auto total = ranges_.size();
+  progress_->setVisible(total > 0);
+  if (!cancel_ && windows.size() < total) {
+    while (true) {
+      if (next_ == total) next_ = 0;
+      const auto index = next_++;
+      if (windows.contains(ranges_[index].begin)) continue;
+      prepare(index);
+      break;
+    }
+  }
+  const auto status =
+      windows.size() == total
+          ? tr("Recording ready · Tap Shift to play or pause.")
+          : tr("Preparing captions · %1 of %2 transmissions ready")
+                .arg(windows.size())
+                .arg(total);
+  if (progress_->text() != status) progress_->setText(status);
   if (!audio_.covered()) {
+    displayed_ = -1;
     show(tr("Waiting for audio at this playback time…"));
     return;
   }
@@ -232,34 +295,58 @@ void Transcript::update() {
       ranges_.cbegin(), ranges_.cend(), time,
       [](qint64 t, const Transmission& r) { return t < r.end; });
   if (range == ranges_.cend()) {
-    if (cancel_) *cancel_ = true;
+    displayed_ = -1;
     show(tr("No more transmissions detected in this recording."));
     return;
   }
   const auto current = range->begin;
-  windows_.removeIf(
-      [current](auto it) { return std::abs(it.key() - current) > 30000; });
-  auto it = windows_.constFind(current);
+  auto it = windows.constFind(current);
   if (time < current) {
-    const auto waitMs = current - time;
-    const bool prefetch = waitMs <= 10000;
-    auto status = prefetch ? tr("Transcribing…") : tr("Captions on");
-    if (it != windows_.cend()) status = tr("Caption ready");
-    show(tr("%1 · Next transmission in %2 s\nTap Shift to play or pause.")
-             .arg(status)
-             .arg((waitMs + 999) / 1000));
-    if (!prefetch) {
-      if (cancel_) *cancel_ = true;
-      return;
-    }
-  } else if (it == windows_.cend()) {
-    show(tr("Transcribing…"));
+    displayed_ = -1;
+    show(tr("%1 · Next transmission in %2 s")
+             .arg(it == windows.cend() ? tr("Caption pending")
+                                       : tr("Caption ready"))
+             .arg((current - time + 999) / 1000));
+  } else if (it == windows.cend()) {
+    displayed_ = -1;
+    show(tr("Caption pending · Wait for the recording to be ready."));
   } else {
+    // Resolve display corrections once with the radar snapshot at playback.
+    // The paused scope cannot supply aircraft for the entire recording.
+    const bool traffic = scope_ && scope_->trafficCurrent();
+    if (displayed_ == current && traffic == displayedTraffic_) return;
+    displayed_ = current;
+    displayedTraffic_ = traffic;
+    const auto origin = clip.startMs + clip.correction - audio_.offset();
+    const auto context =
+        capture(origin + range->inputBegin, origin + range->inputEnd);
     QString text;
     QStringList details;
-    for (const auto& segment : it.value()) {
+    for (auto segment : it.value()) {
       if (segment.begin <= time && time < segment.end) {
-        text = segment.text;
+        const auto notes = segment.text;
+        segment.interpretation =
+            stt::interpret(segment.raw, context, segment.tokens);
+        const auto& gated = segment.voted;
+        segment.text = stt::verifiedCaption(segment.raw, segment.interpretation,
+                                            gated, context);
+        const bool inferred =
+            segment.text != gated &&
+            (gated.startsWith("[unintelligible]") ||
+             !segment.interpretation.replacementCallsign.isEmpty());
+        const auto approach = stt::approachCaption(segment.text, context,
+                                                   segment.approachAlternative);
+        segment.text = approach.text;
+        if (inferred)
+          segment.text += tr(" · inferred operator");
+        else if (segment.text != gated && gated.contains("[unintelligible]"))
+          segment.text += tr(" · context correction");
+        if (!approach.finalFix.isEmpty())
+          segment.text += tr(" · chart FAF %1").arg(approach.finalFix);
+        // Never expose a masked number through the summary or tooltip.
+        if (gated != segment.raw || inferred)
+          segment.interpretation = stt::interpret(gated, context);
+        text = segment.text + notes;
         // Hints and tooltips may otherwise reveal a withheld guess.
         if (text.contains("[unintelligible]")) break;
         const auto suggestion = segment.interpretation.summary();
@@ -283,17 +370,11 @@ void Transcript::update() {
     else
       show(text, details.join('\n').replace('_', ' '));
   }
-  // Spend spare playback time on consecutive upcoming transmissions.
-  while (range != ranges_.cend() && windows_.contains(range->begin)) ++range;
-  if (range == ranges_.cend() || range->begin > time + 20000) {
-    if (cancel_) *cancel_ = true;
-    return;
-  }
-  if (cancel_) {
-    if (pending_ != range->begin) *cancel_ = true;
-    return;
-  }
+}
 
+void Transcript::prepare(qsizetype index) {
+  const auto range = ranges_.cbegin() + index;
+  const auto& clip = audio_.clip();
   pending_ = range->begin;
   const auto begin = range->inputBegin;
   const auto end = range->inputEnd;
@@ -318,8 +399,8 @@ void Transcript::update() {
   qint64 gapMs = 0;
   if (range != ranges_.cbegin()) {
     const auto& prior = *(range - 1);
-    const auto cached = windows_.constFind(prior.begin);
-    if (cached != windows_.cend() && cached.value().size() == 1) {
+    const auto cached = cache_->windows.constFind(prior.begin);
+    if (cached != cache_->windows.cend() && cached.value().size() == 1) {
       previous = cached.value().front();
       gapMs = range->begin - prior.end;
     }
@@ -327,32 +408,26 @@ void Transcript::update() {
   const auto catalogue =
       QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
       "/feeds.jsonl";
+  const bool load = cache_->windows.isEmpty();
   job_.setFuture(QtConcurrent::run(
-      pool(),
-      [window, begin, previous = std::move(previous), gapMs, path = model_,
-       stop = cancel_, context = std::move(context), catalogue]() mutable {
+      pool(), [window, begin, load, previous = std::move(previous), gapMs,
+               path = model_, stop = cancel_, context = std::move(context),
+               catalogue]() mutable {
         thread_local stt::Engine engine;
-        stt::loadLocalData(context, catalogue);
+        if (load) stt::loadLocalData(context, catalogue);
+        auto local = context;
+        local.aircraft.clear();
         if (previous) stt::remember(context, *previous, gapMs);
-        const auto data = window(250);
+        auto data = window(250);
+        // A clipped edge transmission may be shorter than the decoder minimum.
+        const auto minimum = 250 * AtcClip::bytesPerMs;
+        if (data.size() < minimum)
+          data.append(QByteArray(minimum - data.size(), 0));
         auto r = engine.decode(path, data, AtcClip::rate, *stop, context);
         for (auto& segment : r.segments) {
           const auto& gated = segment.voted;
-          segment.text = stt::verifiedCaption(
-              segment.raw, segment.interpretation, gated, context);
-          const bool inferred =
-              segment.text != gated &&
-              (gated.startsWith("[unintelligible]") ||
-               !segment.interpretation.replacementCallsign.isEmpty());
-          const auto approach = stt::approachCaption(
-              segment.text, context, segment.approachAlternative);
-          segment.text = approach.text;
-          if (inferred)
-            segment.text += tr(" · inferred operator");
-          else if (segment.text != gated && gated.contains("[unintelligible]"))
-            segment.text += tr(" · context correction");
-          if (!approach.finalFix.isEmpty())
-            segment.text += tr(" · chart FAF %1").arg(approach.finalFix);
+          // Keep the wider-window notes separate until playback.
+          segment.text.clear();
           const auto disputed = stt::headingCheck(gated, false);
           if (context.usAirspace() && !disputed.isEmpty() && !*stop) {
             const auto wider = window(750);
@@ -399,13 +474,10 @@ void Transcript::update() {
               first = reading;
             }
           }
-          // Never expose a masked number through the summary or tooltip.
-          if (gated != segment.raw || inferred)
-            segment.interpretation = stt::interpret(gated, context);
           segment.begin += begin;
           segment.end += begin;
         }
-        return r;
+        return Prepared{std::move(r), std::move(local)};
       }));
 }
 }  // namespace stars::ui

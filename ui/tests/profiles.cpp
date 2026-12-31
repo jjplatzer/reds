@@ -220,7 +220,7 @@ class ProfileUiTest : public QObject {
     QVERIFY(start);
     QTemporaryDir directory;
     Playback playback;
-    playback.select(*start / 1000 + 340, *start / 1000 + 86400);
+    playback.select(*start / 1000, *start / 1000 + 86400);
     playback.dataReady();
     AtcAudio audio(directory.path());
     const auto id = QUuid::createUuid().toString();
@@ -237,7 +237,8 @@ class ProfileUiTest : public QObject {
     addRecordingPanel(layout, audio, playback);
     auto* button = window.findChild<QPushButton*>("atcTranscribe");
     auto* label = window.findChild<QLabel*>("atcTranscript");
-    QVERIFY(button && label);
+    auto* progress = window.findChild<QLabel*>("atcCaptionProgress");
+    QVERIFY(button && label && progress);
     const auto ranges = transmissions(audio.clip());
     QVERIFY(!ranges.isEmpty());
     const auto ms = ranges.first().begin;
@@ -247,22 +248,25 @@ class ProfileUiTest : public QObject {
     button->click();
     QCOMPARE(button->text(), "Stop captions");
     QVERIFY(!label->isHidden());
+    QVERIFY(!progress->isHidden());
+    QVERIFY(progress->text().startsWith("Preparing captions"));
     if (lead) {
       QVERIFY(label->text().contains("Next transmission"));
-      QVERIFY(label->text().contains("Shift"));
+
       QTRY_VERIFY_WITH_TIMEOUT(
           label->text().startsWith("Caption ready") || !button->isChecked(),
           90000);
       audio.sync(*start + ms, false);
     } else {
-      QCOMPARE(label->text(), "Transcribing…");
-      QTRY_VERIFY_WITH_TIMEOUT(label->text() != "Transcribing…", 90000);
+      QVERIFY(label->text().startsWith("Caption pending"));
+      QTRY_VERIFY_WITH_TIMEOUT(!label->text().startsWith("Caption pending"),
+                               90000);
     }
     QVERIFY2(button->isChecked(), qPrintable(label->text()));
     QVERIFY(!playback.playing());
     const auto original = label->text();
     QVERIFY(!original.contains("Next transmission"));
-    QVERIFY(original != "Transcribing…");
+    QVERIFY(!original.startsWith("Caption pending"));
     QVERIFY(!original.isEmpty());
     audio.setOffset(500);
     audio.sync(*start + ms - 500, false);
@@ -271,8 +275,28 @@ class ProfileUiTest : public QObject {
     QVERIFY(ranges.size() >= 4);
     const auto seek = ranges.at(ranges.size() / 2).begin;
     QVERIFY(seek < AtcClip::slot);
+    // Finish a short recording without advancing playback. For a full
+    // archive, check that the queue advances beyond the first transmission.
+    if (ranges.size() <= 12) {
+      QTRY_VERIFY_WITH_TIMEOUT(progress->text().startsWith("Recording ready") ||
+                                   !button->isChecked(),
+                               180000);
+      QVERIFY2(button->isChecked(), qPrintable(label->text()));
+      QVERIFY(progress->text().contains("Shift"));
+    } else {
+      QTRY_VERIFY_WITH_TIMEOUT(
+          progress->text().contains("2 of ") || !button->isChecked(), 90000);
+      QVERIFY2(button->isChecked(), qPrintable(label->text()));
+    }
+    QVERIFY(!playback.playing());
     audio.sync(*start + seek - 500, false);
-    QCOMPARE(label->text(), "Transcribing…");
+    if (ranges.size() <= 12)
+      QVERIFY(!label->text().startsWith("Caption pending"));
+    audio.sync(*start + ms - 500, false);
+    QCOMPARE(label->text(), original);
+    button->click();
+    button->click();
+    QCOMPARE(label->text(), original);
     window.reject();
     QVERIFY(!button->isChecked());
     QVERIFY(label->isHidden());
