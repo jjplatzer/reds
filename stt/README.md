@@ -98,7 +98,9 @@ opens the next transmission within ten seconds, a close decoding alternative
 at any tested speed can support a station name in place of “need to” before
 a command. The alternative must agree on the callsign, wake suffix and
 clearance. The display marks this as **inferred facility** and keeps the
-original numbers. A masked phrase stays masked.
+original numbers. The pilot and controller can use different forms of the
+same radio name, such as “Boston Approach” and “Boston”. REDS uses the
+short form when only one side includes the role. A masked phrase stays masked.
 
 **Possible** shows
 additional interpretations. These estimates can be wrong, especially on

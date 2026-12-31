@@ -469,12 +469,24 @@ QString normalizedSpeech(const QString& text) {
   return words.join(' ');
 }
 
+// Compare spoken variants only inside the station slot. In particular,
+// never expand ST or FT in a callsign, fix or clearance.
+QStringList stationForms(const QString& name) {
+  const auto station = normalizedSpeech(name);
+  QStringList forms{station};
+  if (station.startsWith("ST ")) forms.append("SAINT " + station.mid(3));
+  if (station.startsWith("FORT ")) forms.append("FT " + station.mid(5));
+  if (station == "SOCAL" || station == "NORCAL")
+    forms.append(station.left(station.size() - 3) + " CAL");
+  return forms;
+}
+
 // Use only the radio names of the recorded positions, falling back to
 // the selected TCP when the receiver has no frequency mapping.
 QStringList channelNames(const Context& context) {
   QStringList names;
   static const QRegularExpression role(
-      R"( (?:Approach|Departure|Center|Tower|Radar)$)",
+      R"( (?:Approach|Departure|Center|Tower|Radar|Control)$)",
       QRegularExpression::CaseInsensitiveOption);
   for (const auto& name : context.radioNames) {
     const auto suffix = role.match(name);
@@ -516,17 +528,30 @@ QString facilityReply(const Segment& segment, const Context& context) {
   QSet<QString> supported;
   for (const auto& full : channelNames(context)) {
     const auto shortName = full.section(' ', 0, -2);
-    for (const auto& name : {full, shortName}) {
-      const auto station = name.toUpper();
-      const auto check = station + " " + flight;
-      if (context.checkIn != check && !context.checkIn.startsWith(check + " "))
-        continue;
-      for (const auto& spoken : {station, full.toUpper()}) {
-        if (segment.radioAlternatives.contains(prefix + spoken + " " +
-                                               normalized))
-          supported.insert(name);
-      }
+    const auto role = " " + full.section(' ', -1).toUpper();
+    const auto forms = stationForms(shortName);
+    bool checkedFull = false, checkedShort = false;
+    bool heardFull = false, heardShort = false;
+    for (const auto& station : forms) {
+      const auto checked = [&](const QString& name) {
+        const auto check = name + " " + flight;
+        return context.checkIn == check ||
+               context.checkIn.startsWith(check + " ");
+      };
+      const auto heard = [&](const QString& name) {
+        return segment.radioAlternatives.contains(prefix + name + " " +
+                                                  normalized);
+      };
+      checkedFull |= checked(station + role);
+      checkedShort |= checked(station);
+      heardFull |= heard(station + role);
+      heardShort |= heard(station);
     }
+    // Use the short form if either side omitted the position type.
+    if (checkedFull && heardFull)
+      supported.insert(full);
+    else if ((checkedFull || checkedShort) && (heardFull || heardShort))
+      supported.insert(shortName);
   }
   if (supported.size() != 1) return text;
   auto address = m.captured(1);
@@ -610,12 +635,15 @@ Segment rerank(QList<Hypothesis> paths, const Context& context,
   // Retain only near, unmasked radio-name paths for the display pass.
   // The check-in may still be queued when decoding starts mid-recording.
   for (const auto& name : channelNames(context)) {
-    const auto station = " " + name.section(' ', 0, -2).toUpper() + " ";
+    const auto forms = stationForms(name.section(' ', 0, -2));
     for (const auto& candidate : candidates) {
       if (candidate.gap > 2.5) break;
       if (candidate.gated.contains("[unintelligible]")) continue;
       const auto speech = candidate.shown.words.join(' ');
-      if (speech.contains(station) &&
+      if (std::ranges::any_of(forms,
+                              [&](const QString& station) {
+                                return speech.contains(" " + station + " ");
+                              }) &&
           !result.radioAlternatives.contains(speech))
         result.radioAlternatives.append(speech);
     }

@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QDebug>
+#include <QDir>
 #include <QTemporaryFile>
 #include <cmath>
 #include <cstring>
@@ -190,6 +191,69 @@ void testFacilityReply() {
   ctx.feedTcps = {"2G"};
   reply.voted.replace("need to", "[unintelligible]");
   require(unchanged(), "Never replace an abstention");
+}
+void testRadioCoverage() {
+  const auto check = [](const Context& ctx, const QString& pilot,
+                        const QString& controller, const QString& expected) {
+    auto context = ctx;
+    Segment prior{};
+    prior.voted = pilot + ", Delta 1234, with you.";
+    remember(context, prior, 750);
+    const auto alternative =
+        ("Delta 1234, " + controller + ", descend and maintain 3000.").toUtf8();
+    auto reply =
+        rerank({{alternative, {{1, alternative, .95f, -.1f, -1, -1}}, 0}},
+               context, 4000);
+    reply.voted = "Delta 1234, need to descend and maintain 3000.";
+    const auto want =
+        "Delta 1234, " + expected + ", descend and maintain 3000.";
+    const auto got = facilityReply(reply, context);
+    if (got != want)
+      qCritical() << context.facility << context.selectedTcp << want << got;
+    require(got == want, "Facility greeting");
+  };
+
+  // Exercise each eligible radio name in every embedded configuration.
+  const auto files =
+      QDir(":/resources/config").entryList({"*.json.zst"}, QDir::Files);
+  require(!files.isEmpty(), "Missing facility configurations");
+  for (const auto& file : files) {
+    Context ctx;
+    ctx.facility = file.section('.', 0, 0);
+    loadLocalData(ctx, {});
+    for (const auto& name : ctx.radioNames) {
+      if (!QStringList{"Approach", "Departure", "Tower", "Radar", "Center",
+                       "Control"}
+               .contains(name.section(' ', -1), Qt::CaseInsensitive))
+        continue;
+      for (auto it = ctx.positionNames.cbegin(); it != ctx.positionNames.cend();
+           ++it) {
+        if (!it.value().contains(name.toUpper())) continue;
+        ctx.selectedTcp = it.key();
+        const auto shortName = name.section(' ', 0, -2);
+        check(ctx, name, name, name);
+        check(ctx, shortName, name, shortName);
+        check(ctx, name, shortName, shortName);
+        break;
+      }
+    }
+    if (ctx.selectedTcp.isEmpty()) qCritical() << ctx.facility;
+    require(!ctx.selectedTcp.isEmpty(), "No usable CRC radio position");
+  }
+  for (const auto& example :
+       {QStringList{"SCT", "1M", "So Cal", "SoCal Approach", "SoCal"},
+        QStringList{"NCT", "1M", "NorCal Approach", "Nor Cal", "NorCal"},
+        QStringList{"T75", "1J", "Saint Louis", "St Louis Approach",
+                    "St. Louis"},
+        QStringList{"D21", "1E", "Detroit Departure", "Detroit Departure",
+                    "Detroit Departure"},
+        QStringList{"A90", "1N", "Boston Approach", "Boston", "Boston"}}) {
+    Context ctx;
+    ctx.facility = example[0];
+    ctx.selectedTcp = example[1];
+    loadLocalData(ctx, {});
+    check(ctx, example[2], example[3], example[4]);
+  }
 }
 void testBeamRanking() {
   const auto path = [](QByteArray text, double score) {
@@ -828,6 +892,7 @@ int main(int argc, char** argv) {
     testSpeedVotes();
     testPositionContext();
     testFacilityReply();
+    testRadioCoverage();
     testBeamRanking();
     testApproachCaption();
     testCaptions();

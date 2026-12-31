@@ -456,8 +456,10 @@ void Transcript::update() {
           segment.text += tr(" · context correction");
         if (change >= 0 && notes.isEmpty() && approach.finalFix.isEmpty() &&
             !inferred) {
-          const auto split = segment.text.indexOf(". ");
-          if (split >= 0 && split == segment.text.lastIndexOf(". ")) {
+          // A recovered station can itself contain a period (St. Louis).
+          const auto split = segment.text.lastIndexOf(". ");
+          if (split >= 0 &&
+              (inferredFacility || split == segment.text.indexOf(". "))) {
             text = reply ? segment.text.mid(split + 2)
                          : segment.text.left(split + 1);
             if (!reply && inferredFacility) text += tr(" · inferred facility");
