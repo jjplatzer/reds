@@ -26,6 +26,17 @@ QString specialCondition(const QString& beacon) {
                                             {"7777", "MI"}};
   return codes.value(beacon);
 }
+bool beaconMismatch(const net::TrackReport& report) {
+  const auto valid = [](const QString& code) {
+    return code.size() == 4 && code != "0000" && Preferences::validBeacon(code);
+  };
+  const auto& plan = report.plan;
+  return plan && !plan->deleted && !plan->suspended && !report.pseudo &&
+         valid(report.beacon) && valid(plan->assignedBeacon) &&
+         report.beacon != plan->assignedBeacon &&
+         specialCondition(report.beacon).isEmpty();
+}
+
 namespace {
 QString scratchpadGlyphs(QString text) {
   // The STARS bitmap font stores the triangle at 0x80.
@@ -260,16 +271,27 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
   if (lossNotice) left = "ADB";
   d.rows[3] =
       left.leftJustified(3, ' ', true) + handoff + right.leftJustified(5);
-  d.rows[4] = atpa.field.left(5);
+  // TI 6191.409 Fig. 2-20. Fields 6 and 7 timeshare independently.
+  const bool mismatch = beaconMismatch(r);
+  const bool showReported = mismatch && (atpa.field.isEmpty() || phase != 1);
+  if (!showReported) d.rows[4] = atpa.field.left(5);
   d.fieldLength = d.rows[4].size();
   d.fieldColor = atpa.fieldStatus == AtpaStatus::Warning
                      ? colors::brightness(palette.ATPAWarning, level)
                  : atpa.fieldStatus == AtpaStatus::Alert
                      ? colors::brightness(palette.ATPAAlert, level)
                      : d.color;
-  if (p->assignedAltitude && !hideAssignedAltitudes)
-    d.rows[4] = d.rows[4].leftJustified(d.direction >= 4 ? 5 : 6) + "A" +
+  if (showReported) d.rows[4] = r.beacon;
+  const bool showAltitude = p->assignedAltitude && !hideAssignedAltitudes;
+  const int column = d.direction >= 4 ? 5 : 6;
+  if (mismatch && (!showAltitude || phase != 1)) {
+    // Reserve the width during the dark half so west leaders stay aligned.
+    d.rows[4] = d.rows[4].leftJustified(column) +
+                (ms / 500 % 2 ? p->assignedBeacon : QString(4, ' '));
+  } else if (showAltitude) {
+    d.rows[4] = d.rows[4].leftJustified(column) + "A" +
                 digits(p->assignedAltitude / 100, 3);
+  }
   return d;
 }
 }  // namespace stars

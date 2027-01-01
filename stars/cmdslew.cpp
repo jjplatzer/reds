@@ -361,6 +361,17 @@ void STARSPane::selectTrack(const QString& key) {
     selectReadout({}, key);
     return;
   }
+  // TI 6191.409 §5.6.1. Change ABC to RBC before acknowledging DM.
+  if (owned && !track->pending && !r.frozen && beaconMismatch(r)) {
+    const auto code = r.beacon;
+    if (traffic_.assignReportedBeacon(key, alertSite_->beaconAssignments,
+                                      trafficMs_)) {
+      tracks_[key].assignedBeacon = code;
+      updateListRows();
+      if (!readoutTrack_.isEmpty()) updateTrackReadout();
+    }
+    return;
+  }
   // Implied remove blinking indicators (TI 6191.409 p. 5-150).
   if (owned && !track->pending &&
       !blinkingIndicator(plan->indicators).isEmpty()) {

@@ -79,6 +79,7 @@ void STARSPane::resetTraffic() {
   if (alertSite_.use_count() <= 2) {
     alertSite_->acknowledged.clear();
     alertSite_->indicatorAcks.clear();
+    alertSite_->beaconAssignments.clear();
     alertSite_->requestedAltitudes.clear();
   }
   archiveAvailable_ = false;
@@ -180,6 +181,7 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
   if (ms < trafficMs_ || ms - trafficMs_ > net::Traffic::coastSeconds * 1000) {
     if (trafficMs_) {
       alertSite_->indicatorAcks.clear();
+      alertSite_->beaconAssignments.clear();
       alertSite_->requestedAltitudes.clear();
     }
     conflictPlayback_.clear();
@@ -211,7 +213,7 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
     selections_.clear();
   }
   trafficMs_ = ms;
-  const bool changed = traffic_.advance(
+  bool changed = traffic_.advance(
       cache, ms,
       fusion_.assisted() && fusion_.mode() != ReconstructionMode::Original
           ? &fusion_.recoveries()
@@ -225,6 +227,7 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
         return ack == alertSite_->acknowledged.cend() ||
                !ack->applies(track, ms);
       });
+  changed |= traffic_.syncBeaconAssignments(alertSite_->beaconAssignments, ms);
   const bool wasAvailable = archiveAvailable_;
   archiveAvailable_ = cache.availableAt(ms / 1000) && traffic_.initialized();
   if (automaticConsolidation_ && (changed || wasAvailable != archiveAvailable_))
