@@ -64,6 +64,7 @@ struct Preferences {
   QMap<QString, bool> quickLook;
   int dwell = 1;  // 0 inhibit, 1 enable, 2 lock (TI 4.15.5).
   bool suspendedAltitude = false;
+  bool requestedAltitude = false;
   bool ptlOwn = false, ptlAll = false;
   int ptlHalfMinutes = 2;
   QString ptlLength() const {

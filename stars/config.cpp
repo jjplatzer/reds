@@ -183,6 +183,8 @@ void STARSPane::configure(const QJsonObject& config, const QString& position,
   restrictions_.configure(artcc_ + '/' + facility_, config["dodOnly"].toBool());
   crda_.configure(stars["rpcs"].toArray());
   atpa_.configure(stars, artcc_ + '/' + facility_, tcp_);
+  defaultRequestedAltitude_ = area["displayRequestedAltInFdb"].toBool();
+  prefs_.requestedAltitude = defaultRequestedAltitude_;
   vfrSymbol_ = area["useVfrPositionSymbol"].toBool(true);
   const auto& airports = airportDatabase();
   for (const auto& item : stars["lists"].toArray()) {

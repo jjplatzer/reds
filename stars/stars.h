@@ -319,7 +319,22 @@ class STARSPane {
     qint64 mrt;
   };
   using SuspendedLabels = QMap<QString, SuspendedLabel>;
+  // TI 6191.409 §5.6.3. Zero hides the field without changing the recorded
+  // plan.
+  struct RequestedAltitudeEdit {
+    QString plan, acid, address;
+    qint64 at;
+    int recorded, feet;
+    bool applies(const net::RadarTrack& track, qint64 ms) const {
+      const auto& fp = track.report.plan;
+      return fp && !fp->deleted && fp->sfpn == plan && fp->acid == acid &&
+             fp->requestedAltitude == recorded &&
+             track.report.address == address && ms >= at &&
+             track.firstMrtMs <= at && track.associationSinceMs <= at;
+    }
+  };
   struct AlertSite {
+    QMap<QString, RequestedAltitudeEdit> requestedAltitudes;
     QMap<QString, std::weak_ptr<SuspendedLabels>> ownerLabels;
     QMap<QString, MciSuppression> mci;
     QMap<ConflictPlayback::Pair, ConflictEvent> conflictAck;
@@ -363,6 +378,8 @@ class STARSPane {
   void drawRestrictions(renderer::CmdBuffer& cb, const Fonts& fonts,
                         QSizeF size, float dpi) const;
   bool toolSlew(const QString& key, QPointF point);
+  void editRequestedAltitude(const QString& key);
+  std::optional<int> requestedAltitudeEdit(const net::RadarTrack& track) const;
   bool automaticPtl(const net::RadarTrack& track) const;
   void updateDwell(QSizeF size);
   void drawMinSep(renderer::CmdBuffer& cb, const Fonts& fonts, QSizeF size,
@@ -519,7 +536,8 @@ class STARSPane {
   bool taisLeaderDirection_ = false, hideAssignedAltitudes_ = false;
   QJsonObject beaconSymbols_;
   std::optional<bool> vfrSymbolOverride_;
-  bool vfrSymbol_ = true, beaconReadout_ = false, requestedAltitude_ = false;
+  bool vfrSymbol_ = true, beaconReadout_ = false,
+       defaultRequestedAltitude_ = false;
   QString altitudeFilters(bool ssa) const;
   Atpa atpa_;
   net::Traffic traffic_;

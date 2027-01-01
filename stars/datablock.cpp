@@ -254,8 +254,9 @@ Datablock datablock(const net::RadarTrack& t, const QString& tcp,
         p->aircraftType.isEmpty() ? slew.traceAircraftType : p->aircraftType;
     if (p->rnav && !right.isEmpty()) right += "^";
   }
-  if (phase == 3 && requestedAltitude && p->requestedAltitude)
-    right = "R" + digits(p->requestedAltitude / 100, 3);
+  const int feet = slew.requestedAltitude.value_or(p->requestedAltitude);
+  if (phase == 3 && requestedAltitude && feet > 0)
+    right = "R" + digits(feet / 100, 3);
   if (lossNotice) left = "ADB";
   d.rows[3] =
       left.leftJustified(3, ' ', true) + handoff + right.leftJustified(5);

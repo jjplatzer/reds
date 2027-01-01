@@ -1623,6 +1623,57 @@ class RadarTest : public QObject {
     QVERIFY(
         !pane.trackDatablock(reference.tracks()["1"]).rows[3].contains("R170"));
 
+    const auto altitudeRow = [&] {
+      return pane.trackDatablock(reference.tracks()["1"]).rows[3];
+    };
+    const auto editAltitude = [&](QString entry) {
+      pane.key("Escape");
+      for (auto ch : entry) pane.key(QString(ch));
+      click(target);
+      return pane.preview();
+    };
+    QVERIFY(command("RAE").isEmpty());
+    QVERIFY(altitudeRow().contains("R170"));
+    STARSPane peer(config, "position", "2B");
+    QTRY_VERIFY(
+        (peer.updateTraffic(cache, phase), peer.radarTracks().contains("1")));
+    peer.preferences().quickLook.insert("ALL", true);
+    peer.preferences().requestedAltitude = true;
+    const auto peerRow = [&] {
+      return peer.trackDatablock(reference.tracks()["1"]).rows[3];
+    };
+    QVERIFY(peerRow().contains("R170"));
+    for (auto ch : QStringLiteral("++000")) peer.key(QString(ch));
+    const auto peerTarget =
+        peer.screen(*peer.radarTracks()["1"].report.location, size);
+    peer.press(peerTarget, size);
+    peer.release(peerTarget, size);
+    QVERIFY2(peer.preview().startsWith("ILL TRK"), qPrintable(peer.preview()));
+    QVERIFY(editAltitude("++00").startsWith("FORMAT"));
+    QVERIFY(altitudeRow().contains("R170"));
+    QVERIFY(editAltitude("++000").isEmpty());
+    QVERIFY(!altitudeRow().contains("R170"));
+    QVERIFY(!peerRow().contains("R170"));
+    QVERIFY(command("RAE").isEmpty());
+    QVERIFY(!altitudeRow().contains("R170"));
+    f7click("RAE", target);
+    QVERIFY(pane.preview().startsWith("ILL FNCT"));
+    QVERIFY(command("RAI").isEmpty());
+    QVERIFY(editAltitude("++220").isEmpty());
+    QVERIFY(altitudeRow().contains("R220"));
+    QVERIFY(peerRow().contains("R220"));
+    f7click("RAI", target);
+    QVERIFY(!altitudeRow().contains("R220"));
+    QVERIFY(peerRow().contains("R220"));
+    f7click("RA", target);
+    QVERIFY(altitudeRow().contains("R220"));
+    auto other = reference.tracks()["1"];
+    other.report.plan->requestedAltitude = 19000;
+    QVERIFY(peer.trackDatablock(other).rows[3].contains("R190"));
+    other.report.plan->requestedAltitude = 17000;
+    other.report.plan->sfpn = "42";
+    QVERIFY(!pane.trackDatablock(other).rows[3].contains("R220"));
+
     QCOMPARE(command("ZEAST"), info);
     QTRY_VERIFY((tick((sec + 11) * 1000),
                  pane.systemListText("TV").join(' ').contains("ALPHA")));
@@ -2195,6 +2246,30 @@ class RadarTest : public QObject {
     slew.dwelled = true;
     QCOMPARE(block().symbolColor.r, 1.f);
   }
+  void requestedAltitudeDefaults() {
+    auto config = configuration();
+    auto adaptation = config["starsConfiguration"].toObject();
+    auto area = adaptation["areas"].toArray().first().toObject();
+    area["displayRequestedAltInFdb"] = true;
+    adaptation["areas"] = QJsonArray{area};
+    config["starsConfiguration"] = adaptation;
+    STARSPane pane(config, "position");
+    QVERIFY(pane.preferences().requestedAltitude);
+    pane.key("F7");
+    pane.key("R");
+    pane.key("A");
+    pane.key("Enter");
+    QVERIFY(!pane.preferences().requestedAltitude);
+    const auto inhibited = pane.preferenceSnapshot();
+    pane.applyPreferenceSnapshot({});
+    QVERIFY(pane.preferences().requestedAltitude);
+    pane.applyPreferenceSnapshot(inhibited);
+    QVERIFY(!pane.preferences().requestedAltitude);
+    auto legacy = inhibited;
+    legacy.remove("requestedAltitude");
+    pane.applyPreferenceSnapshot(legacy);
+    QVERIFY(pane.preferences().requestedAltitude);
+  }
   void vfrPositionSymbol() {
     auto config = configuration();
     auto adaptation = config["starsConfiguration"].toObject();
@@ -2515,6 +2590,7 @@ class RadarTest : public QObject {
     pane.toggleMap(1);
     pane.toggleList(STARSPane::List::Current);
     auto& p = pane.preferences();
+    p.requestedAltitude = !p.requestedAltitude;
     p.userRingCenter = QPointF(-73, 41);
     p.useUserRingCenter = true;
     p.ringSpacing = 10;
