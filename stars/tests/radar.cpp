@@ -2476,6 +2476,47 @@ class RadarTest : public QObject {
     QCOMPARE(block("DMX,UNKNOWN").rows[3], "059 17EC ");
   }
 
+  void beaconMismatchDisplay() {
+    net::RadarTrack t;
+    t.owner = "2A";
+    auto& r = t.report;
+    r.beacon = "1200";
+    auto& plan = r.plan.emplace();
+    plan.assignedBeacon = "4263";
+    Preferences prefs;
+    prefs.leaderDirection = 0;
+    AtpaDisplay atpa;
+    const auto block = [&](int ms, bool hide = false) {
+      return datablock(t, "2A", {"2A", "2B"}, prefs, colors::tcw, false, false,
+                       false, ms, atpa, {}, hide);
+    };
+    QCOMPARE(block(0).rows[4], "1200      ");
+    QCOMPARE(block(500).rows[4], "1200  4263");
+    t.owner = "2B";
+    QVERIFY(block(500).rows[4].isEmpty());
+    t.owner = "2A";
+    prefs.leaderDirection = 6;
+    plan.assignedAltitude = 5000;
+    QCOMPARE(block(500).rows[4], "1200 A050");
+    QCOMPARE(block(500, true).rows[4], "1200 4263");
+    atpa.field = "3.25";
+    atpa.fieldStatus = AtpaStatus::Warning;
+    QCOMPARE(block(500).rows[4], "3.25 A050");
+    QCOMPARE(block(500).fieldLength, 4);
+    QCOMPARE(block(2500).rows[4], "1200 4263");
+    QCOMPARE(block(2500).fieldLength, 0);
+    plan.assignedAltitude = 0;
+    QCOMPARE(block(500).rows[4], "3.25 4263");
+    atpa = {};
+    for (const auto* code : {"", "0000", "1268", "4263", "7700"}) {
+      r.beacon = code;
+      QVERIFY(block(500).rows[4].isEmpty());
+    }
+    r.beacon = "1200";
+    plan.assignedBeacon = "0000";
+    QVERIFY(block(500).rows[4].isEmpty());
+  }
+
   void datablockLayout() {
     net::RadarTrack t;
     auto& r = t.report;
@@ -2904,8 +2945,12 @@ class RadarTest : public QObject {
         envelope(0, rows) +
             envelope(2, report(1, "7700", "OWN", "2A", "7777", 2) +
                             report(2, "7600", "", "", "", 2) +
-                            report(3, "1234", "NEW", "2B", "1234", 2)) +
-            envelope(3, report(7, "2345", "NOABC", "2A", "", 3)) +
+                            report(3, "1234", "NEW", "2B", "1234", 2) +
+                            report(5, "1200", "MISMATCH", "2A", "1234", 2)) +
+            envelope(3, report(7, "2345", "NOABC", "2A", "", 3) +
+                            report(5, "1200", "MISMATCH", "2B", "4360", 3)
+                                .replace("</flightPlan>",
+                                         "<ocr>PENDING</ocr></flightPlan>")) +
             envelope(4, report(3, "1234", "", "", "", 4) +
                             report(7, "2345", "NOABC", "2A", "", 4)
                                 .replace("</flightPlan>",
@@ -3021,7 +3066,18 @@ class RadarTest : public QObject {
     QVERIFY(db(owner, 8).full);
     clickTrack(owner, 8);
     QVERIFY(!db(owner, 8).full);
+    const auto mismatchRow = [&](STARSPane& pane) {
+      return pane.trackDatablock(pane.radarTracks()["5"]).rows[4].trimmed();
+    };
+    QCOMPARE(mismatchRow(owner), "1200");
+    clickTrack(other, 5);
+    QCOMPARE(mismatchRow(other), "1200");
     clickTrack(owner, 5);
+    QVERIFY(mismatchRow(owner).isEmpty());
+    tick(0);
+    QVERIFY(mismatchRow(other).isEmpty());
+    QCOMPARE(owner.radarTracks()["5"].report.plan->assignedBeacon, "1200");
+    QCOMPARE(reference.tracks()["5"].report.plan->assignedBeacon, "1234");
     QVERIFY(owner.preview().isEmpty());
     QVERIFY(db(owner, 5).rows[3].trimmed().isEmpty());
     // Both positions see the dark blink phase. Only the owner can
@@ -3044,7 +3100,7 @@ class RadarTest : public QObject {
     clickTrack(owner, 6);
     QVERIFY(owner.preview().startsWith("ILL TRK\nFB"));
     clickTrack(owner, 5);
-    QVERIFY(owner.preview().startsWith("MISMATCH 1200 1234\nFB"));
+    QVERIFY(owner.preview().startsWith("MISMATCH 1200 1200\nFB"));
     clickTrack(owner, 10);
     QVERIFY(owner.preview().startsWith("NO TRK\nFB"));
     clickTrack(owner, 3);
@@ -3066,6 +3122,7 @@ class RadarTest : public QObject {
     QVERIFY(!db(owner, 4).full);
     QTRY_VERIFY((tick(2), reference.tracks()["1"].report.beacon == "7700" &&
                               db(owner, 1).rows[1].isEmpty()));
+    QCOMPARE(owner.radarTracks()["5"].report.plan->assignedBeacon, "1200");
     // A code change re-arms both panes. One explicit acknowledgement
     // steadies the new alert at both positions.
     QVERIFY(db(owner, 2).rows[0].isEmpty());
@@ -3077,6 +3134,11 @@ class RadarTest : public QObject {
     QCOMPARE(db(other, 2).rows[0], "RF");
     QTRY_VERIFY((tick(4), !reference.tracks()["3"].report.plan &&
                               db(owner, 3).rows[1] == "1234"));
+    QCOMPARE(owner.radarTracks()["5"].report.plan->assignedBeacon, "4360");
+    QCOMPARE(mismatchRow(owner), "1200");
+    QVERIFY(owner.radarTracks()["5"].pending);
+    clickTrack(owner, 5);
+    QCOMPARE(owner.radarTracks()["5"].report.plan->assignedBeacon, "4360");
     // FP cleared and recurred between playback ticks, so it blinks again.
     QVERIFY(db(owner, 7).rows[3].trimmed().isEmpty());
     clickTrack(owner, 7);
@@ -3192,6 +3254,7 @@ class RadarTest : public QObject {
     owner.resetTraffic();
     QTRY_VERIFY((tick(0), owner.trafficInitialized() &&
                               reference.tracks()["1"].report.beacon == "7777"));
+    QCOMPARE(owner.radarTracks()["5"].report.plan->assignedBeacon, "1234");
     QVERIFY(db(owner, 3).rows[1].isEmpty());  // The last LDB override was
                                               // specific to the old playback.
   }

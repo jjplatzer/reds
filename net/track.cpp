@@ -255,6 +255,44 @@ void Traffic::reset() {
   cursor_.reset();
   lastReceipt_.reset();
 }
+bool Traffic::assignReportedBeacon(const QString& number,
+                                   QMap<QString, BeaconAssignment>& edits,
+                                   qint64 ms) {
+  const auto id = trackPlans_.value(number);
+  const auto track = tracks_.constFind(number);
+  if (id.isEmpty() || track == tracks_.cend() || !track->report.plan)
+    return false;
+  edits.insert(id, {track->report.plan->acid, track->report.beacon, ms});
+  return syncBeaconAssignments(edits, ms);
+}
+
+// Keep the replay edit separate from TAIS. Repeated reports of the original
+// assignment do not undo a click, but a new assignment supersedes it.
+bool Traffic::syncBeaconAssignments(QMap<QString, BeaconAssignment>& edits,
+                                    qint64 ms) {
+  bool changed = false;
+  edits.removeIf([&](auto it) {
+    const auto& edit = it.value();
+    if (ms < edit.at) return false;
+    auto listed = plans_.find(it.key());
+    if (listed == plans_.end()) return deletedPlans_.value(it.key()) >= edit.at;
+    if (listed->firstSeen > edit.at || listed->assignmentSinceMs > edit.at ||
+        listed->plan.acid != edit.acid)
+      return true;
+    if (listed->plan.assignedBeacon == edit.code) return false;
+    listed->plan.assignedBeacon = edit.code;
+    auto track = tracks_.find(listed->track);
+    if (track != tracks_.end() && track->report.plan &&
+        trackPlans_.value(listed->track) == it.key()) {
+      track->report.plan->assignedBeacon = edit.code;
+      if (visible_.contains(listed->track)) visible_[listed->track] = *track;
+    }
+    changed = true;
+    return false;
+  });
+  return changed;
+}
+
 bool Traffic::removeFrozen(const QString& number, qint64 ms) {
   auto plan = plans_.find(trackPlans_.value(number));
   if (plan == plans_.end() || !plan->frozen || !tracks_.contains(number))
@@ -336,6 +374,10 @@ void Traffic::updatePlan(const TrackReport& r, qint64 receipt) {
   const bool wasSuspended = p.plan.suspended;
   // Enrichment belongs to this revision. A stale or absent block cannot
   // establish that an earlier GUFI or airport still applies to this SFPN.
+  if (p.recordedAssignment != fp->assignedBeacon) {
+    p.recordedAssignment = fp->assignedBeacon;
+    p.assignmentSinceMs = receipt;
+  }
   p.plan = *fp;
   if (r.number.isEmpty()) {
     if (r.pseudo && p.track.isEmpty()) {

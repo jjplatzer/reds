@@ -9,6 +9,7 @@ inline const QStringList leaderDirections{"N", "NE", "E", "SE",
                                           "S", "SW", "W", "NW"};
 QString symbolTCP(const QString& tcp);
 QString specialCondition(const QString& beacon);
+bool beaconMismatch(const net::TrackReport& report);
 QString blinkingIndicator(net::Indicators indicators);
 struct SlewDisplay {
   QString adaptedBeaconSymbol;

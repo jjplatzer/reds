@@ -99,6 +99,13 @@ struct ListedPlan {
   std::optional<int> altitude;
   qint64 removedFrozenMs{};
   qint64 firstSeen{}, vfrSince{}, suspendSince{}, lastMrt{}, sourceMs{};
+  qint64 assignmentSinceMs{};
+  QString recordedAssignment;
+};
+
+struct BeaconAssignment {
+  QString acid, code;
+  qint64 at{};
 };
 struct Delivery;
 class TaisCache;
@@ -116,6 +123,9 @@ class Traffic {
  public:
   ~Traffic();
   void reset();
+  bool assignReportedBeacon(const QString& number,
+                            QMap<QString, BeaconAssignment>& edits, qint64 ms);
+  bool syncBeaconAssignments(QMap<QString, BeaconAssignment>& edits, qint64 ms);
   bool removeFrozen(const QString& number, qint64 ms);
   bool acknowledgeHandoff(const QString& number, const QString& tcp);
   bool advance(

@@ -343,6 +343,7 @@ class STARSPane {
     QSet<QString> inhibited;
     QMap<QString, Acknowledgement> acknowledged;
     QMap<QString, IndicatorAck> indicatorAcks;
+    QMap<QString, net::BeaconAssignment> beaconAssignments;
   };
   std::shared_ptr<AlertSite> alertSite_ = std::make_shared<AlertSite>();
   struct SlewSelection {
