@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 
 #include "stars.h"
@@ -12,6 +13,53 @@ QString degrees(double value) {
       .arg(seconds % 60, 2, 10, QChar('0'));
 }
 }  // namespace
+std::optional<int> STARSPane::requestedAltitudeEdit(
+    const net::RadarTrack& track) const {
+  const auto& edits = alertSite_->requestedAltitudes;
+  const auto it = edits.constFind(track.report.number);
+  if (it == edits.cend() || !it->applies(track, trafficMs_)) return {};
+  return it->feet;
+}
+
+void STARSPane::editRequestedAltitude(const QString& key) {
+  const auto digits = input_.mid(2);
+  if (digits.size() != 3 ||
+      !std::all_of(digits.cbegin(), digits.cend(),
+                   [](QChar c) { return c >= '0' && c <= '9'; })) {
+    response_ = "FORMAT";
+    return;
+  }
+  const auto track = traffic_.tracks().constFind(key);
+  if (track == traffic_.tracks().cend()) {
+    response_ = "NO TRK";
+    return;
+  }
+  const auto& plan = track->report.plan;
+  if (!plan || plan->deleted || plan->suspended || tcp_.isEmpty() ||
+      !(track->owner == tcp_ || (track->pending && plan->cps == tcp_) ||
+        (track->formerOwner == tcp_ && !track->owner.isEmpty() &&
+         !localTCPs_.contains(track->owner)))) {
+    response_ = "ILL TRK";
+    return;
+  }
+  const int feet = digits.toInt() * 100;
+  alertSite_->requestedAltitudes.insert(
+      key, RequestedAltitudeEdit{plan->sfpn, plan->acid, track->report.address,
+                                 trafficMs_, plan->requestedAltitude, feet});
+  auto& selection = selections_[key];
+  selection.firstMrt = track->firstMrtMs;
+  selection.address = track->report.address;
+  selection.associationSince = track->associationSinceMs;
+  selection.planId = plan->sfpn;
+  selection.acid = plan->acid;
+  if (feet > 0)
+    selection.requestedAltitude = true;
+  else
+    selection.requestedAltitude.reset();
+  input_.clear();
+  response_.clear();
+}
+
 bool STARSPane::automaticPtl(const net::RadarTrack& t) const {
   if (!t.report.plan) return false;
   const bool own =
@@ -84,7 +132,8 @@ bool STARSPane::toolSlew(const QString& key, QPointF point) {
     response_ = "ILL TRK";
     return true;
   }
-  if (!ptl && plan->requestedAltitude <= 0) {
+  if (!ptl &&
+      requestedAltitudeEdit(*track).value_or(plan->requestedAltitude) <= 0) {
     response_ = "ILL FNCT";
     return true;
   }
@@ -99,7 +148,7 @@ bool STARSPane::toolSlew(const QString& key, QPointF point) {
     selection.acid = plan->acid;
     selection.requestedAltitude =
         input_ == "RA"
-            ? !selection.requestedAltitude.value_or(requestedAltitude_)
+            ? !selection.requestedAltitude.value_or(prefs_.requestedAltitude)
             : input_ == "RAE";
     input_.clear();
     mode_ = Mode::None;

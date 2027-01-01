@@ -243,6 +243,10 @@ void STARSPane::slew(QPointF mouse, QSizeF size) {
     }
     return;
   }
+  if (mode_ == Mode::None && input_.startsWith("++")) {
+    editRequestedAltitude(endpoint.track);
+    return;
+  }
   if (crdaSlew(mouse, endpoint.track)) return;
   if (toolSlew(endpoint.track, endpoint.location)) return;
   if (mode_ == Mode::Multi || input_.isEmpty())
@@ -507,9 +511,13 @@ bool STARSPane::key(const QString& key) {
   if (mode_ == Mode::Multi) {
     if (input_ == "B" || input_ == "BE" || input_ == "BI" || input_ == "RA" ||
         input_ == "RAE" || input_ == "RAI") {
-      if (input_.startsWith('B')) clearBeaconOverrides();
-      auto& value =
-          input_.startsWith('B') ? prefs_.ldbBeaconCodes : requestedAltitude_;
+      if (input_.startsWith('B')) {
+        clearBeaconOverrides();
+      } else {
+        for (auto& selection : selections_) selection.requestedAltitude.reset();
+      }
+      auto& value = input_.startsWith('B') ? prefs_.ldbBeaconCodes
+                                           : prefs_.requestedAltitude;
       value = input_.endsWith('E')   ? true
               : input_.endsWith('I') ? false
                                      : !value;

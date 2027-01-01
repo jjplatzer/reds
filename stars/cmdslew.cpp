@@ -70,7 +70,8 @@ Datablock STARSPane::trackDatablock(const net::RadarTrack& track) const {
   display.taisLeaderDirection = taisLeaderDirection_;
   display.dwelled = dwellTrack_ == report.number && !report.number.isEmpty();
   bool showAltitude = prefs_.suspendedAltitude;
-  bool requested = requestedAltitude_;
+  display.requestedAltitude = requestedAltitudeEdit(track);
+  bool requested = prefs_.requestedAltitude;
   const auto selection = selections_.constFind(report.number);
   display.acknowledged = spcAcknowledged(track);
   if (selection != selections_.cend() &&
@@ -160,6 +161,7 @@ void STARSPane::pruneSelections() {
       continue;
     }
     if (it->associationSince != t->associationSinceMs) {
+      it->requestedAltitude.reset();
       it->direction.reset();
       it->singlePtl = false;
       it->suspendedAltitude = false;
@@ -190,6 +192,11 @@ void STARSPane::pruneSelections() {
       ++it;
   }
   if (archiveAvailable_) {
+    alertSite_->requestedAltitudes.removeIf([&](auto it) {
+      if (trafficMs_ < it->at) return false;
+      const auto track = tracks.constFind(it.key());
+      return track == tracks.cend() || !it->applies(*track, trafficMs_);
+    });
     alertSite_->indicatorAcks.removeIf([&](auto it) {
       if (trafficMs_ < it->at) return false;
       const auto track = tracks.constFind(it.key());

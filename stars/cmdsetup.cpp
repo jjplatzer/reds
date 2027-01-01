@@ -218,8 +218,13 @@ QString STARSPane::flightPlanReadout() const {
     if (!category.isEmpty() || !suffix.isEmpty()) aircraft += '/' + category;
     if (!suffix.isEmpty()) aircraft += '/' + suffix;
   }
-  const QString requested =
-      f.requestedAltitude > 0 ? "R" + altitude(f.requestedAltitude) : QString{};
+  int feet = f.requestedAltitude;
+  const auto& tracks = traffic_.tracks();
+  const auto track = tracks.constFind(it->track);
+  if (track != tracks.cend() && track->report.plan &&
+      track->report.plan->sfpn == f.sfpn && track->report.plan->acid == f.acid)
+    feet = requestedAltitudeEdit(*track).value_or(feet);
+  const QString requested = feet > 0 ? "R" + altitude(feet) : QString{};
   const QString suspended =
       f.suspended && !it->track.isEmpty()
           ? suspendedAltitudeText(f, it->altitude, it->beacon)
@@ -244,8 +249,6 @@ QString STARSPane::flightPlanReadout() const {
       rows << line(
           {entry, usable(f.type).left(1), exit, f.vfr ? "VFR" : requested});
   }
-  const auto& tracks = traffic_.tracks();
-  const auto track = tracks.constFind(it->track);
   const auto address = net::adsb::normalizeIcao(
       track == tracks.cend() ? it->pendingAddress : track->report.address);
   if (address) rows << address->toUpper();

@@ -14,6 +14,7 @@ struct SlewDisplay {
   QString adaptedBeaconSymbol;
   QString readoutIdentity;
   QString traceAircraftType;
+  std::optional<int> requestedAltitude;
   std::optional<bool> beacon;
   bool inferredSecondaryTriangle = false;
   bool highlighted = false;

@@ -79,6 +79,7 @@ void STARSPane::resetTraffic() {
   if (alertSite_.use_count() <= 2) {
     alertSite_->acknowledged.clear();
     alertSite_->indicatorAcks.clear();
+    alertSite_->requestedAltitudes.clear();
   }
   archiveAvailable_ = false;
   consolidationLine_.clear();
@@ -174,7 +175,10 @@ void STARSPane::updateConflicts() {
 
 void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
   if (ms < trafficMs_ || ms - trafficMs_ > net::Traffic::coastSeconds * 1000) {
-    if (trafficMs_) alertSite_->indicatorAcks.clear();
+    if (trafficMs_) {
+      alertSite_->indicatorAcks.clear();
+      alertSite_->requestedAltitudes.clear();
+    }
     conflictPlayback_.clear();
     if (alertSite_.use_count() <= 2) {
       alertSite_->mci.clear();

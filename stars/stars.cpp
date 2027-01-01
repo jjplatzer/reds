@@ -177,9 +177,9 @@ void STARSPane::release(QPointF mouse, QSizeF size) {
                 mode_ == Mode::None &&
                     ((input_.size() == 1 && input_.front().isDigit()) ||
                      input_.isEmpty() || input_ == "*T" ||
-                     input_.startsWith("*A") || input_.startsWith("*B") ||
-                     input_.startsWith("*D") || input_.startsWith("*J") ||
-                     input_.startsWith("*P"));
+                     input_.startsWith("++") || input_.startsWith("*A") ||
+                     input_.startsWith("*B") || input_.startsWith("*D") ||
+                     input_.startsWith("*J") || input_.startsWith("*P"));
   if (scopePressed_ && select &&
       QRectF(QPointF(0, dcbHeight()), QPointF(size.width(), size.height()))
           .contains(mouse))
