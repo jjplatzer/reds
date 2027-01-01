@@ -83,6 +83,9 @@ void STARSPane::resetTraffic() {
   }
   archiveAvailable_ = false;
   consolidationLine_.clear();
+  staffedTCPs_.clear();
+  pendingDepartures_.clear();
+  for (auto& channel : coordination_) channel.entries.clear();
   activeConditions_.clear();
   spcTones_.clear();
   readoutPlans_.clear();
@@ -199,6 +202,7 @@ void STARSPane::updateTraffic(const net::TaisCache& cache, qint64 ms) {
     vfrRows_.clear();
     vfrListInitialized_ = false;
     tabNumbers_.clear();
+    pendingDepartures_.clear();
     for (auto& channel : coordination_) channel.entries.clear();
     suspendedLabels_->clear();
     minPair_ = {};

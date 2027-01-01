@@ -197,10 +197,25 @@ QRectF STARSPane::drawSSA(renderer::CmdBuffer& cb, const Fonts& fonts,
   text.generateCommands(cb, fonts.textures.at(size));
   return QRectF(QPointF(left, top), QPointF(right, rowY));
 }
+// Silence alone does not establish a consolidation. Require both a CRC
+// parent link and an observed owner, otherwise retain the assigned TCP.
+QString STARSPane::departureOwner(QString assigned) const {
+  if (!automaticConsolidation_ || staffedTCPs_.contains(assigned))
+    return assigned;
+  auto parent = assigned;
+  for (int i = 0; i < consolidationParents_.size(); ++i) {
+    parent = consolidationParents_.value(parent);
+    if (parent.isEmpty()) break;
+    if (staffedTCPs_.contains(parent)) return parent;
+  }
+  return assigned;
+}
+
 void STARSPane::updateConsolidation() {
   consolidationLine_.clear();
+  staffedTCPs_.clear();
   if (!archiveAvailable_ || tcp_.isEmpty()) return;
-  QSet<QString> staffed;
+  auto& staffed = staffedTCPs_;
   for (const auto& track : traffic_.tracks()) {
     const auto& r = track.report;
     if (r.plan && !r.plan->suspended && !r.frozen &&

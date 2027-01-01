@@ -56,16 +56,18 @@ bool TaisCache::configured() const {
   return !facility_.isEmpty() &&
          (!source_.directory.isEmpty() || !source_.bucket.isEmpty());
 }
-void TaisCache::prepare(qint64 second, int lookbehindSeconds) {
+void TaisCache::prepare(qint64 second, int lookbehindSeconds,
+                        int aheadSeconds) {
+  const int horizon = std::max(aheadSeconds, lookaheadSeconds);
   if (!configured()) return;
-  if (second < 0 || second > std::numeric_limits<qint64>::max() / 1000000000 -
-                                 lookaheadSeconds)
+  if (second < 0 ||
+      second > std::numeric_limits<qint64>::max() / 1000000000 - horizon)
     throw std::out_of_range("TAIS playback time outside Unix nanosecond range");
   const auto begin = std::max<qint64>(
       0, second - std::clamp(lookbehindSeconds, 0,
                              Traffic::ownershipLookbehindSeconds));
   const auto first = begin - begin % windowSeconds;
-  const auto end = second + lookaheadSeconds - 1;
+  const auto end = second + horizon - 1;
   last_ = end - end % windowSeconds;
   first_ = first;
   for (auto it = windows_.begin(); it != windows_.end();) {

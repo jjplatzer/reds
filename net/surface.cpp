@@ -11,9 +11,11 @@ void fields(QXmlStreamReader& xml, SurfaceEvent& e, QString& origin,
   while (xml.readNextStartElement()) {
     const auto tag = xml.name();
     if (tag == u"flightId" || tag == u"flightInfo" || tag == u"movement" ||
-        tag == u"enhancedData") {
+        tag == u"enhancedData" || tag == u"status") {
       fields(xml, e, origin, speed);
-    } else if (tag == u"stid")
+    } else if (tag == u"gbs")
+      e.onGround = xml.readElementText() == "1";
+    else if (tag == u"stid")
       e.stid = xml.readElementText();
     else if (tag == u"sfdpsGufi")
       e.gufi = xml.readElementText();

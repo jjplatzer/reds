@@ -1149,15 +1149,17 @@ class RadarTest : public QObject {
     auto config = configuration();
     auto stars = config["starsConfiguration"].toObject();
     const auto adaptation = document(R"({
-      "tcps":[{"id":"east","subset":1,"sectorId":"E"}],
+      "tcps":[{"id":"east","subset":1,"sectorId":"E"},
+              {"id":"west","subset":1,"sectorId":"W"}],
       "lists":[{"id":"P1D","title":"DTW DEP","numberOfEntries":7,
         "showTitle":"DisplayIfEntries","coordinationChannel":{"airportId":"DTW",
-        "receivers":[{"receivingTcpId":"east","autoAcknowledge":true}]}}]})");
+        "receivers":[{"receivingTcpId":"east","autoAcknowledge":true},
+                     {"receivingTcpId":"west","autoAcknowledge":true}]}}]})");
     stars["tcps"] = adaptation["tcps"];
     stars["lists"] = adaptation["lists"];
     config["starsConfiguration"] = stars;
     STARSPane pane(config, "position", "1E"), other(config, "position", "1W");
-    QVERIFY(!other.preferences().lists.contains("P1D"));
+    QVERIFY(other.preferences().lists.contains("P1D"));
     const auto command = [&](QString key, QString text) {
       pane.key(key);
       for (auto ch : text) pane.key(QString(ch));
@@ -1232,7 +1234,8 @@ class RadarTest : public QObject {
     const auto report = [&](int seconds, int heading, int speed) {
       return delivery(
           "AT", seconds,
-          QString("<asdexMsg><positionReport>%1<flightId><aircraftId>TEST1</"
+          QString("<asdexMsg><positionReport>%1<status><gbs>1</gbs></"
+                  "status><flightId><aircraftId>TEST1</"
                   "aircraftId><mode3ACode>4321</mode3ACode></"
                   "flightId><flightInfo><fix>ABC</fix><wake>H</wake></"
                   "flightInfo><movement><heading>%2</heading><speed>%3</"
@@ -1255,7 +1258,8 @@ class RadarTest : public QObject {
                     "mrtTime><status>active</status>"
                     "<lat>42.2</lat><lon>-83.3</lon><reportedBeaconCode>4321</"
                     "reportedBeaconCode></track>"
-                    "<flightPlan><sfpn>21</sfpn><acid>TEST1</acid><type>P</"
+                    "<flightPlan><sfpn>21</sfpn><cps>1E</cps><acid>TEST1</"
+                    "acid><type>P</"
                     "type><status>active</status></flightPlan>"
                     "<enhancedData><departureAirport>KDTW</"
                     "departureAirport><sfdpsGufi>flight</sfdpsGufi></"
@@ -1270,8 +1274,24 @@ class RadarTest : public QObject {
       pane.updateTraffic(cache, (start + second) * 1000);
       return pane.systemListText("P1D").join(' ');
     };
+    const auto flightList = [&] { return pane.systemListText("T").join(' '); };
+    QTRY_VERIFY((rows(6), flightList().contains("TEST1")));
+    rows(1);
+    QVERIFY(!flightList().contains("TEST1"));
+    QTRY_VERIFY((rows(6), flightList().contains("TEST1")));
+    QVERIFY(rows(6).isEmpty());
+    QVERIFY(!pane.radarTracks().contains("123"));
+    const auto tab = pane.systemListText("T").last().left(2).trimmed();
+    QVERIFY(!tab.isEmpty());
+    QVERIFY(command("F7", "D" + tab).contains("TEST1"));
+    pane.key("Escape");
     QTRY_VERIFY(rows(10).contains("TEST1"));
     QTRY_VERIFY(rows(10).contains("4321 H ABC"));
+    QVERIFY(rows(10).contains(tab + "  TEST1"));
+    QTRY_VERIFY((other.updateTraffic(cache, (start + 10) * 1000),
+                 other.trafficCurrent()));
+    QVERIFY(other.systemListText("P1D").isEmpty());
+    QVERIFY(!other.systemListText("T").join(' ').contains("TEST1"));
     QVERIFY(rows(9).isEmpty());
     QTRY_VERIFY(rows(10).contains("TEST1"));
     QVERIFY(!rows(10).contains('+'));
@@ -1285,11 +1305,27 @@ class RadarTest : public QObject {
     QTRY_VERIFY(rows(69).contains("TEST1"));
     QTRY_VERIFY((rows(70), pane.trafficCurrent()));
     QVERIFY(rows(70).isEmpty());
+    QVERIFY(!flightList().contains("TEST1"));
     QVERIFY(rows(9).isEmpty());
     QTRY_VERIFY(rows(10).contains('+'));
     pane.setCoordinationSettings({{"inferDepartures", false}});
     pane.applyPreferenceSnapshot(pref);
     QVERIFY(rows(10).isEmpty());
+    QVERIFY(!flightList().contains("TEST1"));
+
+    // A facility can have a departure sector without a coordination channel.
+    auto withoutChannel = config;
+    auto noLists = stars;
+    noLists.remove("lists");
+    withoutChannel["starsConfiguration"] = noLists;
+    STARSPane standalone(withoutChannel, "position", "1E");
+    QVERIFY(standalone.departureLookaheadSeconds() >
+            net::TaisCache::lookaheadSeconds);
+    QTRY_VERIFY((standalone.updateTraffic(cache, (start + 8) * 1000),
+                 standalone.systemListText("T").join(' ').contains("TEST1")));
+    QVERIFY(standalone.systemListText("P1D").isEmpty());
+    QCOMPARE(pane.departureLookaheadSeconds(),
+             net::TaisCache::lookaheadSeconds);
 
     // TAIS-only lookahead across a five-minute boundary. A repeated report
     // of an already acquired flight must not create another list entry.
@@ -1306,7 +1342,8 @@ class RadarTest : public QObject {
               "mrtTime><status>active</status>"
               "<lat>42.2</lat><lon>-83.3</lon><reportedBeaconCode>4212</"
               "reportedBeaconCode></track>"
-              "<flightPlan><sfpn>%1</sfpn><acid>TEST%1</acid><type>%3</"
+              "<flightPlan><sfpn>%1</sfpn><cps>1E</cps><acid>TEST%1</"
+              "acid><type>%3</"
               "type><status>active</status>"
               "<exitFix>HHO</exitFix><ptdTime>0010</ptdTime></flightPlan>"
               "<enhancedData><departureAirport>KDTW</"
@@ -1315,9 +1352,12 @@ class RadarTest : public QObject {
               .arg(acid, stamp, type));
     };
     net::test::part(radarOnly, start, 1, association(245, "2", "P"));
-    net::test::part(radarOnly, start + 300, 1,
-                    association(302, "2", "P") + association(305, "3", "A") +
-                        association(310, "4", "P"));
+    net::test::part(
+        radarOnly, start + 300, 1,
+        association(302, "2", "P") + association(305, "3", "A") +
+            association(310, "4", "P") +
+            association(311, "5", "P").replace("<cps>1E", "<cps>1W") +
+            association(312, "6", "P").replace("<cps>1E</cps>", ""));
     net::TaisCache radarCache("N90", {radarOnly.path(), {}});
     radarCache.prepare(start + 250, 300);
     QTRY_VERIFY(radarCache.ready());
@@ -1334,6 +1374,25 @@ class RadarTest : public QObject {
     QVERIFY(upcoming(249).isEmpty());
     QTRY_VERIFY(upcoming(309).contains("TEST4"));
     QVERIFY(upcoming(310).isEmpty());
+    QVERIFY(!radarPane.systemListText("T").join(' ').contains("TEST4"));
+    STARSPane west(config, "position", "1W");
+    QTRY_VERIFY((west.updateTraffic(radarCache, (start + 305) * 1000),
+                 west.systemListText("P1D").join(' ').contains("TEST5")));
+    QVERIFY(!west.systemListText("P1D").join(' ').contains("TEST4"));
+    QVERIFY(!west.systemListText("P1D").join(' ').contains("TEST6"));
+
+    // An observed 1E can receive an idle 1W assignment through its CRC link.
+    auto tcps = stars["tcps"].toArray();
+    auto child = tcps[1].toObject();
+    child["parentTcpId"] = "east";
+    tcps[1] = child;
+    stars["tcps"] = tcps;
+    stars["automaticConsolidation"] = true;
+    config["starsConfiguration"] = stars;
+    STARSPane combined(config, "position", "1E");
+    QTRY_VERIFY((combined.updateTraffic(radarCache, (start + 305) * 1000),
+                 combined.systemListText("P1D").join(' ').contains("TEST5")));
+    QVERIFY(!combined.systemListText("P1D").join(' ').contains("TEST6"));
   }
   void setupAndTools() {
     auto config = configuration();

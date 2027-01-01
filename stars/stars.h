@@ -186,6 +186,7 @@ class STARSPane {
   void setPalette(const colors::Palette& palette) { palette_ = palette; }
   renderer::RGB mapColor(int id) const;
   QJsonObject coordinationDefaults() const;
+  int departureLookaheadSeconds() const;
   void setCoordinationSettings(const QJsonObject& settings);
   QJsonObject preferenceSnapshot() const;
   void applyPreferenceSnapshot(const QJsonObject& snapshot);
@@ -429,10 +430,13 @@ class STARSPane {
   };
   struct CoordinationChannel {
     QString title, airport;
+    QSet<QString> receivers;
     bool sender{}, defaultAuto{}, automatic{}, alwaysTitle{}, more{}, numbers{};
     ListPreferences defaults;
     QList<CoordinationEntry> entries;
   };
+  // Local list entries only. Never insert future reports into radar traffic.
+  QMap<QString, net::ListedPlan> pendingDepartures_;
   struct DepartureTimeline;
   std::shared_ptr<DepartureTimeline> departureTimeline_;
   struct AirportSurface;
@@ -531,7 +535,9 @@ class STARSPane {
   bool automaticConsolidation_ = false;
   QMap<QString, QString> consolidationParents_;
   QString consolidationLine_;
+  QSet<QString> staffedTCPs_;
   void updateConsolidation();
+  QString departureOwner(QString assigned) const;
   bool adsIndicators_ = true;
   bool taisLeaderDirection_ = false, hideAssignedAltitudes_ = false;
   QJsonObject beaconSymbols_;

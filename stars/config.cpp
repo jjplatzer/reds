@@ -200,7 +200,10 @@ void STARSPane::configure(const QJsonObject& config, const QString& position,
     bool receiver = false;
     for (const auto& value : channel["receivers"].toArray()) {
       const auto r = value.toObject();
-      if (tcpCodes.value(r["receivingTcpId"].toString()) == tcp_) {
+      const auto code = tcpCodes.value(r["receivingTcpId"].toString());
+      if (code.isEmpty()) continue;
+      c.receivers.insert(code);
+      if (code == tcp_) {
         receiver = true;
         c.defaultAuto = c.automatic = r["autoAcknowledge"].toBool();
       }

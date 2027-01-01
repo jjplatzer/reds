@@ -100,7 +100,8 @@ void STARSPane::selectReadout(const QString& identifier, const QString& track) {
     return;
   }
   readoutPlans_.clear();
-  const auto& plans = traffic_.flightPlans();
+  auto plans = traffic_.flightPlans();
+  if (!info && !pendingDepartures_.isEmpty()) plans.insert(pendingDepartures_);
   bool numeric = false;
   const int number = identifier.toInt(&numeric);
   QString selected = track;
@@ -198,7 +199,8 @@ QString STARSPane::suspendedAltitudeText(const net::FlightPlan& plan,
 
 QString STARSPane::flightPlanReadout() const {
   const auto& [key, generation] = readoutPlans_.front();
-  const auto& plans = traffic_.flightPlans();
+  const auto& plans =
+      key.startsWith("DEP/") ? pendingDepartures_ : traffic_.flightPlans();
   const auto it = plans.constFind(key);
   if (it == plans.cend() || it->firstSeen != generation) return "NO FLIGHT";
   const auto& f = it->plan;
@@ -341,6 +343,14 @@ void STARSPane::updateListRows() {
                : p.lastMrt + net::Traffic::coastSeconds * 1000});
     }
   }
+  for (auto it = pendingDepartures_.cbegin(); it != pendingDepartures_.cend();
+       ++it) {
+    const auto& f = it->plan;
+    ++acids[f.acid];
+    if (!f.assignedBeacon.isEmpty()) ++codes[f.assignedBeacon];
+    common.append({it.key() + '@' + QString::number(it->firstSeen), &*it, false,
+                   false, false, it->firstSeen});
+  }
   QSet<QString> retained;
   const bool hadSnapshot = vfrListInitialized_;
   vfrListInitialized_ = traffic_.initialized();
@@ -434,7 +444,9 @@ void STARSPane::updateListRows() {
     }
     if (f.suspended) continue;
     if (!tcp_.isEmpty() && (localTCPs_.contains(f.cps) || f.cps == tcp_)) {
-      if (f.cps != tcp_) continue;
+      const auto owner =
+          p.pending && departure(f.type) ? departureOwner(f.cps) : f.cps;
+      if (owner != tcp_) continue;
     } else if (!areaAirports_.isEmpty()) {
       const QString local = airportKey(usable(f.airport));
       const auto src = airportKey(usable(f.origin)),

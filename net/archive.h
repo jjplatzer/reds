@@ -9,6 +9,7 @@ struct SurfaceEvent {
   qint64 ns{};
   QString stid, gufi, acid, beacon, fix, wake, runway, event;
   double heading = -1;
+  bool onGround = false;
 };
 void parseSurface(const Delivery& delivery, QList<SurfaceEvent>& events);
 struct TaisWindow {

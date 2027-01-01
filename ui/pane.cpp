@@ -289,7 +289,8 @@ struct Pane::Impl {
           scope->beginPlayback(playback.position(now));
           weatherDisplay = {};
           tais.prepare(playback.position(now),
-                       net::Traffic::ownershipLookbehindSeconds);
+                       net::Traffic::ownershipLookbehindSeconds,
+                       scope->departureLookaheadSeconds());
           dirty = true;
           dialog->accept();
         });
@@ -1020,7 +1021,8 @@ struct Pane::Impl {
       const auto playbackMs = playback.currentMs(now);
       scope->updateTfr(playbackMs);
       const auto position = playbackMs / 1000;
-      tais.prepare(position, net::Traffic::ownershipLookbehindSeconds);
+      tais.prepare(position, net::Traffic::ownershipLookbehindSeconds,
+                   scope->departureLookaheadSeconds());
       if (tais.configured()) scope->updateTraffic(tais, playbackMs);
       scope->setAltimeters(metars->sample(position), position);
       const auto sample =
