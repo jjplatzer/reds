@@ -13,13 +13,21 @@ namespace {
 constexpr int kCoordinationLeadSeconds = 60;
 static_assert(kCoordinationLeadSeconds < net::TaisCache::lookaheadSeconds);
 constexpr qint64 kLeadNs = kCoordinationLeadSeconds * 1000000000LL;
+// A ground identification may precede the coordination message by minutes.
+constexpr int kPlanLeadSeconds = 600;
+constexpr qint64 kPlanLeadNs = kPlanLeadSeconds * 1000000000LL;
 }  // namespace
 
-// Keep the lookahead private to this list. Index each immutable TAIS part
+int STARSPane::departureLookaheadSeconds() const {
+  if (inferDepartures_ && !tcp_.isEmpty()) return kPlanLeadSeconds + 1;
+  return net::TaisCache::lookaheadSeconds;
+}
+
+// Keep the lookahead private to the lists. Index each immutable TAIS part
 // off the UI thread, without advancing Traffic or creating future tracks.
 struct STARSPane::DepartureTimeline {
   struct Association {
-    QString airport;
+    QString airport, owner, proposedTime;
     CoordinationEntry entry;
   };
   struct Window {
@@ -52,6 +60,8 @@ struct STARSPane::DepartureTimeline {
                 ? r.beacon
                 : f.assignedBeacon;
         result.append({origin,
+                       f.cps,
+                       f.ptdTime,
                        {f.gufi,
                         f.acid,
                         beacon,
@@ -79,12 +89,12 @@ struct STARSPane::DepartureTimeline {
     // Wait for earlier windows before accepting a later first sighting.
     QSet<QString> seen;
     for (auto it = snapshots.cbegin(); it != snapshots.cend(); ++it) {
-      if (it.key() * 1000000000LL > now + kLeadNs) break;
+      if (it.key() * 1000000000LL > now + kPlanLeadNs) break;
       const auto window = windows.constFind(it.key());
       if (window == windows.cend() || !window->work.isFinished()) break;
       const auto entries = window->work.result();
       for (const auto& a : entries) {
-        if (a.entry.triggerNs > now) break;
+        if (a.entry.triggerNs + kLeadNs > now + kPlanLeadNs) break;
         if (seen.contains(a.entry.gufi)) continue;
         seen.insert(a.entry.gufi);
         if (now < a.entry.triggerNs + kLeadNs) upcoming.append(a);
@@ -100,6 +110,19 @@ struct STARSPane::AirportSurface {
   net::TaisCache::Snapshots at, se;
 
   QList<CoordinationEntry> departures;
+  QMap<QString, QList<net::SurfaceEvent>> ground;
+  std::optional<qint64> identified(const CoordinationEntry& entry,
+                                   qint64 now) const {
+    const auto it = ground.constFind(entry.gufi);
+    if (it == ground.cend()) return {};
+    for (const auto& report : *it) {
+      if (report.ns > now) break;
+      if (now - report.ns <= 300000000000LL && report.acid == entry.acid &&
+          (entry.beacon.isEmpty() || report.beacon == entry.beacon))
+        return report.ns;
+    }
+    return {};
+  }
   AirportSurface(const QString& airport, const net::ArchiveSource& source)
       : positions(airport, {source.directory, source.bucket, false, "AT"}),
         movements(airport, {source.directory, source.bucket, false, "SE"}) {}
@@ -107,7 +130,7 @@ struct STARSPane::AirportSurface {
   bool sample(qint64 ms, const QString& airport,
               const QMap<QString, QList<double>>& headings) {
     positions.prepare(ms / 1000, 300);
-    movements.prepare(ms / 1000, 300);
+    if (!headings.isEmpty()) movements.prepare(ms / 1000, 300);
     auto a = positions.snapshots(), s = movements.snapshots();
     // Build the timeline only when a five-minute snapshot changes. The
     // display below gates each inferred message by its exact receipt time.
@@ -115,6 +138,7 @@ struct STARSPane::AirportSurface {
     at = std::move(a);
     se = std::move(s);
     departures.clear();
+    ground.clear();
 
     QList<const net::SurfaceEvent*> events;
     for (const auto* snapshots : {&at, &se}) {
@@ -138,6 +162,7 @@ struct STARSPane::AirportSurface {
           entries.remove(e->stid);
         continue;
       }
+      if (e->onGround && !e->acid.isEmpty()) ground[e->gufi].append(*e);
       if (!e->acid.isEmpty()) ids[e->stid] = e;
       if (e->heading < 0) continue;
       const auto* entry = entries.value(e->stid);
@@ -179,6 +204,7 @@ void STARSPane::setCoordinationSettings(const QJsonObject& settings) {
   titleSeconds_ = std::clamp(settings["titleSeconds"].toInt(30), 1, 600);
   inferDepartures_ = settings["inferDepartures"].toBool(true);
   if (!inferDepartures_) {
+    pendingDepartures_.clear();
     surfaces_.clear();
     departureTimeline_.reset();
     for (auto& c : coordination_) c.entries.clear();
@@ -187,61 +213,110 @@ void STARSPane::setCoordinationSettings(const QJsonObject& settings) {
 }
 
 bool STARSPane::updateCoordination(const net::TaisCache& cache) {
-  if (!inferDepartures_ || coordination_.isEmpty() || !cache.configured())
-    return false;
+  if (!inferDepartures_ || tcp_.isEmpty() || !cache.configured()) return false;
   if (!departureTimeline_)
     departureTimeline_ = std::make_shared<DepartureTimeline>();
-  departureTimeline_->sample(cache, trafficMs_ * 1000000LL);
+  const qint64 now = trafficMs_ * 1000000LL;
+  departureTimeline_->sample(cache, now);
   bool changed = false;
+  QMap<QString, net::ListedPlan> pending;
+  QMap<QString, QList<CoordinationEntry>> messages;
   QSet<QString> sampled;
-  for (auto& c : coordination_) {
-    auto& surface = surfaces_[c.airport];
+  const auto surfaceFor = [&](const QString& airport) -> const AirportSurface& {
+    auto& surface = surfaces_[airport];
     if (!surface)
-      surface = std::make_shared<AirportSurface>(c.airport, cache.source());
-    if (!sampled.contains(c.airport)) {
-      changed |= surface->sample(trafficMs_, c.airport, runwayHeadings_);
-      sampled.insert(c.airport);
+      surface = std::make_shared<AirportSurface>(airport, cache.source());
+    if (!sampled.contains(airport)) {
+      changed |= surface->sample(trafficMs_, airport, runwayHeadings_);
+      sampled.insert(airport);
     }
-    QList<CoordinationEntry> next;
-    if (archiveAvailable_)
-      for (const auto& association :
-           std::as_const(departureTimeline_->upcoming)) {
-        if (association.airport != c.airport &&
-            !(c.airport.startsWith('K') &&
-              c.airport.mid(1) == association.airport))
+    return *surface;
+  };
+  if (archiveAvailable_) {
+    const auto& plans = traffic_.flightPlans();
+    for (const auto& association :
+         std::as_const(departureTimeline_->upcoming)) {
+      auto e = association.entry;
+      QString owner = association.owner;
+      bool recorded = false, acquired = false;
+      for (auto it = plans.cbegin(); it != plans.cend(); ++it) {
+        if (it->plan.gufi != e.gufi) continue;
+        recorded = true;
+        if (!it->pending || !it->track.isEmpty() || it->plan.deleted ||
+            it->plan.suspended)
+          acquired = true;
+        if (!it->plan.cps.isEmpty()) owner = it->plan.cps;
+        e.identity = it.key() + '@' + QString::number(it->firstSeen);
+      }
+      if (acquired) continue;
+      const auto airport = airportKey(association.airport);
+      owner = departureOwner(owner);
+      // A pending plan can exist without a tower coordination channel.
+      // Require a matching ground identity already received by playback.
+      if (owner == tcp_ && !recorded && !e.acid.isEmpty()) {
+        const auto identified = surfaceFor(airport).identified(e, now);
+        if (identified) {
+          const auto key = "DEP/" + e.gufi;
+          auto& plan = pending[key];
+          plan.firstSeen =
+              std::max(*identified, e.triggerNs + kLeadNs - kPlanLeadNs) /
+              1000000;
+          if (const auto old = pendingDepartures_.constFind(key);
+              old != pendingDepartures_.cend() && old->firstSeen <= trafficMs_)
+            plan.firstSeen = old->firstSeen;
+          plan.plan.gufi = e.gufi;
+          plan.plan.acid = e.acid;
+          plan.plan.assignedBeacon = e.beacon;
+          plan.plan.type = "P";
+          plan.plan.origin = airport;
+          plan.plan.exitFix = e.fix;
+          plan.plan.ptdTime = association.proposedTime;
+          plan.plan.cps = owner;
+          e.identity = key + '@' + QString::number(plan.firstSeen);
+        }
+      }
+      if (now < e.triggerNs) continue;
+      // TI 6191.409 §5.2.3: send to the pending owner, not every receiver.
+      for (auto it = coordination_.cbegin(); it != coordination_.cend(); ++it) {
+        if (airport != it->airport) continue;
+        const auto receiver = owner.isEmpty() && it->receivers.size() == 1
+                                  ? *it->receivers.cbegin()
+                                  : owner;
+        if (!it->sender && receiver != tcp_) continue;
+        if (it->sender && !it->receivers.isEmpty() &&
+            !it->receivers.contains(receiver))
           continue;
-        auto e = association.entry;
-        for (const auto& roll : std::as_const(surface->departures)) {
+        auto message = e;
+        for (const auto& roll : surfaceFor(airport).departures) {
           if (roll.gufi != e.gufi || roll.triggerNs > e.triggerNs + kLeadNs)
             continue;
-          if (e.acid.isEmpty()) e.acid = roll.acid;
-          if (e.beacon.isEmpty()) e.beacon = roll.beacon;
-          if (e.fix.isEmpty()) e.fix = roll.fix;
-          e.wake = roll.wake;
+          if (message.acid.isEmpty()) message.acid = roll.acid;
+          if (message.beacon.isEmpty()) message.beacon = roll.beacon;
+          if (message.fix.isEmpty()) message.fix = roll.fix;
+          message.wake = roll.wake;
           break;
         }
-        if (e.acid.isEmpty()) continue;
-        bool acquired = false;
-        const auto& plans = traffic_.flightPlans();
-        for (auto it = plans.cbegin(); it != plans.cend(); ++it) {
-          if (it->plan.gufi != e.gufi) continue;
-          if (!it->pending || !it->track.isEmpty() || it->plan.deleted)
-            acquired = true;
-          e.identity = it.key() + '@' + QString::number(it->firstSeen);
-        }
-        if (acquired) continue;
-        e.acknowledged = c.automatic;
-        for (const auto& previous : std::as_const(c.entries))
-          if (previous.gufi == e.gufi) e.acknowledged = previous.acknowledged;
-        next.append(e);
+        if (message.acid.isEmpty()) continue;
+        message.acknowledged = it->automatic;
+        for (const auto& previous : it->entries)
+          if (previous.gufi == e.gufi)
+            message.acknowledged = previous.acknowledged;
+        messages[it.key()].append(message);
       }
-    changed |= next.size() != c.entries.size() ||
-               !std::equal(next.cbegin(), next.cend(), c.entries.cbegin(),
+    }
+  }
+  for (auto it = coordination_.begin(); it != coordination_.end(); ++it) {
+    auto next = messages.take(it.key());
+    changed |= next.size() != it->entries.size() ||
+               !std::equal(next.cbegin(), next.cend(), it->entries.cbegin(),
                            [](const auto& a, const auto& b) {
                              return a.identity == b.identity;
                            });
-    c.entries = std::move(next);
+    it->entries = std::move(next);
   }
+  surfaces_.removeIf([&](auto it) { return !sampled.contains(it.key()); });
+  changed |= pending.keys() != pendingDepartures_.keys();
+  pendingDepartures_ = std::move(pending);
   return changed;
 }
 

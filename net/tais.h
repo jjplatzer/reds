@@ -41,7 +41,8 @@ class TaisCache final : public QObject {
   bool configured() const;
   const ArchiveSource& source() const { return source_; }
   // Call on selection and on playback ticks, including while paused.
-  void prepare(qint64 utcSecond, int lookbehindSeconds = 0);
+  void prepare(qint64 utcSecond, int lookbehindSeconds = 0,
+               int aheadSeconds = lookaheadSeconds);
   quint64 revision() const { return revision_; }
   bool availableAt(qint64 utcSecond) const;
   // Inspect only the windows already retained by prepare(). A null entry is
