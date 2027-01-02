@@ -53,7 +53,7 @@ std::vector<std::uint8_t> unpack(const std::filesystem::path& path) {
 }
 namespace detail {
 void valid(bool condition) {
-  if (!condition) throw std::runtime_error("invalid STARS bitmap bundle");
+  if (!condition) throw std::runtime_error("invalid bitmap bundle");
 }
 std::span<const std::uint8_t> Reader::bytes(std::size_t count) {
   valid(count <= data_.size());

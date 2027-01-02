@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'renderer/**'
+      - 'eram/**'
       - 'math/**'
       - 'CMakeLists.txt'
       - 'resources/bmp/**'
@@ -14,6 +15,7 @@ on:
   pull_request:
     paths:
       - 'renderer/**'
+      - 'eram/**'
       - 'math/**'
       - 'CMakeLists.txt'
       - 'resources/bmp/**'
