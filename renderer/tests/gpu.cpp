@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "../../eram/font.h"
 #include "../../stars/colors.h"
 #include "builders.h"
 #include "cursor.h"
@@ -247,6 +248,64 @@ void colorCost(SDL_GPUDevice* device, Gpu& gpu) {
   gpu.clearColorLut();
   SDL_ReleaseGPUTexture(device, dst);
 }
+void testEram(Gpu& gpu, Target& target) {
+  using stars::eram::Face;
+  struct Sample {
+    Face face;
+    const char* file;
+    unsigned first, last;
+  };
+  for (const auto& sample :
+       {Sample{Face::Text, "EramText.bin", 0, 8},
+        Sample{Face::Geomap, "EramGeomapSymbols.bin", 1, 4},
+        Sample{Face::Target, "EramTargetSymbols.bin", 1, 1},
+        Sample{Face::Position, "EramPositionSymbols.bin", 1, 1}}) {
+#ifdef ERAM_EMBEDDED_FONTS
+    auto font = stars::eram::loadFont(gpu, sample.face);
+#else
+    std::ifstream input(
+        std::filesystem::path(STARS_RESOURCES) / "bmp/eram" / sample.file,
+        std::ios::binary);
+    std::vector<std::uint8_t> data(std::istreambuf_iterator<char>(input), {});
+    stars::eram::BitmapFont font(gpu, sample.face, data);
+#endif
+    for (unsigned id = sample.first; id <= sample.last; ++id) {
+      const auto& f = font.size(id);
+      // Exercise every control-code symbol and each text atlas.
+      unsigned count = sample.face == Face::Text ? 1 : f.glyphCount;
+      for (unsigned code = 0; code < count; ++code) {
+        CmdBuffer cb;
+        cb.clearRGB({0, 0, 0});
+        cb.loadProjectionMatrix(screenOrtho(64, 64));
+        TextStyle green{{0, 1, 0, 1}};
+        if (sample.face == Face::Text)
+          font.drawText(cb, id, "42", {3, 5}, green);
+        else
+          font.drawSymbol(cb, id, code, {3, 5}, green);
+        auto image = target.draw(gpu, cb);
+        std::array<std::uint8_t, 4096> expected{};
+        unsigned pen = 3;
+        const auto mask = [&](unsigned c) {
+          const auto& g = f.glyphs.at(c);
+          for (unsigned y = 0; y < g.height; ++y)
+            for (unsigned x = 0; x < g.width; ++x)
+              expected.at((y + 5) * 64 + pen + x) =
+                  f.pixels.at(y * f.atlasWidth + g.x + x);
+          pen += g.advance;
+        };
+        if (sample.face == Face::Text) {
+          mask('4');
+          mask('2');
+        } else
+          mask(code);
+        for (int y = 0; y < 64; ++y)
+          for (int x = 0; x < 64; ++x)
+            pixel(image, x, y, {0, expected[y * 64 + x], 0, 255});
+      }
+    }
+  }
+  std::cout << "ERAM text and symbols verified across 15 atlases\n";
+}
 void test(SDL_GPUDevice* device) {
   Gpu gpu(device);
   Target target(device);
@@ -441,6 +500,7 @@ void test(SDL_GPUDevice* device) {
       throw std::runtime_error("STARS stipple mask mismatch: " +
                                std::to_string(mode));
   }
+  testEram(gpu, target);
   // Draw every exported font size through its actual packed atlas. Compare
   // screen pixels with the resource mask to catch UV/padding/offset mistakes.
   const std::filesystem::path resources = STARS_RESOURCES;

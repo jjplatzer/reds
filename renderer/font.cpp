@@ -122,28 +122,31 @@ void TextBuilder::addText(const FontSize& font, std::string_view text,
       y += font.lineHeight;
       continue;
     }
-    const auto* g = font.glyph(c);
-    if (!g) continue;
-    if (g->width && g->height) {
-      if (vertices.size() > std::numeric_limits<std::uint32_t>::max() - 4)
-        throw std::length_error("too much text geometry");
-      const float x0 = x + g->offsetX, y0 = y + g->offsetY, x1 = x0 + g->width,
-                  y1 = y0 + g->height;
-      const float invW = 1.f / font.atlasWidth, invH = 1.f / font.atlasHeight;
-      const float u0 = float(g->x) * invW, v0 = float(g->y) * invH;
-      const float u1 = float(g->x + g->width) * invW,
-                  v1 = float(g->y + g->height) * invH;
-      const auto base = static_cast<std::uint32_t>(vertices.size());
-      vertices.insert(vertices.end(),
-                      {{x0, y0, u0, v0, style.color, style.background},
-                       {x1, y0, u1, v0, style.color, style.background},
-                       {x1, y1, u1, v1, style.color, style.background},
-                       {x0, y1, u0, v1, style.color, style.background}});
-      indices.insert(indices.end(),
-                     {base, base + 1, base + 2, base, base + 2, base + 3});
-    }
-    x += g->advance;  // Last glyph advance is unused; measurement uses bitmap
-                      // width.
+    x += addGlyph(font, c, {x, y}, style);
   }
+}
+int TextBuilder::addGlyph(const FontSize& font, char32_t code,
+                          PointVertex origin, TextStyle style) {
+  const auto* g = font.glyph(code);
+  if (!g) return 0;
+  if (g->width && g->height) {
+    if (vertices.size() > std::numeric_limits<std::uint32_t>::max() - 4)
+      throw std::length_error("too much text geometry");
+    const float x0 = origin.x + g->offsetX, y0 = origin.y + g->offsetY,
+                x1 = x0 + g->width, y1 = y0 + g->height;
+    const float invW = 1.f / font.atlasWidth, invH = 1.f / font.atlasHeight;
+    const float u0 = float(g->x) * invW, v0 = float(g->y) * invH;
+    const float u1 = float(g->x + g->width) * invW,
+                v1 = float(g->y + g->height) * invH;
+    const auto base = static_cast<std::uint32_t>(vertices.size());
+    vertices.insert(vertices.end(),
+                    {{x0, y0, u0, v0, style.color, style.background},
+                     {x1, y0, u1, v0, style.color, style.background},
+                     {x1, y1, u1, v1, style.color, style.background},
+                     {x0, y1, u0, v1, style.color, style.background}});
+    indices.insert(indices.end(),
+                   {base, base + 1, base + 2, base, base + 2, base + 3});
+  }
+  return g->advance;
 }
 }  // namespace stars::renderer

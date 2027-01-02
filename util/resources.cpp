@@ -22,22 +22,26 @@ QString feedCataloguePath(QString directory) {
   return QStringLiteral(":/resources/meta/feeds.jsonl");
 }
 
-QByteArray readCompressedResource(const QString& path, qsizetype maximumSize) {
+QByteArray readResource(const QString& path) {
   static const bool initialized = [] {
     initializeResources();
     return true;
   }();
   (void)initialized;
+  QFile file(path);
+  if (!file.open(QIODevice::ReadOnly)) {
+    throw std::runtime_error((path + ": Cannot open resource").toStdString());
+  }
+  return file.readAll();
+}
+
+QByteArray readCompressedResource(const QString& path, qsizetype maximumSize) {
+  const auto compressed = readResource(path);
   const auto fail = [&path](const char* message) -> void {
     throw std::runtime_error(QStringLiteral("%1: %2")
                                  .arg(path, QString::fromUtf8(message))
                                  .toStdString());
   };
-  QFile file(path);
-  if (!file.open(QIODevice::ReadOnly)) {
-    fail("Cannot open resource");
-  }
-  const auto compressed = file.readAll();
   const auto size =
       ZSTD_getFrameContentSize(compressed.constData(), compressed.size());
   if (maximumSize <= 0 || size == ZSTD_CONTENTSIZE_ERROR ||
