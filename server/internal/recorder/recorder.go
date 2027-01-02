@@ -43,10 +43,11 @@ const (
 	ITWS
 	SMES
 	TDES
+	SFDPS
 )
 
 func (f Feed) prefix() string {
-	return [...]string{"TAIS", "ITWS", "SMES", "TDES"}[f]
+	return [...]string{"TAIS", "ITWS", "SMES", "TDES", "SFDPS"}[f]
 }
 
 type queue struct {
@@ -170,7 +171,7 @@ func (feed Feed) run(parent context.Context, args []string) error {
 	var drain bool
 	var err error
 	switch feed {
-	case SMES, TDES:
+	case SMES, TDES, SFDPS:
 		queues, drain, err = feed.nationalQueues(args)
 	case ITWS:
 		queues, drain, err = itwsQueue(args)

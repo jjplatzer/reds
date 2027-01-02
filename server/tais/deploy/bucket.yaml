@@ -37,6 +37,10 @@ Resources:
             Prefix: tdes/v1/
             Status: Enabled
             ExpirationInDays: !Ref RetentionDays
+          - Id: ExpireSfdps
+            Prefix: sfdps/v1/
+            Status: Enabled
+            ExpirationInDays: !Ref RetentionDays
 Outputs:
   ArchiveBucket:
     Value: !Ref Archive
