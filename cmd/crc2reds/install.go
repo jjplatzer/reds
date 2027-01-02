@@ -21,6 +21,7 @@ const suffix = ".json.zst"
 type pin struct {
 	Release string `json:"release"`
 	SHA     string `json:"sha256"`
+	Source  string `json:"sourceSha256,omitempty"`
 }
 type fetcher func(string, string, string) error
 
@@ -41,7 +42,7 @@ func manifest(path string) (map[string]pin, error) {
 		return nil, fmt.Errorf("empty manifest")
 	}
 	for id, p := range pins {
-		if !facilityID.MatchString(id) || !tagPattern.MatchString(p.Release) || !checksum.MatchString(p.SHA) {
+		if !facilityID.MatchString(id) || !tagPattern.MatchString(p.Release) || !checksum.MatchString(p.SHA) || (p.Source != "" && !checksum.MatchString(p.Source)) {
 			return nil, fmt.Errorf("invalid manifest entry %q", id)
 		}
 	}
@@ -209,7 +210,7 @@ func installCommand(args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return fmt.Errorf("usage: crc2stars install [-cache DIR] MANIFEST DESTINATION")
+		return fmt.Errorf("usage: crc2reds install [-cache DIR] MANIFEST DESTINATION")
 	}
 	if *cache == "" {
 		home, err := os.UserHomeDir()

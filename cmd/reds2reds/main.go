@@ -1,4 +1,4 @@
-// reds2stars converts REDS' STARS bitmaps and CA zones into playback resources.
+// reds2reds converts REDS' STARS bitmaps and CA zones into playback resources.
 package main
 
 import (
@@ -25,7 +25,7 @@ func main() {
 		if errors.Is(err, flag.ErrHelp) {
 			return
 		}
-		fmt.Fprintln(os.Stderr, "reds2stars:", err)
+		fmt.Fprintln(os.Stderr, "reds2reds:", err)
 		os.Exit(1)
 	}
 }
@@ -38,12 +38,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if command != "all" && command != "fonts" && command != "cursors" && command != "cazones" {
 		return fmt.Errorf("unknown command %q; expected all, fonts, cursors or cazones", command)
 	}
-	fs := flag.NewFlagSet("reds2stars", flag.ContinueOnError)
+	fs := flag.NewFlagSet("reds2reds", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	in := fs.String("in", "../reds", "REDS repository root")
 	out := fs.String("out", "resources", "output root; writes bmp/, cur/ or geo/ beneath it")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: reds2stars [all|fonts|cursors|cazones] [-in ../reds] [-out resources]")
+		fmt.Fprintln(stderr, "Usage: reds2reds [all|fonts|cursors|cazones] [-in ../reds] [-out resources]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -98,7 +98,7 @@ func writeAtomic(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(path), ".reds2stars-*")
+	f, err := os.CreateTemp(filepath.Dir(path), ".reds2reds-*")
 	if err != nil {
 		return err
 	}

@@ -1,4 +1,4 @@
-// cifp2stars preserves the FAA FAACIFP18 file as a single Zstandard resource.
+// cifp2reds preserves the FAA FAACIFP18 file as a single Zstandard resource.
 package main
 
 import (
@@ -162,7 +162,7 @@ func extract(raw []byte) ([]byte, result, error) {
 }
 
 func run(args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("cifp2stars", flag.ContinueOnError)
+	fs := flag.NewFlagSet("cifp2reds", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	in := fs.String("in", "current", "current, a CIFP ZIP URL, or local ZIP path")
 	out := fs.String("out", "resources/cfp/cifp.zst", "output resource")
@@ -240,7 +240,7 @@ func main() {
 		if errors.Is(err, flag.ErrHelp) {
 			return
 		}
-		fmt.Fprintln(os.Stderr, "cifp2stars:", err)
+		fmt.Fprintln(os.Stderr, "cifp2reds:", err)
 		os.Exit(1)
 	}
 }

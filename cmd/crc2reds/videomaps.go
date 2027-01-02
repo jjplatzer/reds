@@ -162,21 +162,9 @@ func encodeBundle(root string, f tracon) ([]byte, int, error) {
 		if category != "A" && category != "B" {
 			return nil, 0, fmt.Errorf("video map %s: unknown brightness category %q", id, category)
 		}
-		path := filepath.Join(root, "VideoMaps", f.ARTCC, id+".geojson")
-		raw, err := readJSON(path)
+		raw, err := readGeometry(root, f.ARTCC, id)
 		if err != nil {
 			return nil, 0, err
-		}
-		var header struct {
-			Type     string          `json:"type"`
-			Features json.RawMessage `json:"features"`
-		}
-		if err := json.Unmarshal(raw, &header); err != nil {
-			return nil, 0, fmt.Errorf("decode GeoJSON %s: %w", path, err)
-		}
-		features := bytes.TrimSpace(header.Features)
-		if header.Type != "FeatureCollection" || len(features) == 0 || features[0] != '[' {
-			return nil, 0, fmt.Errorf("%s: expected GeoJSON FeatureCollection with a features array", path)
 		}
 		bundle.VideoMaps = append(bundle.VideoMaps, videoMap{
 			ID: id, Name: meta.Name, ShortName: meta.ShortName, STARSID: meta.STARSID,
@@ -208,4 +196,24 @@ func safeID(id string) bool {
 		}
 	}
 	return id[0] != '-'
+}
+
+func readGeometry(root, center, id string) (json.RawMessage, error) {
+	path := filepath.Join(root, "VideoMaps", center, id+".geojson")
+	raw, err := readJSON(path)
+	if err != nil {
+		return nil, err
+	}
+	var header struct {
+		Type     string          `json:"type"`
+		Features json.RawMessage `json:"features"`
+	}
+	if err := json.Unmarshal(raw, &header); err != nil {
+		return nil, fmt.Errorf("decode GeoJSON %s: %w", path, err)
+	}
+	features := bytes.TrimSpace(header.Features)
+	if header.Type != "FeatureCollection" || len(features) == 0 || features[0] != '[' {
+		return nil, fmt.Errorf("%s: expected GeoJSON FeatureCollection with a features array", path)
+	}
+	return raw, nil
 }

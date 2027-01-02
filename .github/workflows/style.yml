@@ -37,7 +37,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/reds/videomaps
-          key: videomaps-${{ hashFiles('resources/videomaps.json', 'stars/tests/reference/videomaps.json') }}
+          key: videomaps-${{ hashFiles('resources/videomaps.json', 'resources/eram.json', 'stars/tests/reference/videomaps.json') }}
           restore-keys: videomaps-
 
       - name: Generate compilation database and build generated headers

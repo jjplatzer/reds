@@ -72,16 +72,16 @@ repository root.
 
 ```sh
 mkdir -p build
-go test -race -tags libtiff ./cmd/dem2stars
-go build -tags libtiff -o build/dem2stars ./cmd/dem2stars
-build/dem2stars n39w078 n34w085
+go test -race -tags libtiff ./cmd/dem2reds
+go build -tags libtiff -o build/dem2reds ./cmd/dem2reds
+build/dem2reds n39w078 n34w085
 ```
 
 The ID denotes the northwest corner. For example, n39w078 covers
 [38,39) degrees north and [-78,-77) degrees east. The compiler fetches
 only requested files from the [USGS National Map](https://prd-tnm.s3.amazonaws.com/index.html?prefix=StagedProducts/Elevation/1/TIFF/current/).
 Provide more IDs to expand coverage. For a regional list with one ID per
-line use `xargs -P 2 -n 1 build/dem2stars < tiles.txt` with distinct IDs.
+line use `xargs -P 2 -n 1 build/dem2reds < tiles.txt` with distinct IDs.
 Each worker processes one source at a time with a 100 MiB download cap.
 A missing source, malformed raster or checksum mismatch fails that invocation.
 
@@ -121,11 +121,11 @@ of downloads on a first run and several GB of compressed output. Use a
 dedicated output directory if the default filesystem is short on space.
 
 ```sh
-build/dem2stars -conus
-build/dem2stars -verify
+build/dem2reds -conus
+build/dem2reds -verify
 ```
 
-The embedded [CONUS inventory](../cmd/dem2stars/conus.txt) covers the 48
+The embedded [CONUS inventory](../cmd/dem2reds/conus.txt) covers the 48
 contiguous states and DC, excluding Alaska, Hawaii and territories.
 The 949 IDs are the one-degree cells intersecting the
 [2024 Census state polygons at 1:500,000](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip)
@@ -159,13 +159,13 @@ limited to regional batches to avoid multi-GB CI artifacts.
 
 ## Building release packages
 
-After `build/dem2stars -verify` succeeds, generate the packages and
+After `build/dem2reds -verify` succeeds, generate the packages and
 manifest from the same verified directory. Keep the published version
 immutable. Use a new version and matching application manifest for updates.
 
 ```sh
 mkdir -p build/terrain-v1
-build/dem2stars -pack build/terrain-v1 > build/terrain-v1/SHA256SUMS
+build/dem2reds -pack build/terrain-v1 > build/terrain-v1/SHA256SUMS
 awk '{print $2"  "$3}' resources/terrain/v1/3/sources/*.sha256 > build/terrain-v1/SOURCES.sha256
 (cd build/terrain-v1 && shasum -a 256 -c SHA256SUMS)
 ```
@@ -206,7 +206,7 @@ in n42w079), all three values are -32768.
 ## Resolution comparison
 
 ```sh
-build/dem2stars -out build/compare -compare n39w078 n34w085 n40w106 n26w081
+build/dem2reds -out build/compare -compare n39w078 n34w085 n40w106 n26w081
 ```
 
 Across 51,840,000 source samples in four areas including mountains and

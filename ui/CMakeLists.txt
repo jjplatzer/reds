@@ -107,6 +107,17 @@ add_custom_target(stars_maps
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     VERBATIM
 )
+# The first CRC data update introduces the ERAM manifest. Detect it in
+# existing build trees as well as clean checkouts.
+file(GLOB eram_manifest CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/resources/eram.json")
+if(eram_manifest)
+    add_custom_target(eram_maps
+        COMMAND ${stars_map_install} "${eram_manifest}" "${stars_resource_dir}/eram"
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        VERBATIM
+    )
+    add_dependencies(stars_maps eram_maps)
+endif()
 add_dependencies(stars stars_maps)
 
 if(BUILD_TESTING)

@@ -25,7 +25,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Test data tools
-        run: go test ./cmd/callsigns ./cmd/crc2stars ./cmd/reds2stars ./cmd/cifp2stars/benchmark/run ./stars/tests/generate ./net/tests/s3 ./net/tests/holdout ./net/tests/playback ./net/tests/continuity
+        run: go test ./cmd/callsigns ./cmd/crc2reds ./cmd/reds2reds ./cmd/cifp2reds/benchmark/run ./stars/tests/generate ./net/tests/s3 ./net/tests/holdout ./net/tests/playback ./net/tests/continuity
       - name: Test keyboard tools and USB framing
         run: go -C keyboard/tools test ./...
       - uses: jurplel/install-qt-action@v4
@@ -38,7 +38,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/reds/videomaps
-          key: videomaps-${{ hashFiles('resources/videomaps.json', 'stars/tests/reference/videomaps.json') }}
+          key: videomaps-${{ hashFiles('resources/videomaps.json', 'resources/eram.json', 'stars/tests/reference/videomaps.json') }}
           restore-keys: videomaps-
 
       - name: Build the release application

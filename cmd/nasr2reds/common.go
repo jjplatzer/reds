@@ -46,7 +46,7 @@ func fetch(client *http.Client, address string, limit int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "stars-nasr2stars/1")
+	req.Header.Set("User-Agent", "stars-nasr2reds/1")
 	// FAA downloads can intermittently return 503. GET is idempotent; retry
 	// transport failures, rate limits and server failures with bounded waits.
 	for attempt := 0; attempt < 3; attempt++ {
@@ -244,7 +244,7 @@ func writeIfChanged(name string, data []byte) (bool, error) {
 	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 		return false, err
 	}
-	f, err := os.CreateTemp(filepath.Dir(name), ".nasr2stars-*")
+	f, err := os.CreateTemp(filepath.Dir(name), ".nasr2reds-*")
 	if err != nil {
 		return false, err
 	}

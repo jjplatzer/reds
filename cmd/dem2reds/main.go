@@ -129,7 +129,7 @@ func run() error {
 		return country(*cache, *out, *verify)
 	}
 	if flag.NArg() == 0 || (*step != 1 && *step != 3 && *step != 6) {
-		return fmt.Errorf("usage: dem2stars [-seconds 1|3|6] [-compare] n39w078 ...")
+		return fmt.Errorf("usage: dem2reds [-seconds 1|3|6] [-compare] n39w078 ...")
 	}
 	var tiles []tile
 	for _, name := range flag.Args() {

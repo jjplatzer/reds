@@ -18,7 +18,7 @@ func TestReleaseCache(t *testing.T) {
 	target := filepath.Join(out, "N90"+suffix)
 	sha := fmt.Sprintf("%x", sha256.Sum256([]byte("fixture")))
 	set := func(id, tag, sum string) {
-		b, err := json.Marshal(map[string]pin{id: {tag, sum}})
+		b, err := json.Marshal(map[string]pin{id: {Release: tag, SHA: sum}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -92,8 +92,19 @@ func TestUpdate(t *testing.T) {
 		switch url {
 		case "https://configuration.vnas.vatsim.net/":
 			return writeAtomic(path, []byte(`{"dataApiBaseUrl":"https://data","videoMapBaseUrl":"https://maps"}`))
-		case "https://data/artccs/ZNY":
-			src = "ARTCCs/ZNY.json"
+		case "https://data/artccs":
+			raw, err := readJSON(filepath.Join(crc, "ARTCCs/ZNY.json"))
+			if err != nil {
+				return err
+			}
+			zny := strings.Replace(string(raw), `{"facility":{`, `{"id":"ZNY","facility":{"eramConfiguration":{"geoMaps":[]},`, 1)
+			// This center is absent from the STARS facility manifest.
+			const zla = `{"id":"ZLA","facility":{"id":"ZLA","eramConfiguration":{
+                "geoMaps":[{"name":"WEST","videoMapIds":["LA1"]}]}},
+                "videoMaps":[{"id":"LA1","lastUpdatedAt":"now"}]}`
+			return writeAtomic(path, []byte("["+zny+","+zla+"]"))
+		case "https://maps/ZLA/LA1.geojson":
+			return writeAtomic(path, []byte(testGeoJSON))
 		default:
 			src = "VideoMaps/" + strings.TrimPrefix(url, "https://maps/")
 		}
@@ -131,8 +142,26 @@ func TestUpdate(t *testing.T) {
 	if sha, err := digest(filepath.Join(work, "assets/N90"+suffix)); err != nil || sha != pins["N90"].SHA {
 		t.Fatal("incorrect pin")
 	}
+	eramPath := filepath.Join(root, "eram.json")
+	eramData, err := os.ReadFile(filepath.Join(work, "eram.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	putFile(t, eramPath, eramData)
+	ep, err := manifest(eramPath)
+	if err != nil || len(ep) != 2 || ep["ZLA"].Source == "" {
+		t.Fatal(ep, err)
+	}
+	if sum, err := digest(filepath.Join(work, "assets/ZLA"+suffix)); err != nil || sum != ep["ZLA"].SHA {
+		t.Fatal("missing standalone ARTCC asset")
+	}
 	again := filepath.Join(root, "second")
-	if err := update(root, again, "videomaps-second", get); err != nil {
+	if err := update(root, again, "videomaps-second", func(url, path, sha string) error {
+		if strings.Contains(url, "/ZLA/") {
+			return io.ErrUnexpectedEOF
+		}
+		return get(url, path, sha)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{"assets", "config"} {

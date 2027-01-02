@@ -39,7 +39,7 @@ func run(args []string) error {
 	overlay := map[string]string{}
 	template, test, file := "mapref", "TestMapReference", "mapreference_test.go"
 	if args[0] == "maps" {
-		cmd := exec.Command("go", "run", "./cmd/crc2stars", "install", "stars/tests/reference/videomaps.json", filepath.Join(work, "resources/videomaps"))
+		cmd := exec.Command("go", "run", "./cmd/crc2reds", "install", "stars/tests/reference/videomaps.json", filepath.Join(work, "resources/videomaps"))
 		cmd.Stderr = os.Stderr
 		if err = cmd.Run(); err != nil {
 			return err

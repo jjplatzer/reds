@@ -156,9 +156,13 @@ func prepare(root, work, tag string, get fetcher) error {
 	if err = json.Unmarshal(raw, &urls); err != nil {
 		return err
 	}
-	for _, center := range slices.Sorted(maps.Keys(artccs)) {
-		if err = get(urls.DataAPIBaseURL+"/artccs/"+center, filepath.Join(centers, center+".json"), ""); err != nil {
-			return err
+	catalog, err := fetchCenters(urls.DataAPIBaseURL, centers, get)
+	if err != nil {
+		return err
+	}
+	for id := range artccs {
+		if !catalog[id] {
+			return fmt.Errorf("missing ARTCC %s", id)
 		}
 	}
 	ids := slices.Sorted(maps.Keys(pins))
@@ -197,20 +201,35 @@ func prepare(root, work, tag string, get fetcher) error {
 		if !artccs[center] {
 			return fmt.Errorf("unknown ARTCC for %s", id)
 		}
-		dir := filepath.Join(crc, "VideoMaps", center)
-		if err = os.MkdirAll(dir, 0755); err != nil {
-			return err
-		}
 		for _, item := range next["videoMaps"].([]any) {
-			file := item.(object)["id"].(string) + ".geojson"
-			jobs[filepath.Join(dir, file)] = urls.VideoMapBaseURL + "/" + center + "/" + file
+			if err := queueLayer(jobs, urls.VideoMapBaseURL, crc, center, item.(object)["id"].(string)); err != nil {
+				return err
+			}
+		}
+	}
+	eramPins, eramChanged, err := planERAM(root, crc, urls.VideoMapBaseURL, catalog, jobs)
+	if err != nil {
+		return err
+	}
+	for id := range eramPins {
+		if _, ok := pins[id]; ok {
+			return fmt.Errorf("duplicate asset name %s", id)
 		}
 	}
 	if err = parallel(jobs, func(path, url string) error { return get(url, path, "") }); err != nil {
 		return err
 	}
+	if err := stageBundles(work, tag, "videomaps", pins, changed); err != nil {
+		return err
+	}
+	return stageBundles(work, tag, "eram", eramPins, eramChanged)
+}
+
+func stageBundles(work, tag, product string, pins map[string]pin, changed []string) error {
+	crc := filepath.Join(work, "CRC")
+	assets := filepath.Join(work, "assets")
 	if len(changed) > 0 {
-		if err = convert(crc, assets, "videomaps", changed, io.Discard); err != nil {
+		if err := convert(crc, assets, product, changed, io.Discard); err != nil {
 			return err
 		}
 	}
@@ -225,12 +244,95 @@ func prepare(root, work, tag string, get fetcher) error {
 				return err
 			}
 		} else {
-			pins[id] = pin{tag, sha}
+			entry := pins[id]
+			entry.Release, entry.SHA = tag, sha
+			pins[id] = entry
 		}
 	}
 	data, err := json.MarshalIndent(pins, "", "  ")
 	if err != nil {
 		return err
 	}
-	return writeAtomic(filepath.Join(work, "videomaps.json"), append(data, '\n'))
+	return writeAtomic(filepath.Join(work, product+".json"), append(data, '\n'))
+}
+
+// CRC's collection endpoint returns complete ARTCC records, including
+// centers with no terminal facilities in our STARS manifest.
+func fetchCenters(base, dir string, get fetcher) (map[string]bool, error) {
+	path := filepath.Join(filepath.Dir(dir), "centers.json")
+	if err := get(base+"/artccs", path, ""); err != nil {
+		return nil, err
+	}
+	data, err := readJSON(path)
+	if err != nil {
+		return nil, err
+	}
+	var records []json.RawMessage
+	if err = json.Unmarshal(data, &records); err != nil {
+		return nil, err
+	}
+	found := map[string]bool{}
+	for _, raw := range records {
+		var center struct{ ID string }
+		if err = json.Unmarshal(raw, &center); err != nil {
+			return nil, err
+		}
+		id := center.ID
+		if !facilityID.MatchString(id) || found[id] {
+			return nil, fmt.Errorf("invalid or duplicate ARTCC %q", id)
+		}
+		found[id] = true
+		if err = writeAtomic(filepath.Join(dir, id+".json"), raw); err != nil {
+			return nil, err
+		}
+	}
+	return found, nil
+}
+
+func queueLayer(jobs map[string]string, base, crc, center, id string) error {
+	dir := filepath.Join(crc, "VideoMaps", center)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	file := id + ".geojson"
+	jobs[filepath.Join(dir, file)] = base + "/" + center + "/" + file
+	return nil
+}
+
+func planERAM(root, crc, base string, centers map[string]bool, jobs map[string]string) (map[string]pin, []string, error) {
+	pins, err := manifest(filepath.Join(root, "eram.json"))
+	if os.IsNotExist(err) {
+		pins = map[string]pin{}
+	} else if err != nil {
+		return nil, nil, err
+	}
+	for id := range pins {
+		if !centers[id] {
+			return nil, nil, fmt.Errorf("missing previously published ARTCC %s", id)
+		}
+	}
+	var changed []string
+	for _, id := range slices.Sorted(maps.Keys(centers)) {
+		b, err := readERAM(crc, id)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", id, err)
+		}
+		hash, err := b.sourceHash()
+		if err != nil {
+			return nil, nil, err
+		}
+		entry := pins[id]
+		if hash != "" && hash == entry.Source {
+			continue
+		}
+		entry.Source = hash
+		pins[id] = entry
+		changed = append(changed, id)
+		for _, m := range b.VideoMaps {
+			if err := queueLayer(jobs, base, crc, id, m.ID); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
+	return pins, changed, nil
 }

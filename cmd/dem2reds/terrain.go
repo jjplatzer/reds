@@ -1,6 +1,6 @@
 //go:build libtiff
 
-// Command dem2stars compiles USGS 1 arc-second 3DEP tiles for offline use.
+// Command dem2reds compiles USGS 1 arc-second 3DEP tiles for offline use.
 package main
 
 import (
