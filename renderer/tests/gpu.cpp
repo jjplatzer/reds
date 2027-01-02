@@ -445,8 +445,8 @@ void test(SDL_GPUDevice* device) {
   // screen pixels with the resource mask to catch UV/padding/offset mistakes.
   const std::filesystem::path resources = STARS_RESOURCES;
   for (auto name : {"a", "b", "oa", "ob"}) {
-    auto font =
-        Font::load(resources / "bmp" / (std::string(name) + ".bin.zst"));
+    auto font = Font::load(resources / "bmp" / "stars" /
+                           (std::string(name) + ".bin.zst"));
     for (auto& f : font.sizes) {
       auto atlas = gpu.texture(f.atlasWidth, f.atlasHeight,
                                SDL_GPU_TEXTUREFORMAT_R8_UNORM, f.pixels);
@@ -589,10 +589,10 @@ void test(SDL_GPUDevice* device) {
   pixel(image, 32, 40, {0, 255, 0, 64}, 1);
   // Black outline behind the foreground uses each atlas' independent offsets.
   for (auto name : {"a", "b"}) {
-    auto foreground =
-        Font::load(resources / "bmp" / (std::string(name) + ".bin.zst"));
-    auto outline =
-        Font::load(resources / "bmp" / (std::string("o") + name + ".bin.zst"));
+    auto foreground = Font::load(resources / "bmp" / "stars" /
+                                 (std::string(name) + ".bin.zst"));
+    auto outline = Font::load(resources / "bmp" / "stars" /
+                              (std::string("o") + name + ".bin.zst"));
     for (unsigned size = 0; size < 6; ++size) {
       auto& fg = foreground.sizes[size];
       auto& bg = outline.sizes[size];

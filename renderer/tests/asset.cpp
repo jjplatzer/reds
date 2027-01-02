@@ -30,7 +30,8 @@ int main() {
     constexpr unsigned heights[2][6] = {{9, 14, 17, 20, 21, 23},
                                         {11, 12, 15, 16, 18, 19}};
     for (auto name : {"a", "b", "oa", "ob"}) {
-      auto font = Font::load(root / "bmp" / (std::string(name) + ".bin.zst"));
+      auto font =
+          Font::load(root / "bmp" / "stars" / (std::string(name) + ".bin.zst"));
       for (unsigned i = 0; i < 6; ++i) {
         auto& f = font.sizes[i];
         check(f.height == heights[std::string(name).back() == 'b'][i] &&
@@ -62,7 +63,7 @@ int main() {
         close(b.vertices[0].v, float(zero->y) / f.atlasHeight);
       }
     }
-    auto raw = unpack(root / "bmp/a.bin.zst");
+    auto raw = unpack(root / "bmp/stars/a.bin.zst");
     for (auto cut :
          {std::size_t(0), std::size_t(15), std::size_t(51), raw.size() - 1})
       rejects([&] { Font::parse(std::span(raw).first(cut)); });

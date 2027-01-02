@@ -127,7 +127,7 @@ func fontFiles(root string) ([]outputFile, error) {
 			}
 			atlases = append(atlases, a)
 		}
-		outputs = append(outputs, outputFile{filepath.Join("bmp", set.file+".bin.zst"), encodeFonts(atlases), "6 font sizes"})
+		outputs = append(outputs, outputFile{filepath.Join("bmp", "stars", set.file+".bin.zst"), encodeFonts(atlases), "6 font sizes"})
 	}
 	return outputs, nil
 }

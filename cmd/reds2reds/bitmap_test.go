@@ -81,7 +81,7 @@ func TestExportFormatAndPixels(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"a", "b", "oa", "ob"} {
-		data := readBundle(t, filepath.Join(out, "bmp", name+".bin.zst"))
+		data := readBundle(t, filepath.Join(out, "bmp", "stars", name+".bin.zst"))
 		if string(data[:8]) != "STBMFONT" || u32(data, 8) != 1 || u32(data, 12) != 6 {
 			t.Fatal("wrong font header")
 		}
@@ -152,14 +152,14 @@ func TestExportFormatAndPixels(t *testing.T) {
 			t.Fatal("unexpected trailing cursor data")
 		}
 	}
-	before, err := os.ReadFile(filepath.Join(out, "bmp", "a.bin.zst"))
+	before, err := os.ReadFile(filepath.Join(out, "bmp", "stars", "a.bin.zst"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := run(args, io.Discard, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	after, err := os.ReadFile(filepath.Join(out, "bmp", "a.bin.zst"))
+	after, err := os.ReadFile(filepath.Join(out, "bmp", "stars", "a.bin.zst"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestCommandsAndFailurePreserveOutputs(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(out, "cur")); !os.IsNotExist(err) {
 		t.Fatal("fonts command wrote cursors")
 	}
-	target := filepath.Join(out, "bmp", "a.bin.zst")
+	target := filepath.Join(out, "bmp", "stars", "a.bin.zst")
 	before, _ := os.ReadFile(target)
 	// Failure in cursor validation must not replace an existing font bundle.
 	testFile(t, filepath.Join(root, "stars", "assets", "cursors.go"), "package assets\nvar StarsCursors = map[string]*renderer.CursorBitmap{}")
