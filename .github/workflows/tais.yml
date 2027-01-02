@@ -24,6 +24,17 @@ on:
 permissions:
   contents: read
 jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ocaml-nox ocaml-dune libxmlm-ocaml-dev libbase64-ocaml-dev libyojson-ocaml-dev libptime-ocaml-dev
+          dune build --root server/sfdps/replay replay.exe
+          dune runtest --root server/sfdps/replay
   ubuntu:
     runs-on: ubuntu-24.04
     timeout-minutes: 12

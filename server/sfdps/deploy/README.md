@@ -69,3 +69,34 @@ Each row preserves the XML payload, receipt time, selected FDPS properties
 and writer sequence. The queue field identifies the product. Facility is
 the source center. Consumers must account for both track cadences and
 authority flags. Treat the archive as private flight data.
+
+## Reconstruct a center from archived FIXM
+
+The optional OCaml command runs offline. The Go recorder writes the archive
+independently. From the repository root, install zstd and use an OCaml 4.14
+or newer switch with the following packages.
+
+```sh
+opam install dune xmlm base64 yojson ptime
+dune runtest --root server/sfdps/replay
+dune build --root server/sfdps/replay replay.exe
+zstd -dc part1.jsonl.zst part2.jsonl.zst |
+  server/sfdps/replay/_build/default/replay.exe ZLA > /private/path/zla.jsonl
+```
+
+Supply one bounded session in receipt order. Merge overlapping parts by
+receipt time before replay. The process retains state per center and GUFI
+for the session. It emits JSONL snapshots on supported updates. Use
+`receivedAt` for availability, `at` for the event timestamp and
+`position.at` for the last known position. A position can be older than
+the event. No interpolation or automatic track expiry is applied.
+
+Track updates (TH) include location, altitude, speed and controlling unit.
+Repeated or older position timestamps are ignored. Handoffs (OH) keep the
+pending receiver separate from the current controller. The tool also
+handles interim altitude (LH), flight plan route text (FH, AH, HU), track
+drops (RH), cancellations (CL) and arrivals (HV). Both authority classes
+are retained with the original event flag. The tool represents the selected
+center's view. It skips records without a GUFI, source, matching center or
+timestamp and does not infer sector staffing or merge AIXM configuration.
+Keep output under the same access controls as the source archive.
