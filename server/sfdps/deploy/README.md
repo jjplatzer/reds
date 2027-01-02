@@ -4,6 +4,10 @@ One Solace session reads the Flight FIXM and Airspace AIXM queues. Use
 separate durable subscriptions and one active consumer per queue. The ZLA
 pilot uses ZLA as the flight source and all centers for airspace.
 
+Enable the optional En Route General Message Publication queue with
+`SFDPS_ERGMP_QUEUE`. It carries GH, HE, HO, HS and UI messages under
+NAS-JMSDD-4309-001 Rev G §5.3.4. Expect long quiet intervals.
+
 For nationwide altimeter data, add a Simple XML En Route Airspace Data
 Publication subscription with HA and DBRTAI together. See NAS-JMSDD-4309-001
 Rev G §§5.3.2.4 and 5.3.2.6. AIXM omits these products. Multiple centers
@@ -29,6 +33,7 @@ SFDPS_JMS_URL=tcps://ems4.swim.faa.gov:55443
 SFDPS_VPN=FDPS
 SFDPS_FIXM_QUEUE=<flight FIXM queue>
 SFDPS_AIXM_QUEUE=<airspace AIXM queue>
+# SFDPS_ERGMP_QUEUE=<optional general messages queue>
 # SFDPS_ERADP_QUEUE=<optional airspace Simple XML queue>
 SCDS_USERNAME=<username>
 SCDS_PASSWORD=<password>
@@ -52,7 +57,7 @@ replacing the binary or configuration.
 
 ## Read the archive
 
-Keys use `sfdps/v1/<FIXM|AIXM|ERADP>/YYYY/MM/DD/HH/HHMM-<uuid>.jsonl.zst`
+Keys use `sfdps/v1/<FIXM|AIXM|ERADP|ERGMP>/YYYY/MM/DD/HH/HHMM-<uuid>.jsonl.zst`
 by UTC receipt time. Read every part of each five-minute window, including
 splits at 512 MiB and restarts. The zstd skippable index follows the SMES
 layout. Fetch bytes 0–4095 and read the little-endian uint32 payload size

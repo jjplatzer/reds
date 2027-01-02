@@ -27,15 +27,19 @@ func (feed Feed) nationalQueues(args []string) ([]*queue, bool, error) {
 	streams := []string{"DE"}
 	if feed == SFDPS {
 		streams = []string{"FIXM", "AIXM"}
-		// Drain an existing altimeter spool even after the queue is disabled.
-		if drain {
-			if _, err := os.Stat(filepath.Join(base, "ERADP")); err == nil {
-				streams = append(streams, "ERADP")
-			} else if !os.IsNotExist(err) {
-				return nil, false, err
+		// Drain existing spools even after optional queues are disabled.
+		for _, stream := range []string{"ERADP", "ERGMP"} {
+			enabled := os.Getenv("SFDPS_"+stream+"_QUEUE") != ""
+			if drain {
+				_, err := os.Stat(filepath.Join(base, stream))
+				if err != nil && !os.IsNotExist(err) {
+					return nil, false, err
+				}
+				enabled = err == nil
 			}
-		} else if os.Getenv("SFDPS_ERADP_QUEUE") != "" {
-			streams = append(streams, "ERADP")
+			if enabled {
+				streams = append(streams, stream)
+			}
 		}
 	} else if feed == SMES {
 		streams = []string{"AT", "SE"}

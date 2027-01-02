@@ -7,8 +7,13 @@ import (
 	"solace.dev/go/messaging/pkg/solace/message/sdt"
 )
 
-// JMSDD 4309-001 Rev G tables 5-1 and 5-2. HA and DBRTAI require ERADP.
-var sfdpsTypes = map[string]string{"FIXM": "FlightFIXM", "AIXM": "AirspaceAIXM", "ERADP": "ERADP"}
+// JMSDD 4309-001 Rev G tables 5-1, 5-2 and 5-4. HA and DBRTAI require ERADP.
+var sfdpsTypes = map[string]string{
+	"FIXM":  "FlightFIXM",
+	"AIXM":  "AirspaceAIXM",
+	"ERADP": "ERADP",
+	"ERGMP": "ERGMP",
+}
 
 func (q *queue) recordSFDPS(d *delivery, h sdt.Map) error {
 	typ, _ := h["FDPS_DataType"].(string)
