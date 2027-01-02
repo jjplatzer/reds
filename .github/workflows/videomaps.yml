@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Test converter and stage CRC update
+      - name: Test converter and stage STARS and all ERAM centers
         run: |
           go test ./cmd/crc2stars
           go run ./cmd/crc2stars update "$RUNNER_TEMP/maps" "$TAG"
@@ -41,9 +41,10 @@ jobs:
           work="$RUNNER_TEMP/maps"
           assets=("$work"/assets/*.json.zst)
           configs=("$work"/config/*.json.zst)
-          cp "$work/videomaps.json" resources/videomaps.json
+          cp "$work/videomaps.json" "$work/eram.json" resources/
+          echo "ERAM centers: $(jq length "$work/eram.json")" >> "$GITHUB_STEP_SUMMARY"
           if (( ${#configs[@]} )); then cp "${configs[@]}" resources/config/; fi
-          git add resources/videomaps.json resources/config
+          git add resources/videomaps.json resources/eram.json resources/config
           if git diff --cached --quiet; then exit 0; fi
 
           existing=$(gh pr list --base "$BASE" --state open --json headRefName --jq '.[] | select(.headRefName | startswith("data/videomaps-")) | .headRefName')
@@ -53,7 +54,7 @@ jobs:
           fi
           if (( ${#assets[@]} )); then
             gh release create "$TAG" "${assets[@]}" --target "$GITHUB_SHA" --latest=false \
-              --title "CRC video maps ($TAG)" --notes "Changed per-facility STARS video map bundles."
+              --title "CRC video maps ($TAG)" --notes "Changed STARS facility and ERAM center map bundles."
           fi
           branch="data/$TAG"
           git switch -c "$branch"
@@ -61,6 +62,6 @@ jobs:
             commit -m 'chore(data): refresh CRC video maps'
           git push origin "$branch"
           gh pr create --base "$BASE" --head "$branch" --title 'chore(data): refresh CRC video maps' \
-            --body "Updates CRC map references and geometry. Changed bundles: ${#assets[@]}. Updated configurations: ${#configs[@]}."
+            --body "Updates STARS and ERAM map references and geometry. Changed bundles: ${#assets[@]}. Updated configurations: ${#configs[@]}."
           # PRs opened with GITHUB_TOKEN need an explicit build dispatch.
           gh workflow run build.yml --ref "$branch"

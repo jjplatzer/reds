@@ -1,4 +1,4 @@
-// crc2stars extracts CRC video maps or STARS adaptation per terminal radar facility.
+// crc2stars extracts STARS and ERAM video maps or STARS adaptation.
 package main
 
 import (
@@ -45,14 +45,14 @@ func run(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("crc2stars", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	in := fs.String("in", defaultInput, "CRC root containing ARTCCs/ and VideoMaps/")
-	product := fs.String("product", "videomaps", "export videomaps or config")
-	out := fs.String("out", "", "output directory (default resources/videomaps or resources/config)")
+	product := fs.String("product", "videomaps", "export videomaps, eram or config")
+	out := fs.String("out", "", "output directory (default resources/<product>)")
 	tracons := fs.String("tracons", "", "optional comma-separated TRACON IDs (also accepted as positional arguments)")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: crc2stars [flags] [N90 A90 ...]")
 		fmt.Fprintln(stderr, "       crc2stars install [-cache DIR] MANIFEST DESTINATION")
 		fmt.Fprintln(stderr, "       crc2stars update WORK RELEASE")
-		fmt.Fprintln(stderr, "Without IDs, exports all installed facilities whose CRC type is Tracon or AtctTracon, plus MAF.")
+		fmt.Fprintln(stderr, "With -product eram, specify ARTCC IDs or omit them for all centers. Otherwise, without IDs, exports all installed facilities whose CRC type is Tracon or AtctTracon, plus MAF.")
 		fmt.Fprintln(stderr, "Put flags before positional IDs. Other AtctRapcon facilities and standalone towers are excluded.")
 		fs.PrintDefaults()
 	}
@@ -62,10 +62,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 	defaultOut := "resources/videomaps"
 	switch *product {
 	case "videomaps":
+	case "eram":
+		defaultOut = "resources/eram"
 	case "config":
 		defaultOut = "resources/config"
 	default:
-		return fmt.Errorf("unknown product %q: expected videomaps or config", *product)
+		return fmt.Errorf("unknown product %q: expected videomaps, eram or config", *product)
 	}
 	outSet := false
 	fs.Visit(func(f *flag.Flag) {
@@ -87,6 +89,16 @@ func run(args []string, stdout, stderr io.Writer) error {
 }
 
 func convert(in, out, product string, requested []string, stdout io.Writer) error {
+	encoder, err := zstd.NewWriter(nil,
+		zstd.WithEncoderLevel(zstd.SpeedBetterCompression),
+		zstd.WithEncoderConcurrency(1))
+	if err != nil {
+		return err
+	}
+	defer encoder.Close()
+	if product == "eram" {
+		return exportERAM(in, out, requested, encoder, stdout)
+	}
 	catalog, err := readCatalog(in)
 	if err != nil {
 		return err
@@ -95,13 +107,6 @@ func convert(in, out, product string, requested []string, stdout io.Writer) erro
 	if err != nil {
 		return err
 	}
-	encoder, err := zstd.NewWriter(nil,
-		zstd.WithEncoderLevel(zstd.SpeedBetterCompression),
-		zstd.WithEncoderConcurrency(1))
-	if err != nil {
-		return err
-	}
-	defer encoder.Close()
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}

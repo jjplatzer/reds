@@ -51,6 +51,7 @@ coverage.out
 
 # Local CRC exports and interrupted conversions
 /resources/videomaps/
+/resources/eram/
 /cmd/crc2stars/__pycache__/
 .crc2stars-*
 .reds2stars-*
