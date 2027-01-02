@@ -41,7 +41,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("reds2reds", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	in := fs.String("in", "../reds", "REDS repository root")
-	out := fs.String("out", "resources", "output root; writes bmp/, cur/ or geo/ beneath it")
+	out := fs.String("out", "resources", "output root; writes bmp/stars/, cur/ or geo/ beneath it")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: reds2reds [all|fonts|cursors|cazones] [-in ../reds] [-out resources]")
 		fs.PrintDefaults()

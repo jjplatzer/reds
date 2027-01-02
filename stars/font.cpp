@@ -10,7 +10,7 @@ namespace {
 renderer::Font readFont(bool setB, bool outline) {
   const QString filename = outline ? (setB ? "ob" : "oa") : (setB ? "b" : "a");
   const auto bytes =
-      readCompressedResource(":/resources/bmp/" + filename + ".bin.zst");
+      readCompressedResource(":/resources/bmp/stars/" + filename + ".bin.zst");
   return renderer::Font::parse(
       {reinterpret_cast<const std::uint8_t*>(bytes.constData()),
        std::size_t(bytes.size())});

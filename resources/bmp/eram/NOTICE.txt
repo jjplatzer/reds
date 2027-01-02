@@ -1,0 +1,10 @@
+ERAM bitmap resources extracted from CRC 2.18.3 (macOS).
+Source assembly: Vatsim.Nas.Render.Engine.dll
+Manifest prefix: Vatsim.Nas.Render.Engine.Assets.Fonts.
+The original binary data and glyph metrics are unchanged.
+
+SHA-256
+46f2745d7e82b7cf7ee9c34a662e6d102fff8a58131c9176d252512dc4ffd9e5  EramGeomapSymbols.bin
+07165670c9d2a2b4989374f10472e718c9928446f906dcaa9576b3c6909ee24a  EramPositionSymbols.bin
+4dacc237b0f5f64b873856cb6387fd6936d0b8f01b3c9374df132a45cc8c035a  EramTargetSymbols.bin
+12ffbe335fdd1718815eeb4020705828ddcee17919368e5a09410bce5138328e  EramText.bin

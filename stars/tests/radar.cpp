@@ -3725,8 +3725,9 @@ class RadarTest : public QObject {
   void fontB() {
     for (bool setB : {false, true})
       for (unsigned size = 0; size < 6; ++size) {
-        auto bytes = readCompressedResource(setB ? ":/resources/bmp/b.bin.zst"
-                                                 : ":/resources/bmp/a.bin.zst");
+        auto bytes =
+            readCompressedResource(setB ? ":/resources/bmp/stars/b.bin.zst"
+                                        : ":/resources/bmp/stars/a.bin.zst");
         auto expected =
             stars::renderer::Font::parse(
                 {reinterpret_cast<const std::uint8_t*>(bytes.constData()),
