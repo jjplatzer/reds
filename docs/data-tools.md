@@ -148,9 +148,9 @@ for the reverse lookup. Flight-number parsing and speech recognition are separat
 ## Video maps
 
 ```sh
-go run ./cmd/crc2stars install resources/videomaps.json /tmp/reds-maps
-go run ./cmd/crc2stars update /tmp/new-map-stage videomaps-test
-go test -race ./cmd/crc2stars ./cmd/reds2stars
+go run ./cmd/crc2reds install resources/videomaps.json /tmp/reds-maps
+go run ./cmd/crc2reds update /tmp/new-map-stage videomaps-test
+go test -race ./cmd/crc2reds ./cmd/reds2reds
 ```
 
 Install owns the destination's `*.json.zst` files. It verifies existing files
@@ -171,7 +171,7 @@ and the config product still work.
 ## Legacy REDS imports and references
 
 ```sh
-go run ./cmd/reds2stars cazones -in /path/to/legacy-reds -out /tmp/import
+go run ./cmd/reds2reds cazones -in /path/to/legacy-reds -out /tmp/import
 go run ./stars/tests/generate maps /path/to/legacy-reds /tmp/maps.json
 go run ./stars/tests/generate dcb /path/to/legacy-reds /tmp/dcb --font-b
 STARS_TEST_DCB=1 STARS_DCB_REFERENCE=/tmp/dcb build/stars/stars_dcb_tests
@@ -213,13 +213,13 @@ SAFA receipt with recorder receipt fallback for flight-plan revisions.
 ## Validation
 
 ```sh
-go run ./cmd/cifp2stars/benchmark/run
+go run ./cmd/cifp2reds/benchmark/run
 cmake --build build --target taischeck stars_holdout
 go run ./net/tests/s3 build/net/taischeck
 go run ./net/tests/holdout "$HOME/Downloads/adsb-n90-test" build/net/stars_holdout
 ```
 
-See the [CIFP instructions](../cmd/cifp2stars/README.md) for historical
+See the [CIFP instructions](../cmd/cifp2reds/README.md) for historical
 comparison prerequisites. The S3 test uses an installed AWS CLI v2 and
 disposable loopback credentials. The separate recorder workflow runs
 `server/internal/recordertest` only on a disposable Ubuntu systemd runner.

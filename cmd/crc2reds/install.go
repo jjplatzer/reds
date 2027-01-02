@@ -210,7 +210,7 @@ func installCommand(args []string) error {
 		return err
 	}
 	if fs.NArg() != 2 {
-		return fmt.Errorf("usage: crc2stars install [-cache DIR] MANIFEST DESTINATION")
+		return fmt.Errorf("usage: crc2reds install [-cache DIR] MANIFEST DESTINATION")
 	}
 	if *cache == "" {
 		home, err := os.UserHomeDir()

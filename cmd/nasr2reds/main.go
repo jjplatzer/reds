@@ -1,4 +1,4 @@
-// nasr2stars converts FAA NASR CSV archives into compressed STARS JSON resources.
+// nasr2reds converts FAA NASR CSV archives into compressed STARS JSON resources.
 package main
 
 import (
@@ -44,13 +44,13 @@ func main() {
 		if errors.Is(err, flag.ErrHelp) {
 			return
 		}
-		fmt.Fprintln(os.Stderr, "nasr2stars:", err)
+		fmt.Fprintln(os.Stderr, "nasr2reds:", err)
 		os.Exit(1)
 	}
 }
 
 func run(args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("nasr2stars", flag.ContinueOnError)
+	fs := flag.NewFlagSet("nasr2reds", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	product := fs.String("product", "apt", "NASR product: apt, atc or cdr")
 	in := fs.String("in", "current", "current, a product CSV ZIP URL, or a local ZIP path (CDR also accepts CSV)")

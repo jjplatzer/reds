@@ -13,4 +13,4 @@ pointer was generated from the basic and basic_m glyphs in olcursor.bdf
 (Sun OPEN LOOK), as documented in the REDS source.
 
 Original source notices and licenses continue to apply to the asset data.
-Converter and binary layout implementation: cmd/reds2stars/bitmap.go.
+Converter and binary layout implementation: cmd/reds2reds/bitmap.go.

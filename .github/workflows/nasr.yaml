@@ -40,15 +40,15 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Test NASR converters
-        run: go test ./cmd/nasr2stars
+        run: go test ./cmd/nasr2reds
 
       - name: Update airports and landing facilities (APT)
         id: apt
-        run: go run ./cmd/nasr2stars -product apt
+        run: go run ./cmd/nasr2reds -product apt
 
       - name: Update air traffic control communication (ATC)
         id: atc
-        run: go run ./cmd/nasr2stars -product atc
+        run: go run ./cmd/nasr2reds -product atc
 
       # Add future NASR product conversion steps here. All conversions must
       # succeed before the shared commit step publishes any resource changes.

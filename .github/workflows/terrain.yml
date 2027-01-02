@@ -3,14 +3,14 @@ name: Terrain tiles
 on:
   pull_request:
     paths:
-      - 'cmd/dem2stars/**'
+      - 'cmd/dem2reds/**'
       - '.github/workflows/terrain.yml'
       - 'go.mod'
       - 'go.sum'
   push:
     branches: [main]
     paths:
-      - 'cmd/dem2stars/**'
+      - 'cmd/dem2reds/**'
       - '.github/workflows/terrain.yml'
       - 'go.mod'
       - 'go.sum'
@@ -42,8 +42,8 @@ jobs:
           sudo apt-get install -y libtiff-dev pkg-config
       - name: Test compiler
         run: |
-          go test -race -tags libtiff ./cmd/dem2stars
-          go vet -tags libtiff ./cmd/dem2stars
+          go test -race -tags libtiff ./cmd/dem2reds
+          go vet -tags libtiff ./cmd/dem2reds
       - name: Build requested 3-arcsecond tiles
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
@@ -51,7 +51,7 @@ jobs:
         run: |
           read -ra ids <<< "$TILES"
           (( ${#ids[@]} > 0 && ${#ids[@]} <= 12 ))
-          go run -tags libtiff ./cmd/dem2stars -- "${ids[@]}"
+          go run -tags libtiff ./cmd/dem2reds -- "${ids[@]}"
           cat build/dem/*.sha256 > resources/terrain/SOURCES.sha256
           cd resources/terrain
           find v1 -name '*.zst' -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS

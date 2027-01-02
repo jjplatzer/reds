@@ -16,7 +16,7 @@ import (
 )
 
 const base = "d4435cedf1c8da4717ec4ecdbc96e6059f72d7df"
-const source = "cmd/cifp2stars"
+const source = "cmd/cifp2reds"
 
 func main() {
 	if err := run(); err != nil {

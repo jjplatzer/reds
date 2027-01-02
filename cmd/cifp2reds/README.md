@@ -8,11 +8,11 @@ Dune (2.9+) and the zstd CLI. The compiler uses the OCaml standard library.
 From the repository root run
 
 ```sh
-go test ./cmd/cifp2stars
-dune runtest --root cmd/cifp2stars
+go test ./cmd/cifp2reds
+dune runtest --root cmd/cifp2reds
 # Optional refresh from FAA, or use -in /path/to/cycle.zip
-go run ./cmd/cifp2stars
-cmd/cifp2stars/generate.sh
+go run ./cmd/cifp2reds
+cmd/cifp2reds/generate.sh
 ```
 
 Skip the Go run step to reproduce the tracked cycle offline. Go selects the
@@ -108,7 +108,7 @@ if needed for Qt. The project’s usual Zstandard CMake lookup applies.
 
 ```sh
 git cat-file -e d4435ce^{commit}  # Fetch history first in a shallow clone
-go run ./cmd/cifp2stars/benchmark/run
+go run ./cmd/cifp2reds/benchmark/run
 ```
 
 The script extracts the legacy sources and compressed FAA cycle from

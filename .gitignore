@@ -40,9 +40,9 @@ compile_commands.json
 CMakeUserPresets.json
 
 # Go data-tool binaries and test/profiling output
-/crc2stars
-/reds2stars
-/nasr2stars
+/crc2reds
+/reds2reds
+/nasr2reds
 *.test
 coverage.out
 *.prof
@@ -52,14 +52,14 @@ coverage.out
 # Local CRC exports and interrupted conversions
 /resources/videomaps/
 /resources/eram/
-/cmd/crc2stars/__pycache__/
-.crc2stars-*
-.reds2stars-*
-.nasr2stars-*
+/cmd/crc2reds/__pycache__/
+.crc2reds-*
+.reds2reds-*
+.nasr2reds-*
 
 # CIFP converter binary and temporary resources
-/cifp2stars
-.cifp2stars-*
+/cifp2reds
+.cifp2reds-*
 /server/tais/tais
 /server/itws/itws
 
@@ -73,7 +73,7 @@ coverage.out
 
 # Locally generated USGS elevation data
 /resources/terrain/
-/dem2stars
+/dem2reds
 
 # Local communications catalogue and saved browser pages
 feeds.jsonl

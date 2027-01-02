@@ -31,8 +31,8 @@ jobs:
           go-version-file: go.mod
       - name: Test converter and stage STARS and all ERAM centers
         run: |
-          go test ./cmd/crc2stars
-          go run ./cmd/crc2stars update "$RUNNER_TEMP/maps" "$TAG"
+          go test ./cmd/crc2reds
+          go run ./cmd/crc2reds update "$RUNNER_TEMP/maps" "$TAG"
       - name: Publish changed assets and propose the new pins
         shell: bash
         run: |
