@@ -1,0 +1,14 @@
+(library
+ (name eram)
+ (modules eram)
+ (libraries base64 xmlm yojson ptime))
+
+(executable
+ (name replay)
+ (modules replay)
+ (libraries eram yojson))
+
+(test
+ (name tests)
+ (modules tests)
+ (libraries eram yojson))

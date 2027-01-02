@@ -13,7 +13,7 @@ import (
 	"github.com/DataDog/zstd"
 )
 
-// A zstd skippable frame holds a space-padded JSON airport index. Each
+// A zstd skippable frame holds a space-padded JSON facility index. Each
 // [offset,length] addresses one standalone frame in the same object. Readers
 // can also decompress the entire object using an ordinary zstd decoder.
 const indexPage = 4096
@@ -21,11 +21,11 @@ const skippableMagic = 0x184D2A50
 
 type extent struct{ start, size int64 }
 
-// Scan offsets first, then compress one airport at a time. This bounds
-// native compressor memory independently of the number of active airports.
+// Scan offsets first, then compress one facility at a time. This bounds
+// native compressor memory independently of the number of active facilities.
 func writeIndexed(dst, src *os.File, level int, count *lines) error {
 	groups := make(map[string][]extent)
-	var airports []string
+	var facilities []string
 	var pos int64
 	r := bufio.NewReaderSize(src, 128<<10)
 	for {
@@ -43,12 +43,12 @@ func writeIndexed(dst, src *os.File, level int, count *lines) error {
 			return err
 		}
 		site := entry.Facility
-		if site != "unknown" && (len(site) != 4 || !validSite(site)) {
-			return errors.New("invalid airport in nationwide journal")
+		if site != "unknown" && ((len(site) != 4 && len(site) != 3) || !validSite(site)) {
+			return errors.New("invalid facility in nationwide journal")
 		}
 		spans := groups[site]
 		if len(spans) == 0 {
-			airports = append(airports, site)
+			facilities = append(facilities, site)
 		}
 		size := int64(len(line))
 		if n := len(spans); n > 0 && spans[n-1].start+spans[n-1].size == pos {
@@ -60,19 +60,19 @@ func writeIndexed(dst, src *os.File, level int, count *lines) error {
 		pos += size
 		*count++
 	}
-	if len(airports) == 0 {
+	if len(facilities) == 0 {
 		return errors.New("empty nationwide journal")
 	}
-	slices.Sort(airports)
+	slices.Sort(facilities)
 	// Reserve enough pages for the largest possible entries in a 512 MiB part.
-	headerSize := (10 + len(airports)*36 + indexPage - 1) / indexPage * indexPage
+	headerSize := (10 + len(facilities)*36 + indexPage - 1) / indexPage * indexPage
 	offset, err := dst.Seek(int64(headerSize), io.SeekStart)
 	if err != nil {
 		return err
 	}
-	index := make(map[string][2]int64, len(airports))
+	index := make(map[string][2]int64, len(facilities))
 	buf := make([]byte, 64<<10)
-	for _, site := range airports {
+	for _, site := range facilities {
 		zw := zstd.NewWriterLevel(dst, level)
 		for _, span := range groups[site] {
 			n, err := io.CopyBuffer(zw, io.NewSectionReader(src, span.start, span.size), buf)
@@ -98,7 +98,7 @@ func writeIndexed(dst, src *os.File, level int, count *lines) error {
 		return err
 	}
 	if len(raw) > headerSize-8 {
-		return errors.New("airport index overflow")
+		return errors.New("facility index overflow")
 	}
 	header := bytes.Repeat([]byte{' '}, headerSize)
 	binary.LittleEndian.PutUint32(header, skippableMagic)

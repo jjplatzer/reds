@@ -39,7 +39,8 @@ func (feed Feed) archiveKey(name string) (string, error) {
 		return "", fmt.Errorf("invalid spool name %s", name)
 	}
 	site, id := rest[:i], rest[i+1:]
-	if (feed == SMES && site != "AT" && site != "SE") || (feed == TDES && site != "DE") {
+	if (feed == SMES && site != "AT" && site != "SE") || (feed == TDES && site != "DE") ||
+		(feed == SFDPS && sfdpsTypes[site] == "") {
 		return "", fmt.Errorf("invalid %s stream %s", feed.prefix(), site)
 	}
 	if site != "unknown" && ((feed == TAIS && !validSite(site)) || (feed == ITWS && !weatherCode.MatchString(site))) {

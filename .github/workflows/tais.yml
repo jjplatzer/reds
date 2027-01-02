@@ -6,7 +6,7 @@ on:
         description: Deployment artifacts (main only)
         type: choice
         default: none
-        options: [none, tais, itws, both, smes, tdes, coordination, all]
+        options: [none, tais, itws, both, smes, tdes, sfdps, coordination, all]
   push:
     branches: [main]
     paths: &recorder_paths
@@ -14,6 +14,7 @@ on:
       - server/itws/**
       - server/smes/**
       - server/tdes/**
+      - server/sfdps/**
       - server/internal/recorder/**
       - server/internal/recordertest/**
       - server/go.*
@@ -23,6 +24,17 @@ on:
 permissions:
   contents: read
 jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ocaml-nox ocaml-dune libxmlm-ocaml-dev libbase64-ocaml-dev libyojson-ocaml-dev libptime-ocaml-dev
+          dune build --root server/sfdps/replay replay.exe
+          dune runtest --root server/sfdps/replay
   ubuntu:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -46,9 +58,10 @@ jobs:
           go vet ./...
           CGO_ENABLED=1 go build -trimpath -o /tmp/tais ./tais
           CGO_ENABLED=1 go build -trimpath -buildvcs=false -o /tmp/itws ./itws
-          CGO_ENABLED=1 go build -trimpath -buildvcs=false -o /tmp/ ./smes ./tdes
+          CGO_ENABLED=1 go build -trimpath -buildvcs=false -o /tmp/ ./smes ./tdes ./sfdps
           ldd /tmp/smes
           ldd /tmp/tdes
+          ldd /tmp/sfdps
           ldd /tmp/itws
           file /tmp/tais
           ldd /tmp/tais
@@ -106,14 +119,14 @@ jobs:
           sudo journalctl -u "$unit" | grep queue=nationwide
           sudo ../itws/deploy/drain
 
-      - name: Exercise nationwide SMES and TDES units
+      - name: Exercise SMES, TDES and SFDPS units
         run: |
-          for name in smes tdes; do
+          for name in smes tdes sfdps; do
             unit="reds-$name-recorder.service"
             sudo install "/tmp/$name" "/opt/stars/$name"
             sudo install -m 0644 "../$name/deploy/$unit" /etc/systemd/system/
             sudo sed "s/TAIS_/${name^^}_/g" /etc/stars/tais-shared.env | sudo tee "/etc/stars/$name.env" >/dev/null
-            printf 'SMES_AT_QUEUE=positions\nSMES_SE_QUEUE=events\nTDES_DE_QUEUE=departures\n' | sudo tee -a "/etc/stars/$name.env" >/dev/null
+            printf 'SMES_AT_QUEUE=positions\nSMES_SE_QUEUE=events\nTDES_DE_QUEUE=departures\nSFDPS_FIXM_QUEUE=flight\nSFDPS_AIXM_QUEUE=airspace\n' | sudo tee -a "/etc/stars/$name.env" >/dev/null
             sudo systemd-analyze verify "/etc/systemd/system/$unit"
             sudo systemctl daemon-reload
             sudo systemctl start "$unit"
@@ -158,8 +171,8 @@ jobs:
           if [[ $SELECTION == itws || $SELECTION == both || $SELECTION == all ]]; then
             package_recorder itws itws/deploy/reds-itws-recorder.service itws/deploy/benchmark.md
           fi
-          for name in smes tdes; do
-            if [[ $SELECTION == "$name" || $SELECTION == coordination || $SELECTION == all ]]; then
+          for name in smes tdes sfdps; do
+            if [[ $SELECTION == "$name" || ( $SELECTION == coordination && $name != sfdps ) || $SELECTION == all ]]; then
               package_recorder "$name" "$name/deploy/reds-$name-recorder.service"
             fi
           done
@@ -193,5 +206,13 @@ jobs:
         with:
           name: tdes-linux-amd64
           path: /tmp/tdes-linux-amd64.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish SFDPS
+        if: steps.package.outputs.sfdps == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sfdps-linux-amd64
+          path: /tmp/sfdps-linux-amd64.tar.gz
           retention-days: 7
           if-no-files-found: error
